@@ -8,7 +8,8 @@ A cooperative maze tower defense for one player or a few friends. One shared map
 
 - Red, Blue and Teal hold the front
 - Yellow catches Blue's leaks and splits them between Purple and Orange, which feed Green and Pink
-- Green and Pink hold the bottom corners and have spawns of their own
+- Purple and Orange also have spawns of their own
+- Green and Pink hold the bottom corners and catch what gets past Purple and Orange
 - Gray is the last line of defense, has no spawn, and is paid a bonus every level
 - You build only in your own area; computer teammates always play the other eight
 - Four builders with five towers each, six levels per tower

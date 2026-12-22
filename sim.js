@@ -49,23 +49,23 @@ const Sim = (() => {
     { n: 'Red', col: '#e0342f', d: 'Front line, left. Its own spawn, first contact.' },
     { n: 'Blue', col: '#2f62d9', d: 'Front line, middle. Its own spawn, first contact.' },
     { n: 'Teal', col: '#1fb5a3', d: 'Front line, right. Its own spawn, first contact.' },
-    { n: 'Purple', col: '#7a3fb0', d: 'Second line, left. Catches leaks from Red and half of what Yellow misses.' },
+    { n: 'Purple', col: '#7a3fb0', d: 'Second line, left. Its own spawn, plus leaks from Red and half of what Yellow misses.' },
     { n: 'Yellow', col: '#e8c21c', d: 'Second line, middle. Leaks from Blue split here, left to Purple and right to Orange.' },
-    { n: 'Orange', col: '#ee7f1d', d: 'Second line, right. Catches leaks from Teal and half of what Yellow misses.' },
-    { n: 'Green', col: '#33a043', d: 'Bottom left corner. Its own spawn, plus leaks from Purple.' },
+    { n: 'Orange', col: '#ee7f1d', d: 'Second line, right. Its own spawn, plus leaks from Teal and half of what Yellow misses.' },
+    { n: 'Green', col: '#33a043', d: 'Bottom left corner. Catches what Purple misses.' },
     { n: 'Gray', col: '#8b9499', d: 'Last line of defense. No spawn and few kills, so it is paid a bonus every level.' },
-    { n: 'Pink', col: '#e46bb0', d: 'Bottom right corner. Its own spawn, plus leaks from Orange.' }];
+    { n: 'Pink', col: '#e46bb0', d: 'Bottom right corner. Catches what Orange misses.' }];
   SLOTS.forEach((s, i) => { s.x = 1 + (i % 3) * 12; s.y = 1 + Math.floor(i / 3) * 8; });
   const RW = 11, RH = 7, EXIT = [18, 24];
   // Where creeps come in, which slot owns the spawn, and how big its share of a level is.
-  const SPAWNS = [{ s: 0, x: 3, y: 0, f: 1 }, { s: 1, x: 18, y: 0, f: 1 }, { s: 2, x: 33, y: 0, f: 1 }, { s: 6, x: 0, y: 22, f: .45 }, { s: 8, x: 36, y: 22, f: .45 }];
+  const SPAWNS = [{ s: 0, x: 6, y: 0, f: 1 }, { s: 1, x: 18, y: 0, f: 1 }, { s: 2, x: 30, y: 0, f: 1 }, { s: 3, x: 0, y: 12, f: .34 }, { s: 5, x: 36, y: 12, f: .34 }];
   // Gaps in the cliffs. Nothing can be built on them.
-  const DOORS = [[9, 8], [10, 8], [17, 8], [18, 8], [19, 8], [26, 8], [27, 8], [2, 16], [3, 16], [12, 11], [12, 12], [24, 11], [24, 12], [33, 16], [34, 16], [12, 17], [12, 18], [24, 17], [24, 18]];
+  const DOORS = [[5, 8], [6, 8], [7, 8], [17, 8], [18, 8], [19, 8], [29, 8], [30, 8], [31, 8], [12, 11], [12, 12], [24, 11], [24, 12], [5, 16], [6, 16], [7, 16], [29, 16], [30, 16], [31, 16], [12, 17], [12, 18], [24, 17], [24, 18]];
   // Yellow splits: a creep on side 0 leaves it through Purple, one on side 1 through Orange. Each side has its own
   // distance field, made by shutting the other side's gate.
   const SHUT = [[[24, 11], [24, 12]], [[12, 11], [12, 12]]];
   // [spawn, side, share of the creeps]: every path a creep can take.
-  const PATHS = [[0, 0, 1], [1, 0, .5], [1, 1, .5], [2, 1, 1], [3, 0, .45], [4, 1, .45]];
+  const PATHS = [[0, 0, 1], [1, 0, .5], [1, 1, .5], [2, 1, 1], [3, 0, .34], [4, 1, .34]];
   const ROCK = new Array(W * H).fill(1);
   for (const s of SLOTS) for (let x = 0; x < RW; x++) for (let y = 0; y < RH; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
   for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
@@ -135,7 +135,7 @@ const Sim = (() => {
   });
 
   function create(o) {
-    const S = { v: 4, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0 };
+    const S = { v: 5, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0 };
     const slot = o.slot == null ? 7 : o.slot;
     const spare = [0, 1, 2, 3].sort(() => rnd(S) - .5); let n = 0;
     SLOTS.forEach((s, i) => {
@@ -181,7 +181,7 @@ const Sim = (() => {
 
   // ---- levels ----
   // Health of a whole level across all spawns, before difficulty.
-  function pool(S, L) { return HP0 * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * DIFF[S.diff].hp; }
+  function pool(S, L) { return HP0 * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (.72 + .28 * Math.min(1, L / 14)) * DIFF[S.diff].hp; }
   const HP0 = 780;
   function levelInfo(S, L) {
     const k = L === LEVELS ? 9 : ORDER[(L - 1) % 10], c = CREEPS[k];
@@ -328,7 +328,7 @@ const Sim = (() => {
     return 'Unknown order';
   }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
-  function load(txt) { const S = JSON.parse(txt); if (S.v !== 4) return null; S.fx = []; refresh(S); return S; }
+  function load(txt) { const S = JSON.parse(txt); if (S.v !== 5) return null; S.fx = []; refresh(S); return S; }
   return { W, H, RW, RH, MAXLV, LEVELS, LV, FACTIONS, CREEPS, SLOTS, SPAWNS, DOORS, ROCK, EXIT, DIFF, PLANS, create, step, exec, build, why, sell, refund, upgrade, upCost, give, room, routes, levelInfo, grayBonus, call, typ, save, load };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

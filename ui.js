@@ -33,11 +33,16 @@
   }
   function camera() {
     c = Math.max(fit, Math.min(64 * dpr, cam.z || fit)); const w = cv.width, h = cv.height, hx = w / c / 2, hy = h / c / 2;
-    cam.x = W + 1 <= hx * 2 ? (W - 1) / 2 : Math.max(hx - 1, Math.min(W - hx, cam.x)); cam.y = H + 1 <= hy * 2 ? (H - 1) / 2 - .1 : Math.max(hy - 1.3, Math.min(H - hy, cam.y));
+    
+    // The view may slide past the map's edge, so any corner can be brought to the middle.
+    const sx = Math.max(0, W / 2 - hx) + hx * .65, sy = Math.max(0, H / 2 - hy) + hy * .65, mx = (W - 1) / 2, my = (H - 1) / 2 - .1;
+    cam.x = Math.max(mx - sx, Math.min(mx + sx, cam.x)); cam.y = Math.max(my - sy, Math.min(my + sy, cam.y));
     ox = w / 2 - cam.x * c; oy = h / 2 - cam.y * c; if (Math.abs(bgc - c) > .01) { bgc = c; sprites = {}; Art.ground(bg, c, Sim); }
-    $('bMap').textContent = c > fit * 1.02 ? 'Whole map' : 'My area';
+    $('bMap').textContent = c > fit * 1.02 || off() ? 'Whole map' : 'My area';
   }
   function goTo(i, zoom) { const s = SLOTS[i]; cam.x = s.x + 5; cam.y = s.y + 3; if (zoom) cam.z = Math.min(cv.width / 12.4, cv.height / 9); camera(); }
+  const off = () => Math.abs(cam.x - (W - 1) / 2) > 1 || Math.abs(cam.y - (H - 1) / 2) > 1;
+  function whole() { cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 - .1; camera(); }
   const wide = () => fit >= 15 * dpr;
   function zoomAt(f, px, py) { const x = (px - ox) / c, y = (py - oy) / c, z = Math.max(fit, Math.min(64 * dpr, c * f)); cam.z = z; cam.x = x - (px - cv.width / 2) / z; cam.y = y - (py - cv.height / 2) / z; camera(); }
   function sprite(f, k, lv, o) {
@@ -159,11 +164,13 @@
   const inside = h => h[0] >= 0 && h[1] >= 0 && h[0] < W && h[1] < H, ptr = new Map(); let pan = null, pinch = 0;
   function place(h, quiet) { if (S.over) return; const e = act({ a: 'build', k: pick, x: h[0], y: h[1] }); if (e) { if (!quiet) toast(e); } else beep(230, .09, 'square', .04, 170); hud(); }
   cv.addEventListener('pointerdown', e => {
-    if (!playing || e.button > 1) return; try { cv.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, pix(e));
+    if (!playing || e.button > 2) return; try { cv.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, pix(e));
     if (ptr.size === 2) { drag = null; hover = null; pan = null; const [a, b] = [...ptr.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
+    // Right or middle button: move the camera, whatever is picked. A right click that never moved puts the tower down.
+    if (e.button > 0) { drag = null; hover = null; pan = { p: pix(e), moved: 0, right: e.button === 2 }; cv.style.cursor = 'grabbing'; return; }
     const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];
     if (id) { sel = id; pick = -1; pan = { p: pix(e), moved: 1 }; hud(); return; }
-    if (pick < 0 || e.button === 1) { pan = { p: pix(e), moved: 0 }; return; }
+    if (pick < 0) { pan = { p: pix(e), moved: 0 }; return; }
     if (e.pointerType === 'mouse') { drag = h; hover = h; place(h); } else { drag = h; hover = h; pan = { p: pix(e), tap: h }; }
   });
   cv.addEventListener('pointermove', e => {
@@ -173,15 +180,15 @@
     if (pan) { cam.x -= (q[0] - pan.p[0]) / c; cam.y -= (q[1] - pan.p[1]) / c; if (Math.hypot(q[0] - pan.p[0], q[1] - pan.p[1]) > 3) pan.moved = 1; pan.p = q; camera(); return; }
     if (e.pointerType === 'mouse') hover = inside(h) ? h : null;
   });
-  const up = e => { if (e.type === 'pointerup' && pan && pan.tap && ptr.size === 1) place(pan.tap); else if (pan && !pan.moved) { sel = 0; hud(); } ptr.delete(e.pointerId); drag = pan = null; pinch = 0; if (e.pointerType !== 'mouse') hover = null; };
+  const up = e => { if (e.type === 'pointerup' && pan && pan.tap && ptr.size === 1) place(pan.tap); else if (pan && !pan.moved) { sel = 0; if (pan.right) pick = -1; hud(); } ptr.delete(e.pointerId); drag = pan = null; cv.style.cursor = ''; pinch = 0; if (e.pointerType !== 'mouse') hover = null; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { if (!drag) hover = null; });
   cv.addEventListener('wheel', e => { e.preventDefault(); if (playing) zoomAt(Math.exp(-e.deltaY * .0015), ...pix(e)); }, { passive: false });
-  cv.addEventListener('contextmenu', e => { e.preventDefault(); pick = -1; sel = 0; hud(); });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
   const choose = i => { if (!playing) return; pick = pick === i ? -1 : i; sel = 0; hud(); };
   $('build').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) choose(+b.dataset.b); });
   $('team').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b && playing) look(+b.dataset.l); });
   function look(i) { view = i; goTo(i, !wide() || c > fit * 1.02); hud(); }
-  $('bMap').onclick = () => { if (c > fit * 1.02) { cam.z = 0; camera(); } else goTo(seat, true); };
+  $('bMap').onclick = () => { if (c > fit * 1.02 || off()) whole(); else goTo(seat, true); };
   const setSpeed = v => { speed = v; $('bSpeed').textContent = v + '×'; };
   const pause = v => { paused = v; $('bPause').textContent = v ? 'Play' : 'Pause'; };
   $('bPause').onclick = () => { if (!playing || S.over) return; if (Net.role === 'guest') Net.ask({ p: !paused }); else { pause(!paused); Net.flush(true); } };
@@ -210,19 +217,19 @@
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}"><canvas></canvas><b>${f.name}</b><span>${f.blurb}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.f) opt.fac = +d.f; if (d.p) opt.slot = +d.p; if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { S = s; seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; panels(); layout(); if (play && !wide()) goTo(seat, true); hud(); }
+  function begin(s, play, as) { S = s; seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 - .1; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; panels(); layout(); if (play && !wide()) goTo(seat, true); hud(); }
   function menu() {
     const was = playing;
     if (playing && !S.over) { autosave(); }
-    const s = store.get('save4'); $('bResume').hidden = !s; opts(); const d = Sim.create({ diff: 'easy', seed: 5 + Math.floor(Math.random() * 900), demo: 1, slot: 7 });
+    const s = store.get('save5'); $('bResume').hidden = !s; opts(); const d = Sim.create({ diff: 'easy', seed: 5 + Math.floor(Math.random() * 900), demo: 1, slot: 7 });
     for (let i = 0; i < 20 * 150; i++) Sim.step(d, DT); begin(d, false); if (was && Net.role === 'host') Net.lobby(); invite();
   }
-  function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save4', Sim.save(S)); }
-  $('bStart').onclick = () => { if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save4', null); seat = opt.slot; begin(Sim.create({ slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
-  $('bResume').onclick = () => { let s = null; try { s = Sim.load(store.get('save4')); } catch { } if (s) s.P.forEach(p => { if (p.human && p.id !== s.me) Sim.exec(s, p.id, { a: 'leave' }); }); s ? (begin(s, true), Net.started(), pause(true), toast('Paused. Press Play when ready.', 0)) : toast('That save could not be read'); };
+  function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save5', Sim.save(S)); }
+  $('bStart').onclick = () => { if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save5', null); seat = opt.slot; begin(Sim.create({ slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
+  $('bResume').onclick = () => { let s = null; try { s = Sim.load(store.get('save5')); } catch { } if (s) s.P.forEach(p => { if (p.human && p.id !== s.me) Sim.exec(s, p.id, { a: 'leave' }); }); s ? (begin(s, true), Net.started(), pause(true), toast('Paused. Press Play when ready.', 0)) : toast('That save could not be read'); };
   addEventListener('pagehide', autosave); document.addEventListener('visibilitychange', () => { if (Music.state.ctx) music(); if (document.hidden) { autosave(); if (playing && !S.over && !together()) pause(true); } });
   function finish() {
-    const won = S.over.win, e = $('end'); store.set('save4', null); opt.seen++; keep();
+    const won = S.over.win, e = $('end'); store.set('save5', null); opt.seen++; keep();
     e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.LEVELS} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}.</p><table><tr><th>Player</th><th>Kills</th><th>Damage</th><th>Got past</th></tr>${S.P.map(p => `<tr><td>${SLOTS[p.id].n}${p.id === seat ? ' (you)' : ''}</td><td>${money(p.kills)}</td><td>${money(p.dealt)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><div class="go"><button class="prime" id="eA">Play again</button><button id="eM">Menu</button></div></div>`;
     e.hidden = false; if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; } beep(won ? 440 : 220, .7, 'triangle', .08, won ? 880 : 90);
   }
@@ -266,7 +273,7 @@
   // Browsers stop drawing hidden tabs, so a shared match is kept going by a timer instead.
   setInterval(() => { if (document.hidden && playing && together()) frame(performance.now(), true); }, 250);
   const ro = new ResizeObserver(layout); $('bSound').setAttribute('aria-pressed', opt.sound); 
-  const boot = d => { menu(); if (d && d.save) { store.set('save4', d.save); $('bResume').hidden = false; $('bResume').click(); } ro.observe($('stage')); document.fonts?.ready.then(() => { bgc = 0; layout(); }); requestAnimationFrame(t => frame(t)); const j = /^#join-([a-z0-9]{6,12})$/.exec(location.hash); if (j) { opt.seen = Math.min(opt.seen, 1); Net.join(j[1]); } invite(); };
+  const boot = d => { menu(); if (d && d.save) { store.set('save5', d.save); $('bResume').hidden = false; $('bResume').click(); } ro.observe($('stage')); document.fonts?.ready.then(() => { bgc = 0; layout(); }); requestAnimationFrame(t => frame(t)); const j = /^#join-([a-z0-9]{6,12})$/.exec(location.hash); if (j) { opt.seen = Math.min(opt.seen, 1); Net.join(j[1]); } invite(); };
   const hot = window.claude?.hot; hot?.snapshot?.(() => playing && !S.over ? { save: Sim.save(S) } : {});
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, step(n) { for (let i = 0; i < n; i++) Sim.step(S, DT); hud(); }, look, P: (x, y) => { const p = P(x, y), r = cv.getBoundingClientRect(); return [r.left + p[0] / dpr, r.top + p[1] / dpr]; } };
