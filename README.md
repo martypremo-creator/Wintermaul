@@ -6,12 +6,13 @@ A cooperative maze tower defense for one player or a few friends. Thirty levels,
 
 **With a friend:** press Play with a friend and send them the link. The two browsers connect directly; the free PeerJS service only introduces them. Keep the host's page open.
 
-Two maps:
+Three maps:
 
-- **Two players:** one gate each, both streams meet in the Crossing, where both players build
+- **Two players:** the nine-player idea in three rows. Red holds two gates at the top, a computer holds Yellow in the middle, and Gray is the last line and is paid a bonus every level
+- **Side by side:** one gate each, both streams meet in the Crossing, where both players build
 - **Nine players:** Red, Blue and Teal hold the three top gates; Yellow splits its leaks between Purple and Orange, which feed Green and Pink; Gray is last and is paid a bonus every level
 
-In both, you build only in your own area (and the Crossing), and computers play every position a person does not.
+You build only in your own area, and computers play every position a person does not. You can give a teammate gold, or buy out a computer's area for its towers, its ground and its income.
 
 - Four builders with five towers each, six levels per tower, and a new look at every level
 - Bosses come through every gate at once
@@ -24,6 +25,6 @@ In both, you build only in your own area (and the Crossing), and computers play 
 | `music.js` | The generated score |
 | `net.js` | Playing with friends |
 | `ui.js` | Drawing, camera, controls, menus, saving |
-| `tools/balance.js` | Plays games without graphics: `node tools/balance.js duo normal` |
+| `tools/balance.js` | Plays games without graphics: `node tools/balance.js trio normal` |
 
 `vendor/peerjs.min.js` is PeerJS 1.5.5 under the MIT license.

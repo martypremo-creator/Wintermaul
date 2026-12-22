@@ -48,14 +48,14 @@ const Art = (() => {
         const w = .1 + n * .018, y = -.2 - n * .05, r = .82 + n * .1; if (n > 2) for (const s of [-1, 1]) line(g, '#573d27', .06, s * .06, .08, s * .24, .12, s * .36, .2); poly(g, '#6d4c2c', -w - .03, .14, w + .03, .14, w * .7, y, -w * .7, y); poly(g, '#573d27', .03, .14, w + .03, .14, w * .7, y, .03, y); const C = n > 5 ? ['#a8701f', '#d99a2b', '#ffd86b'] : ['#2f7043', '#3f8a50', '#6bb560']; disc(g, C[0], -.23 * r, y - .04, .19 * r); disc(g, C[0], .24 * r, y - .04, .18 * r); if (n > 3) { disc(g, C[0], -.14 * r, y - .3 * r, .18 * r); disc(g, C[0], .16 * r, y - .3 * r, .17 * r); } disc(g, C[1], 0, y - .15 * r, .27 * r); disc(g, C[2], -.08 * r, y - .24 * r, .14 * r); disc(g, C[2], .15 * r, y - .1 * r, .07 * r); if (n > 1) for (let i = 0; i < n * 2; i++) disc(g, n > 5 ? '#fff6cf' : n > 3 ? '#ff9fc2' : '#eef6f2', Math.cos(i * 2.4) * (.08 + .024 * i) * r, y - .13 * r + Math.sin(i * 2.4) * (.06 + .02 * i) * r, .032); disc(g, '#ffe96b', -.05, -.02, .02 + n * .003); disc(g, '#ffe96b', .05, -.02, .02 + n * .003); if (n > 3) line(g, '#2f1d0e', .025, -.05, .07, 0, .09, .05, .07); }]];
   const POST = [(g, x, y, s) => { poly(g, '#4a332a', x - .04, y + .16, x + .04, y + .16, x + .05, y, x - .05, y); flame(g, x, y + .01, .75 * s); }, (g, x, y, s) => shard(g, x, y + .16, .06 * s, .34 * s, Math.sign(x) * .04), (g, x, y, s) => { line(g, '#5c4a3a', .035, x, y + .16, x, y); skull(g, x, y - .04, .8 * s); }, (g, x, y, s) => { leaf(g, x, y + .16, 1.25 * s, Math.sign(x) * .5); leaf(g, x, y + .16, 1.1 * s, Math.sign(x) * -.15, '#7cc45a'); }];
 
-  // The stonework. The lower half is painted in the owner's colour, so it is clear whose tower it is without marking the ground.
+  // The stonework. All of it is painted in the owner's colour, so it is clear whose tower it is without marking the ground.
   function base(g, f, k, n, own) {
     const [m, d, l] = PAL[f], w = (k === 4 ? .42 : .36) + n * .008, h = (n - 1) * .02, c = own || d;
     disc(g, '#2f4f5a44', .06, .37, w + .07, .42); if (n > 2) for (const s of [-1, 1]) POST[f](g, s * (w - .01), -.04 - h, .75 + n * .07);
-    poly(g, m, -w, .1 - h, w, .1 - h, w - .02, .28, -w + .02, .28); poly(g, d, .05, .1 - h, w, .1 - h, w - .02, .28, .05, .28);
-    poly(g, c, -w - .01, .24, w + .01, .24, w - .04, .43, -w + .04, .43); poly(g, '#0003', .05, .24, w + .01, .24, w - .04, .43, .05, .43);
+    poly(g, c, -w, .1 - h, w, .1 - h, w - .02, .28, -w + .02, .28); poly(g, c, -w - .01, .24, w + .01, .24, w - .04, .43, -w + .04, .43);
+    poly(g, '#0000002e', .05, .1 - h, w, .1 - h, w - .02, .24, w + .01, .24, w - .04, .43, .05, .43); line(g, '#0003', .025, -w + .01, .245, w - .01, .245);
     if (n > 1) line(g, n > 3 ? GOLD : l, .035, -w, .24, w, .24); if (n > 4) line(g, GOLD, .03, -w + .04, .42, w - .04, .42);
-    disc(g, l, 0, .1 - h, w, .4); disc(g, m, 0, .11 - h, w * .72, .38);
+    disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, m, 0, .11 - h, w * .76, .38);
   }
   const grow = (k, n) => k === 4 ? .95 + n * .085 : .9 + n * .04;
   function tower(g, f, k, lv, own) {

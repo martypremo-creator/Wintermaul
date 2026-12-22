@@ -1,9 +1,9 @@
 // Plays full games without graphics:
-//   node tools/balance.js [duo|nine] [easy|normal|hard|brutal] [games] [seat] [idle|weak]
+//   node tools/balance.js [trio|duo|nine] [easy|normal|hard|brutal] [games] [seat] [idle|weak]
 //   node tools/balance.js duo normal 3 rush 20      from level 20, calls every level at once
 // Computers fill every seat. "idle" makes one seat do nothing; "weak" makes it waste a third of its gold, like a new player.
 const Sim = require('../sim.js');
-const [, , map = 'duo', diff = 'normal', games = '3', seat, how] = process.argv, rush = seat === 'rush' ? +how : 0;
+const [, , map = 'trio', diff = 'normal', games = '3', seat, how] = process.argv, rush = seat === 'rush' ? +how : 0;
 for (let s = 1; s <= +games; s++) {
   const g = Sim.create({ map, diff, seed: s * 41, demo: 1 }), marks = [], p = seat && !rush && g.P[+seat];
   if (how === 'idle') p.ai = null;

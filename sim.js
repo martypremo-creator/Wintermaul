@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, thirty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 7, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12;
+  const V = 8, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -48,10 +48,22 @@ const Sim = (() => {
   // slots: one per player, each a room only that player builds in. shared: a room everybody builds in.
   // spawns: s is the slot that owns the gate. doors: gaps in the cliffs, never built on.
   // paths: [spawn, side]. A map can split a stream in two by shutting different doors for each side.
-  const grid9 = (n, x, y, col, d) => ({ n, col, d, x: 1 + x * 12, y: 1 + y * 8, w: 11, h: 7 });
+  const grid9 = (n, x, y, col, d) => ({ n, col, d, x: 1 + x * 18, y: 1 + y * 12, w: 17, h: 11 });
+  const span = (n, a, b) => Array.from({ length: b - a + 1 }, (_, i) => typeof n === 'string' ? [+n, a + i] : [a + i, n]); // a door: '18' is a column, 12 is a row
   const MAPS = {
+    trio: {
+      name: 'Two players', d: 'The big map in three rows. You and a friend take the top and bottom, and a computer holds the middle.',
+      W: 35, H: 31, exit: [17, 30], hp: 560, soft: .05, late: .6, packs: 1, start: 300, bonus: 2, prefer: [0, 2, 1],
+      slots: [
+        { n: 'Red', col: '#e0342f', d: 'Front line. Two gates and first contact with everything. What you miss lands on Yellow.', x: 1, y: 1, w: 33, h: 7 },
+        { n: 'Yellow', col: '#e8c21c', d: 'The middle. Catches what Red misses, and what gets past splits left and right into Gray.', x: 1, y: 9, w: 33, h: 9 },
+        { n: 'Gray', col: '#8b9499', d: 'Last line of defense. Two streams of leaks and few kills, so it is paid a bonus every level.', x: 1, y: 19, w: 33, h: 11 }],
+      spawns: [{ s: 0, x: 9, y: 0 }, { s: 0, x: 25, y: 0 }],
+      doors: [...span(8, 16, 18), ...span(18, 8, 10), ...span(18, 24, 26)],
+      shut: [span(18, 24, 26), span(18, 8, 10)], paths: [[0, 0], [0, 1], [1, 0], [1, 1]]
+    },
     duo: {
-      name: 'Two players', d: 'Made for two. Each of you holds one gate, and both streams meet in the Crossing, where you build together.',
+      name: 'Side by side', d: 'Two gates, one each. Both streams meet in the Crossing, where you build together.',
       W: 33, H: 21, exit: [16, 20], hp: 430, soft: .2, late: .4, packs: 1, start: 160, bonus: -1, prefer: [0, 1],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left gate. Build here and in the Crossing below.', x: 1, y: 1, w: 15, h: 11 },
@@ -63,7 +75,7 @@ const Sim = (() => {
     },
     nine: {
       name: 'Nine players', d: 'The big map. Three gates at the top, three rows deep, and Gray as the last line.',
-      W: 37, H: 25, exit: [18, 24], hp: 620, soft: .7, late: .35, packs: 1, start: 100, bonus: 7, prefer: [7, 6, 8, 4, 3, 5, 1, 0, 2],
+      W: 55, H: 37, exit: [27, 36], hp: 540, soft: .7, late: .1, packs: 1, start: 100, bonus: 7, prefer: [7, 6, 8, 4, 3, 5, 1, 0, 2],
       slots: [
         grid9('Red', 0, 0, '#e0342f', 'Front line, left. Its own gate, first contact.'),
         grid9('Blue', 1, 0, '#2f62d9', 'Front line, middle. Its own gate, first contact.'),
@@ -74,10 +86,10 @@ const Sim = (() => {
         grid9('Green', 0, 2, '#33a043', 'Bottom left corner. Catches what Purple misses.'),
         grid9('Gray', 1, 2, '#8b9499', 'Last line of defense. No spawn and few kills, so it is paid a bonus every level.'),
         grid9('Pink', 2, 2, '#e46bb0', 'Bottom right corner. Catches what Orange misses.')],
-      spawns: [{ s: 0, x: 6, y: 0 }, { s: 1, x: 18, y: 0 }, { s: 2, x: 30, y: 0 }],
-      doors: [[5, 8], [6, 8], [7, 8], [17, 8], [18, 8], [19, 8], [29, 8], [30, 8], [31, 8], [12, 11], [12, 12], [24, 11], [24, 12], [5, 16], [6, 16], [7, 16], [29, 16], [30, 16], [31, 16], [12, 17], [12, 18], [24, 17], [24, 18]],
+      spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 27, y: 0 }, { s: 2, x: 45, y: 0 }],
+      doors: [...span(12, 8, 10), ...span(12, 26, 28), ...span(12, 44, 46), ...span('18', 17, 19), ...span('36', 17, 19), ...span(24, 8, 10), ...span(24, 44, 46), ...span('18', 29, 31), ...span('36', 29, 31)],
       // Yellow splits: side 0 leaves through Purple, side 1 through Orange.
-      shut: [[[24, 11], [24, 12]], [[12, 11], [12, 12]]], paths: [[0, 0], [1, 0], [1, 1], [2, 1]]
+      shut: [span('36', 17, 19), span('18', 17, 19)], paths: [[0, 0], [1, 0], [1, 1], [2, 1]]
     }
   };
   let M, W, H, EXIT, SLOTS, ROOMS, SPAWNS, DOORS, ROCK, PLANS, mapId;
@@ -154,14 +166,23 @@ const Sim = (() => {
     return best || [];
   }
 
+  // A computer's area can be bought. Its gold, towers and income then belong to the buyer, its "lord".
+  const owner = (S, i) => S.P[i].lord ?? i, purse = (S, i) => S.P[owner(S, i)];
+  const price = (S, i) => Math.round(100 + S.P[i].worth * .6);
+  const buyable = (S, i, to) => to !== i && !!S.P[to].ai && S.P[to].lord == null && !S.P.some(p => p.lord === to);
+  function buy(S, p, to) {
+    const q = S.P[to], c = price(S, to); if (!buyable(S, p.id, to)) return SLOTS[to].n + ' is not for sale'; if (p.gold < c) return 'Not enough gold';
+    p.gold += q.gold - c; q.gold = 0; q.ai = null; q.lord = p.id; return '';
+  }
+
   function create(o) {
     use(o.map);
-    const S = { v: V, map: mapId, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0 };
+    const S = { v: V, map: mapId, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0, lost: {}, last: 0 };
     const slot = o.slot == null ? M.prefer[0] : o.slot;
     const spare = [0, 1, 2, 3].sort(() => rnd(S) - .5); let n = 0;
     SLOTS.forEach((s, i) => {
       const mate = (o.guests || []).find(m => m.slot === i), human = (i === slot || !!mate) && !o.demo;
-      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, dealt: 0, passed: 0, worth: 0, ai: !human ? { cd: rnd(S) * 2 } : null });
+      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, dealt: 0, passed: 0, worth: 0, lord: null, ai: !human ? { cd: rnd(S) * 2 } : null });
     });
     S.me = slot; refresh(S); return S;
   }
@@ -175,7 +196,7 @@ const Sim = (() => {
   function why(S, p, x, y) {
     if (x < 0 || y < 0 || x >= W || y >= H || ROCK[y * W + x] === 1) return 'Cannot build on cliffs';
     if (ROCK[y * W + x] === 2) return 'Gates must stay clear';
-    const at = room(x, y); if (at !== p.id && at < SLOTS.length) return `You can only build in ${SLOTS[p.id].n}'s area${M.shared ? ' or ' + M.shared.n : ''}`;
+    const at = room(x, y); if (at < SLOTS.length && owner(S, at) !== p.id) return `This is ${SLOTS[at].n}'s area`;
     if (S.grid[y * W + x]) return 'Tile is taken';
     for (const c of S.creeps) if (!CREEPS[c.k].air && ((c.cx === x && c.cy === y) || (c.nx === x && c.ny === y))) return 'A creep is in the way';
     const D = flows(S.grid, x, y);
@@ -192,12 +213,12 @@ const Sim = (() => {
   }
   const upCost = (S, t) => t.lv >= MAXLV ? 0 : Math.round(typ(S, t).cost * UP[t.lv]);
   function upgrade(S, p, t) {
-    if (t.o !== p.id) return 'That tower belongs to ' + SLOTS[t.o].n;
+    if (owner(S, t.o) !== p.id) return 'That tower belongs to ' + SLOTS[t.o].n;
     const c = upCost(S, t); if (!c) return 'Fully upgraded'; if (p.gold < c) return 'Not enough gold';
-    p.gold -= c; t.spent += c; p.worth += c; t.lv++; return '';
+    p.gold -= c; t.spent += c; S.P[t.o].worth += c; t.lv++; return '';
   }
   const refund = t => Math.floor(t.spent * .75);
-  function sell(S, t) { const p = S.P[t.o]; p.gold += refund(t); p.worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; refresh(S); }
+  function sell(S, t) { const p = S.P[t.o]; purse(S, t.o).gold += refund(t); p.worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; refresh(S); }
   function give(S, a, b, n) { n = Math.min(n, Math.floor(a.gold)); if (n <= 0) return 0; a.gold -= n; b.gold += n; return n; }
 
   // ---- levels ----
@@ -218,14 +239,14 @@ const Sim = (() => {
     // Calling a level on top of living creeps makes it tougher, and more so the more you stack.
     S.rush = early && (S.creeps.length || S.queue.length) ? S.rush + 1 : Math.max(0, S.rush - 1);
     S.level++; S.next = GAP;
-    if (M.bonus >= 0) S.P[M.bonus].gold += grayBonus(S.level);
-    for (const p of S.P) p.gold += 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04));
+    if (M.bonus >= 0) purse(S, M.bonus).gold += grayBonus(S.level);
+    for (const p of S.P) purse(S, p.id).gold += 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04));
     const w = levelInfo(S, S.level), hp = w.hp * (1 + RUSH * S.rush);
-    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp, g: w.gold }); });
+    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp, g: w.gold }); });
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * 2 : 0;
-    S.creeps.push({ id: S.nid++, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, w: rnd(S) * 2 });
+    S.creeps.push({ id: S.nid++, l: q.l, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, w: rnd(S) * 2 });
   }
 
   function hurt(S, c, d, T, t) {
@@ -329,10 +350,10 @@ const Sim = (() => {
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
         // Half the bounty goes to whoever landed the kill, half is split across the team.
-        const k = S.P[c.by]; k.kills++; k.gold += c.b / 2; for (const p of S.P) p.gold += c.b / 2 / S.P.length;
-        fx(S, { f: 'die', x: c.x, y: c.y, o: c.by, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / S.P.length)), l: .7, m: .7 }); return false;
+        const k = purse(S, c.by); k.kills++; k.gold += c.b / 2; for (const p of S.P) purse(S, p.id).gold += c.b / 2 / S.P.length;
+        fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / S.P.length)), l: .7, m: .7 }); return false;
       }
-      if (c.out) { const n = CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; if (S.P[c.at]) S.P[c.at].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); return false; }
+      if (c.out) { const n = CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; const r = S.lost[c.l] ||= { k: c.k, n: 0, lives: 0 }; r.n++; r.lives += n; S.last = c.k; if (S.P[c.at]) S.P[c.at].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); return false; }
       return true;
     });
     S.fx = S.fx.filter(f => (f.l -= dt) > 0);
@@ -343,18 +364,21 @@ const Sim = (() => {
   // Orders may come from the network: nothing in them is trusted. Returns '' or the reason for a refusal.
   function exec(S, i, c) {
     const p = S.P[i], int = (v, n) => Number.isInteger(v) && v >= 0 && v < n; if (!p || S.over) return 'The game is over';
-    if (c.a === 'take' || c.a === 'leave') { p.human = c.a === 'take'; p.ai = p.human ? null : { cd: 1 }; return ''; }
+    if (c.a === 'take' || c.a === 'leave') { p.human = c.a === 'take'; p.ai = p.human ? null : { cd: 1 };
+      if (!p.human) for (const q of S.P) if (q.lord === i) { q.lord = null; q.ai = { cd: 1 }; } // what a leaving player bought goes back to the computers
+      return ''; }
+    if (c.a === 'buy') return int(c.to, S.P.length) ? buy(S, p, c.to) : 'No such area';
     if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
     if (c.a === 'call') { if (S.level >= LEVELS) return 'That was the last level'; call(S); return ''; }
-    if (c.a === 'give') { const q = int(c.to, S.P.length) && c.to !== i && S.P[c.to]; return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
-    const t = S.towers.find(t => t.id === c.id); if (!t) return 'That tower is gone'; if (t.o !== i) return 'That tower belongs to ' + SLOTS[t.o].n;
+    if (c.a === 'give') { const q = int(c.to, S.P.length) && owner(S, c.to) !== i && purse(S, c.to); return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
+    const t = S.towers.find(t => t.id === c.id); if (!t) return 'That tower is gone'; if (owner(S, t.o) !== i) return 'That tower belongs to ' + SLOTS[t.o].n;
     if (c.a === 'up') return upgrade(S, p, t); if (c.a === 'sell') { sell(S, t); return ''; } if (c.a === 'aim') { t.md = (t.md + 1) % 3; return ''; }
     return 'Unknown order';
   }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
   function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map); S.fx = []; refresh(S); return S; }
-  use('duo');
-  return { V, RUSH, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, room, routes, levelInfo, grayBonus, call, typ, save, load,
+  use('trio');
+  return { V, RUSH, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, price, buyable, room, routes, levelInfo, grayBonus, call, typ, save, load,
     get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get bonus() { return M.bonus; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
