@@ -10,7 +10,7 @@ Four maps:
 
 - **Two players:** the nine-player idea in three rows of 37 by 11. Red holds two gates at the top. Two side gates open into Yellow at level 5, and their creeps split between crossing Yellow and dropping straight to Gray. Yellow and Gray are paid a bonus every level
 - **Three zones each:** the nine-player map divided by three, so each of up to three players runs a whole column
-- **Side by side:** one gate each, both streams meet in the Crossing, where both players build
+- **Side by side:** two lanes, two areas deep, with a side gate into each back area at level 6. Both meet in the Crossing, where both players build
 - **Nine players:** Red, Blue and Teal hold the three top gates; Yellow splits its leaks between Purple and Orange, which feed Green and Pink; Gray is last and is paid a bonus every level. A switch in the menu adds side gates for Purple and Orange from level 5
 
 You build only in your own area, and computers play every position a person does not. You can give a teammate gold, or buy out a computer's area for its towers, its ground and its income.

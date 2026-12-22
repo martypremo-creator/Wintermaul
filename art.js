@@ -122,16 +122,20 @@ const Art = (() => {
   function creep(g, k, t) { const s = SIZE[k]; g.save(); g.scale(s, s); CREEP[k](g, t); g.restore(); }
 
   // Builders, one look per faction, facing right. work: 0 idle, 1 swinging. t: seconds. own: the player's colour, worn as a cloak.
-  function builder(g, f, t, work, own) {
-    const b = Math.sin(t * (work ? 0 : 9)) * .03, a = work ? -1.1 + Math.abs(Math.sin(t * 9)) * 1.5 : -.35; disc(g, '#2f4f5a55', 0, .4, .22, .4);
+  function builder(g, f, t, work, own, go = 1, load = 0) {
+    const b = go ? Math.sin(t * 11) * .07 : 0, a = work ? -1.1 + Math.abs(Math.sin(t * 9)) * 1.5 : -.35; disc(g, '#2f4f5a55', 0, .4, .22, .4);
     for (const s of [-1, 1]) line(g, '#3a2a20', .09, s * .08, .2, s * .08 + b * s, .38);
     poly(g, own, -.24, .3, .16, .3, .13, -.12, -.12, -.12); poly(g, '#0003', -.24, .3, -.02, .3, -.05, -.12, -.12, -.12); poly(g, ['#8d5a3a', '#cfeaf5', '#5b574c', '#5a7d3a'][f], .02, .26, .17, .26, .14, -.06, .02, -.06);
     if (f === 0) { disc(g, '#e0b493', .04, -.22, .13); poly(g, '#d9692b', -.06, -.2, .17, -.2, .12, .02, .04, .08, -.03, 0); poly(g, '#6e7b80', -.1, -.24, -.06, -.38, .12, -.38, .18, -.24); disc(g, INK, .1, -.22, .018); }
     if (f === 1) { disc(g, '#f0d9c8', .05, -.2, .11); poly(g, '#3f86b5', -.13, -.08, -.12, -.3, .04, -.5, .16, -.28, .06, -.3, -.02, -.08); disc(g, INK, .1, -.2, .018); }
     if (f === 2) { disc(g, '#efe8d3', .05, -.21, .11); poly(g, '#39363f', -.15, -.04, -.14, -.32, .04, -.42, .17, -.3, .04, -.3, -.02, -.06); disc(g, '#1f1b1b', .08, -.22, .03); disc(g, '#1f1b1b', .15, -.22, .022); }
     if (f === 3) { disc(g, '#d9b08c', .05, -.2, .12); poly(g, '#4c7a35', -.12, -.12, -.12, -.3, .04, -.36, .17, -.28, .02, -.26); for (const s of [-1, 1]) line(g, '#8a6239', .035, .03 + s * .06, -.33, .03 + s * .16, -.46, .03 + s * .1, -.56); disc(g, INK, .11, -.2, .018); }
+    if (load) { log(g, .02, -.14 + b * .4); return; }
     g.save(); g.translate(.12, 0); g.rotate(a); line(g, '#6b4c3d', .05, 0, 0, .34, 0); if (f === 1) { poly(g, '#c9ecf8', .3, 0, .4, -.1, .5, 0, .4, .1); } else if (f === 2) { poly(g, '#9aa5a8', .3, -.09, .5, -.05, .5, .05, .3, .09); } else { poly(g, f ? '#a27c52' : '#8b959c', .28, -.12, .42, -.12, .42, .12, .28, .12); } g.restore();
   }
+  // A log on the shoulder, and the stack of them at the edge of an area.
+  function log(g, x, y, l = .34) { line(g, '#4f3320', .15, x - l, y, x + l, y); line(g, '#8d6241', .1, x - l, y - .015, x + l, y - .015); line(g, '#b98a5e', .03, x - l * .8, y - .045, x + l * .5, y - .045); disc(g, '#e0bb8c', x + l, y, .07); disc(g, '#b98a5e', x + l, y, .035); }
+  function pile(g, n) { if (!n) return; disc(g, '#3a567044', .05, .2, .55, .35); const at = [[-.22, .12], [.22, .12], [0, -.02], [-.22, -.02], [.22, -.16], [0, -.16]]; for (let i = 0; i < Math.min(6, n); i++) log(g, at[i][0] * .5, at[i][1] + .02, .36); }
   // What stands on a tile while its tower is being raised, p from 0 to 1.
   function site(g, p, own) { disc(g, '#8b6f58', 0, .3, .4, .45); disc(g, '#a98a6e', 0, .28, .3, .42); for (const s of [-1, 1]) line(g, '#6b4c3d', .05, s * .34, .36, s * .34, .3 - p * .75); if (p > .25) line(g, '#a27c52', .045, -.38, .1, .38, .1); if (p > .6) line(g, '#a27c52', .045, -.38, -.2, .38, -.2); line(g, own, .05, -.34, .3 - p * .75, -.2, .34 - p * .75); }
 
@@ -208,5 +212,5 @@ const Art = (() => {
     g.restore(); return cv;
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); relief(cv, 0); }
-  return { tower, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
+  return { tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
 })();

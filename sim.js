@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, thirty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 11, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 12, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -68,15 +68,14 @@ const Sim = (() => {
       shut: [span(24, 28, 30), span(24, 8, 10)], paths: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]
     },
     duo: {
-      name: 'Side by side', d: 'Two gates, one each. Both streams meet in the Crossing, where you build together.',
-      W: 33, H: 21, exit: [16, 20], hp: 560, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1],
+      name: 'Side by side', d: 'Two lanes next to each other, two areas deep. Both meet in the Crossing at the bottom, where you and your friend build together.',
+      W: 33, H: 31, exit: [16, 30], hp: 560, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep, and half of the Crossing.', 'The right lane, two areas deep, and half of the Crossing.'],
       slots: [
-        { n: 'Red', col: '#e0342f', d: 'Left gate. Build here and in the Crossing below.', x: 1, y: 1, w: 15, h: 11 },
-        { n: 'Blue', col: '#2f62d9', d: 'Right gate. Build here and in the Crossing below.', x: 17, y: 1, w: 15, h: 11 }],
-      shared: { n: 'The Crossing', col: '#7d8a90', x: 1, y: 13, w: 31, h: 7 },
-      halves: [{ x: 1, y: 13, w: 15, h: 7 }, { x: 17, y: 13, w: 15, h: 7 }],
-      spawns: [{ s: 0, x: 8, y: 0 }, { s: 1, x: 24, y: 0 }],
-      doors: [[7, 12], [8, 12], [9, 12], [23, 12], [24, 12], [25, 12]], shut: [[], []], paths: [[0, 0], [1, 0]]
+        { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
+        { n: 'Orange', col: '#ee7f1d', d: 'Left lane, back. A side gate opens here at level 6.', x: 1, y: 13, w: 15, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'Right lane, back. A side gate opens here at level 6.', x: 17, y: 13, w: 15, h: 9 }],
+      shared: { n: 'the Crossing', x: 1, y: 23, w: 31, h: 7 }, halves: [{ x: 1, y: 23, w: 15, h: 7 }, { x: 17, y: 23, w: 15, h: 7 }],
+      spawns: [{ s: 0, x: 8, y: 0 }, { s: 1, x: 24, y: 0 }, { s: 2, x: 0, y: 17, from: 6, pack: .5 }, { s: 3, x: 32, y: 17, from: 6, pack: .5 }],
+      doors: [...span(12, 11, 13), ...span(12, 19, 21), ...span(22, 2, 4), ...span(22, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
     nine: {
       name: 'Nine players', d: 'The big map. Three gates at the top, three rows deep, and Gray as the last line.',
@@ -99,7 +98,7 @@ const Sim = (() => {
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, nine } = MAPS; delete MAPS.duo; delete MAPS.nine;
-  MAPS.thirds = { ...nine, name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. For one to three players.', prefer: [1, 0, 2], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.thirds = { ...nine, name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. For one to three players.', prefer: [1, 0, 2], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   MAPS.nine = nine; MAPS.duo = duo; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds']) {
@@ -117,7 +116,7 @@ const Sim = (() => {
     for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
     // Fliers cross walls but keep to their lane: from door to door along each path. A lane is a list of points ending at the exit.
     LANES = M.lanes ||= routes(new Array(W * H).fill(0)).map(r => { const l = []; for (const [x, y] of r.slice(1)) { const d = DOORS.filter(q => Math.abs(q[0] - x) + Math.abs(q[1] - y) < 3); if (!DOORS.some(q => q[0] === x && q[1] === y)) continue; const c = [d.reduce((a, q) => a + q[0], 0) / d.length, d.reduce((a, q) => a + q[1], 0) / d.length], near = l.at(-1); if (!near || Math.hypot(near[0] - c[0], near[1] - c[1]) > 4) l.push(c); } return [...l, EXIT]; });
-    PLANS = M.plans ||= SLOTS.map((s, i) => [...planFor(s, i), ...(M.halves ? planFor(M.halves[i], i + SLOTS.length) : [])]);
+    PLANS = M.plans ||= SLOTS.map((s, i) => [...planFor(s, i), ...(M.halves?.[i] ? planFor(M.halves[i], i + SLOTS.length) : [])]);
   }
 
   const DIFF = {
@@ -167,7 +166,6 @@ const Sim = (() => {
 
   const PLAN = {
     trio: [[1,0,1,[4,5,9,10,11,12,6,7,0,1,2,3,8,13,14,15,16,17]],[1,1,0,[4,5,6,7,12,11,10,9,8,0,1,2,16,17,15,14,13,3]],[1,0,0,[4,5,9,10,6,7,11,12,8,13,0,1,2,3,14,15,16,17]]],
-    duo: [[0,1,0,[0,1,2,3,4]],[0,0,0,[0,1,2,3,4]],[1,1,1,[3,4,5,6,0,1,2]],[1,0,1,[2,1,0,3,4,5,6]]],
 nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3f1a0a1a2a5b6e2d2c2c5d5213141516453d08193c394d607f9da3a5a",
       "9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3f1a0a1a2a5b6e2d2c2c5d5213141516453d08193c394d607f9da3a5a",
       "9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3f1a0a1a2a5b6e2d2c2c5d5213141516453d08193c394d607f9da3a5a",

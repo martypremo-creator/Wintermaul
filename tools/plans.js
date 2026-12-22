@@ -3,7 +3,7 @@
 // most for its price, looking a few walls ahead, then drops every tower the walk does not need. The order of the list is the
 // order a computer builds in. Without an area number it splits the work over a few processes.
 const Sim = require('../sim.js'), { fork } = require('child_process');
-const MAPS = ['trio', 'nine'], jobs = MAPS.flatMap(m => Sim.MAPS[m].slots.map((s, i) => [m, i]));
+const MAPS = (process.env.MAPS || 'nine,duo').split(','), jobs = MAPS.flatMap(m => Sim.MAPS[m].slots.map((s, i) => [m, i]));
 if (process.argv[2] == null) {
   const out = {}; let next = 0, live = 0;
   const more = () => { while (live < 4 && next < jobs.length) { live++; const j = next++; fork(__filename, [j], { silent: true }).on('message', m => { (out[m.map] ||= [])[m.i] = m.plan; console.error(m.note); }).on('exit', () => { live--; if (next < jobs.length) more(); else if (!live) console.log(JSON.stringify(out)); }); } }; more();
