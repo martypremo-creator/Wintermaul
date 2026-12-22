@@ -16,28 +16,34 @@
     <button id="bMap" title="Whole map or your area (Z)">Whole map</button>
     <button id="bPause" title="Pause (Space)">Pause</button>
     <button id="bSpeed" title="Game speed (F)">1×</button>
-    <button id="bPath" title="Always show the creeps' path (P)" aria-pressed="false">Path</button>
     <button id="bTeam" title="Show the minimap and score meter (T)" aria-pressed="true">Meter</button>
-    <button id="bFull">Full screen</button>
-    <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
-    <button id="bMusic" title="Music (B)" aria-pressed="true">Music</button>
+    <button id="bOpt" aria-expanded="false" aria-controls="opts">Options</button>
     <button id="bScore" hidden>Final score</button>
     <button id="bInvite" hidden>Invite</button>
     <button id="bMenu">Menu</button><claude-share></claude-share>
   </nav>
+  <div id="opts" hidden>
+    <button id="bPath" title="Always show the creeps' path (P)" aria-pressed="false">Show the path</button>
+    <button id="bFull">Full screen</button>
+    <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
+    <button id="bMusic" title="Music (B)" aria-pressed="true">Music</button>
+    <button id="bNext" title="Next song (J)">Next song</button><p id="song"></p>
+    <button id="bLog">Copy chat and report</button>
+  </div>
 </header>
 <main>
   <section id="stage">
     <canvas id="cv" aria-label="Game board"></canvas>
+    <aside id="side"><div id="purse"><h2>Your gold</h2><span class="gold" id="gold">0</span><span id="inc" title="Gold you get when the next level starts"></span></div></aside>
     <aside id="team"><canvas id="mini" aria-label="Minimap"></canvas></aside>
     <section id="meter" aria-label="Score"><div id="mHead" title="Drag to move"><button id="mPrev" aria-label="Previous score">‹</button><span id="mode"></span><span id="sum"></span><button id="mNext" aria-label="Next score">›</button></div><div id="rows"></div></section>
     <div id="tag"></div>
+    <div id="banner" role="status"></div>
     <div id="toast" role="status"></div>
     <div id="coach"></div>
     <div id="info" hidden></div>
   </section>
   <section id="dock">
-    <div id="purse"><h2>Your gold</h2><span class="gold" id="gold">0</span><span id="inc" title="Gold you get when the next level starts"></span></div>
     <div id="build"><div class="row"></div></div>
     <div id="wave"><div class="row"></div></div>
   </section>
@@ -45,20 +51,20 @@
 <div id="menu">
   <div class="card">
     <h2 class="big">Rimewall</h2>
-    <p class="lede">One team, thirty levels. Wall the snow with towers so creeps walk the long way round, and let as few as possible reach the exit.</p>
+    <p class="lede">The Winter King is coming for the last warm town in the north. Hold the pass for thirty levels: wall the snow with towers, make his creeps walk the long way round, and let as few as possible through.</p>
     <div class="cols">
       <div><div id="mapBox"><h3>Map</h3><div id="maps" class="opts"></div><p id="mapNote"></p></div><h3>Your position</h3><div id="slots"></div><p id="slotNote"></p>
         <div id="diffBox"><h3>Difficulty</h3><div id="diffs" class="opts"></div></div></div>
       <div><h3>Builder</h3><div id="facs"></div></div>
     </div>
-    <p class="how">Computers play every position a person does not, and you can buy one out: click its name in the score meter. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Bosses come through every gate at once. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
+    <p class="how">Computers play every position a person does not, and you can buy one out: click its name in the score meter. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Every creep is weak to two damage types, shown under the coming levels. Bosses come through every gate at once. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
     <p id="joinNote" hidden></p>
     <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bResume" hidden>Resume saved game</button></div>
   </div>
 </div>
 <div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
 <div id="end" hidden></div>
-<div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Press Enter to chat" aria-label="Chat message" autocomplete="off"></div>
+<div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
 <script src="sim.js"></script>
 <script src="art.js"></script>

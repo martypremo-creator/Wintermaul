@@ -13,13 +13,22 @@ const Net = (() => {
   // ---- host ----
   function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, m)); ui.changed(); }
   function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
-  function free(want, c) { const S = ui.playing() && ui.state(), used = new Set([ui.seat(), ...(S ? S.P.filter(p => p.lord != null).map(p => p.id) : []), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].slots[want] && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
+  function free(want, c) { const S = ui.playing() && ui.state(), used = new Set([ui.seat(), ...(S ? S.P.filter(p => p.lord != null).map(p => p.id) : []), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].prefer.includes(want) && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
   function host(cb) {
-    if (role === 'host') return; role = 'host'; code = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+    if (role === 'host') return; role = 'host'; code = mine() || fresh(); open(0);
+  }
+  // The link stays the same on this computer, so a friend can reuse it after a refresh or an update.
+  const mine = () => { try { const c = localStorage.getItem('rimewall.code'); return /^[a-z0-9]{8}$/.test(c) ? c : ''; } catch { return ''; } };
+  function fresh() { const c = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join(''); try { localStorage.setItem('rimewall.code', c); } catch { } return c; }
+  function open(tries) {
     peer = new Peer(PREFIX + code, lib()); peer.on('open', () => ui.changed()); peer.on('disconnected', () => { if (role === 'host') setTimeout(() => { try { peer.reconnect(); } catch { } }, 2000); });
-    peer.on('error', e => { if (e.type !== 'network') ui.say(why(e)); if (['browser-incompatible', 'server-error', 'unavailable-id'].includes(e.type)) stop(); });
+    peer.on('error', e => {
+      // Right after a refresh the old page may still hold the link for a moment. Another open tab holds it for good, so give up on it after a few tries.
+      if (e.type === 'unavailable-id') { try { peer.destroy(); } catch { } setTimeout(() => { if (role !== 'host') return; if (tries >= 4) code = fresh(); open(tries >= 4 ? 0 : tries + 1); }, 1500); return; }
+      if (e.type !== 'network') ui.say(why(e)); if (['browser-incompatible', 'server-error'].includes(e.type)) stop();
+    });
     peer.on('connection', c => {
-      if (conns.length >= Sim.MAPS[ui.map()].slots.length - 1) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
+      if (conns.length >= Sim.MAPS[ui.map()].prefer.length - 1) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
         if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, 4)) { c.seat = free(m.slot, c); c.fac = m.fac; if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take' }); flush(true); conns.forEach(d => d === c && full(d)); ui.say(Sim.SLOTS[c.seat].n + ' joined', 0); } else if (c.seat >= 0) ui.say('Your friend is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
@@ -34,7 +43,7 @@ const Net = (() => {
   }
   // Chat. The host shows a line and passes it to everyone; a friend's line goes through the host, which says whose it is.
   function tell(who, x) { ui.heard(who, x); conns.forEach(c => put(c, { t: 'chat', who, x })); }
-  function chat(x) { if (role === 'host') tell(ui.seat(), x); else if (link) put(link, { t: 'chat', x }); }
+  function chat(x) { if (role === 'host') tell(ui.seat(), x); else if (link) put(link, { t: 'chat', x }); else ui.heard(ui.seat(), x); }
   function order(n, i, c) { if (role === 'host') log.push([n, i, c]); }
   // Called every frame by the host while a match runs.
   function flush(now) {

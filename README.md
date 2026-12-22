@@ -4,17 +4,19 @@ A cooperative maze tower defense for one player or a few friends. Thirty levels,
 
 **Play:** https://martypremo-creator.github.io/Wintermaul/ or download the repository and open `index.html`.
 
-**With a friend:** press Play with a friend and send them the link. The two browsers connect directly; the free PeerJS service only introduces them. Keep the host's page open. Press Enter to chat.
+**With a friend:** press Play with a friend and send them the link. The two browsers connect directly; the free PeerJS service only introduces them. Keep the host's page open. The link stays the same on your computer, so it can be reused. Press Enter to chat, and copy the chat with a match report from the end screen or Options.
 
-Three maps:
+Four maps:
 
 - **Two players:** the nine-player idea in three rows. Red holds two gates at the top, a computer holds Yellow in the middle, and Gray is the last line and is paid a bonus every level
+- **Three zones each:** the nine-player map divided by three, so each of up to three players runs a whole column
 - **Side by side:** one gate each, both streams meet in the Crossing, where both players build
 - **Nine players:** Red, Blue and Teal hold the three top gates; Yellow splits its leaks between Purple and Orange, which feed Green and Pink; Gray is last and is paid a bonus every level
 
 You build only in your own area, and computers play every position a person does not. You can give a teammate gold, or buy out a computer's area for its towers, its ground and its income.
 
 - Four builders with five towers each, six levels per tower, and a new look at every level
+- Six damage types. Every creep is weak to two of them (+50%) and may resist others (half), shown under the coming levels
 - Bosses come through every gate at once
 - Calling a level while creeps are still alive pays bonus gold but makes the new creeps 12% tougher, and more for each level you stack
 
@@ -22,7 +24,7 @@ You build only in your own area, and computers play every position a person does
 | --- | --- |
 | `sim.js` | Rules, map, tower and creep numbers, computer teammates. Balance changes go here. |
 | `art.js` | Every picture, drawn in code |
-| `music.js` | The generated score |
+| `music.js` | Seven generated songs and the wind |
 | `net.js` | Playing with friends |
 | `ui.js` | Drawing, camera, controls, menus, saving |
 | `tools/balance.js` | Plays games without graphics: `node tools/balance.js trio normal` |

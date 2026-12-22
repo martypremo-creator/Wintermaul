@@ -49,24 +49,26 @@ const Art = (() => {
   const POST = [(g, x, y, s) => { poly(g, '#4a332a', x - .04, y + .16, x + .04, y + .16, x + .05, y, x - .05, y); flame(g, x, y + .01, .75 * s); }, (g, x, y, s) => shard(g, x, y + .16, .06 * s, .34 * s, Math.sign(x) * .04), (g, x, y, s) => { line(g, '#5c4a3a', .035, x, y + .16, x, y); skull(g, x, y - .04, .8 * s); }, (g, x, y, s) => { leaf(g, x, y + .16, 1.25 * s, Math.sign(x) * .5); leaf(g, x, y + .16, 1.1 * s, Math.sign(x) * -.15, '#7cc45a'); }];
 
   // The stonework. All of it is painted in the owner's colour, so it is clear whose tower it is without marking the ground.
+  const hue = (f, k) => Sim.EL[Sim.FACTIONS[f].towers[k].el].col;
   function base(g, f, k, n, own) {
     const [m, d, l] = PAL[f], w = (k === 4 ? .42 : .36) + n * .008, h = (n - 1) * .02, c = own || d;
     disc(g, '#2f4f5a44', .06, .37, w + .07, .42); if (n > 2) for (const s of [-1, 1]) POST[f](g, s * (w - .01), -.04 - h, .75 + n * .07);
     poly(g, c, -w, .1 - h, w, .1 - h, w - .02, .28, -w + .02, .28); poly(g, c, -w - .01, .24, w + .01, .24, w - .04, .43, -w + .04, .43);
     poly(g, '#0000002e', .05, .1 - h, w, .1 - h, w - .02, .24, w + .01, .24, w - .04, .43, .05, .43); line(g, '#0003', .025, -w + .01, .245, w - .01, .245);
     if (n > 1) line(g, n > 3 ? GOLD : l, .035, -w, .24, w, .24); if (n > 4) line(g, GOLD, .03, -w + .04, .42, w - .04, .42);
-    disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, m, 0, .11 - h, w * .76, .38);
+    disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, hue(f, k), 0, .108 - h, w * .84, .38); disc(g, m, 0, .118 - h, w * (.74 - n * .035), .38);
   }
-  const grow = (k, n) => k === 4 ? .95 + n * .085 : .9 + n * .04;
+  const grow = (k, n) => k === 4 ? .92 + n * .1 : .84 + n * .075;
   function tower(g, f, k, lv, own) {
-    if (lv > 4) { g.globalAlpha = .35; disc(g, lv > 5 ? GOLD : PAL[f][3], 0, .3, .56, .5); g.globalAlpha = 1; }
+    // Light on the snow in the colour of the damage type: none at level 1, a wide pool at level 6.
+    if (lv > 1) { const r = .42 + lv * .055, q = g.createRadialGradient(0, 0, .1, 0, 0, r); q.addColorStop(0, hue(f, k)); q.addColorStop(1, hue(f, k) + '00'); g.save(); g.translate(0, .3); g.scale(1, .55); g.globalAlpha = .25 + lv * .11; g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); }
     base(g, f, k, lv, own); g.save(); g.translate(0, -(lv - 1) * .02); const s = grow(k, lv); g.scale(s, s); TOP[f][k](g, lv); g.restore();
-    if (lv > 4) for (const x of [-.17, .17]) poly(g, own || PAL[f][1], x - .06, .19, x + .06, .19, x + .06, .36, x, .32, x - .06, .36);
+    if (own && lv > 1) { const gold = lv > 4; poly(g, gold ? '#5a3c00' : '#0b2220', -.13, .2, .13, .2, .13, .37, 0, .44, -.13, .37); poly(g, gold ? GOLD : lv > 2 ? '#e8eef0' : '#c98a55', -.105, .22, .105, .22, .105, .355, 0, .41, -.105, .355); g.fillStyle = '#12201f'; g.font = '800 .2px "Alegreya Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(0, .3); g.scale(.05, .05); g.font = '800 4px "Alegreya Sans",sans-serif'; g.fillText(lv, 0, .1); g.restore(); }
   }
   // Moving light over high-level towers: level 4 and up for the big tower, 5 and up for the rest.
   const lively = (k, lv) => lv > (k === 4 ? 3 : 4);
   function aura(g, f, k, lv, t) {
-    const big = k === 4, y = big ? -.42 - lv * .05 : -.3, r = big ? .5 + lv * .035 : .4, col = ['#ffcf4a', '#dff5fc', '#9be04f', '#ffe96b'][f], q = big ? lv : lv - 2;
+    const big = k === 4, y = big ? -.42 - lv * .05 : -.3, r = big ? .5 + lv * .035 : .4, col = hue(f, k), q = big ? lv : lv - 2;
     if (big && lv > 4) { const p = .5 + Math.sin(t * 2.4) * .12; g.globalAlpha = p * .45; for (let i = 0; i < 8; i++) { const a = t * .35 + i * TAU / 8, e = r + .28 + (i % 2) * .14; poly(g, col, Math.cos(a - .1) * .3, y + Math.sin(a - .1) * .3, Math.cos(a) * e, y + Math.sin(a) * e, Math.cos(a + .1) * .3, y + Math.sin(a + .1) * .3); } }
     g.globalAlpha = 1; for (let i = 0; i < q; i++) { const a = t * 1.3 + i * TAU / q, x = Math.cos(a) * r, z = y + .16 + Math.sin(a) * r * .38; g.globalAlpha = Math.sin(a) < -.2 ? .45 : 1; disc(g, '#16302f55', x, z, .06); disc(g, col, x, z, .042); disc(g, '#fff', x - .01, z - .01, .018); }
     g.globalAlpha = 1;
@@ -90,6 +92,29 @@ const Art = (() => {
   const SIZE = [.8, .95, 1, .9, 1.15, 1, 1, 1.15, 1.35, 1.7];
   function creep(g, k, t) { const s = SIZE[k]; g.save(); g.scale(s, s); CREEP[k](g, t); g.restore(); }
 
+  // Builders, one look per faction, facing right. work: 0 idle, 1 swinging. t: seconds. own: the player's colour, worn as a cloak.
+  function builder(g, f, t, work, own) {
+    const b = Math.sin(t * (work ? 0 : 9)) * .03, a = work ? -1.1 + Math.abs(Math.sin(t * 9)) * 1.5 : -.35; disc(g, '#2f4f5a55', 0, .4, .22, .4);
+    for (const s of [-1, 1]) line(g, '#3a2a20', .09, s * .08, .2, s * .08 + b * s, .38);
+    poly(g, own, -.24, .3, .16, .3, .13, -.12, -.12, -.12); poly(g, '#0003', -.24, .3, -.02, .3, -.05, -.12, -.12, -.12); poly(g, ['#8d5a3a', '#cfeaf5', '#5b574c', '#5a7d3a'][f], .02, .26, .17, .26, .14, -.06, .02, -.06);
+    if (f === 0) { disc(g, '#e0b493', .04, -.22, .13); poly(g, '#d9692b', -.06, -.2, .17, -.2, .12, .02, .04, .08, -.03, 0); poly(g, '#6e7b80', -.1, -.24, -.06, -.38, .12, -.38, .18, -.24); disc(g, INK, .1, -.22, .018); }
+    if (f === 1) { disc(g, '#f0d9c8', .05, -.2, .11); poly(g, '#3f86b5', -.13, -.08, -.12, -.3, .04, -.5, .16, -.28, .06, -.3, -.02, -.08); disc(g, INK, .1, -.2, .018); }
+    if (f === 2) { disc(g, '#efe8d3', .05, -.21, .11); poly(g, '#39363f', -.15, -.04, -.14, -.32, .04, -.42, .17, -.3, .04, -.3, -.02, -.06); disc(g, '#1f1b1b', .08, -.22, .03); disc(g, '#1f1b1b', .15, -.22, .022); }
+    if (f === 3) { disc(g, '#d9b08c', .05, -.2, .12); poly(g, '#4c7a35', -.12, -.12, -.12, -.3, .04, -.36, .17, -.28, .02, -.26); for (const s of [-1, 1]) line(g, '#8a6239', .035, .03 + s * .06, -.33, .03 + s * .16, -.46, .03 + s * .1, -.56); disc(g, INK, .11, -.2, .018); }
+    g.save(); g.translate(.12, 0); g.rotate(a); line(g, '#6b4c3d', .05, 0, 0, .34, 0); if (f === 1) { poly(g, '#c9ecf8', .3, 0, .4, -.1, .5, 0, .4, .1); } else if (f === 2) { poly(g, '#9aa5a8', .3, -.09, .5, -.05, .5, .05, .3, .09); } else { poly(g, f ? '#a27c52' : '#8b959c', .28, -.12, .42, -.12, .42, .12, .28, .12); } g.restore();
+  }
+  // What stands on a tile while its tower is being raised, p from 0 to 1.
+  function site(g, p, own) { disc(g, '#8b6f58', 0, .3, .4, .45); disc(g, '#a98a6e', 0, .28, .3, .42); for (const s of [-1, 1]) line(g, '#6b4c3d', .05, s * .34, .36, s * .34, .3 - p * .75); if (p > .25) line(g, '#a27c52', .045, -.38, .1, .38, .1); if (p > .6) line(g, '#a27c52', .045, -.38, -.2, .38, -.2); line(g, own, .05, -.34, .3 - p * .75, -.2, .34 - p * .75); }
+
+  function house(g, x, y, s, f) {
+    g.save(); g.translate(x, y); g.scale(f ? -s : s, s); disc(g, '#55788455', .1, .34, .8, .3); poly(g, '#7a5a44', -.5, .34, .5, .34, .5, -.12, -.5, -.12); poly(g, '#5f4433', .12, .34, .5, .34, .5, -.12, .12, -.12);
+    poly(g, '#f6fbfb', -.64, -.06, 0, -.62, .64, -.06, .5, .02, 0, -.42, -.5, .02); poly(g, '#8a2f2c', -.5, -.04, 0, -.46, .5, -.04); poly(g, '#6d4a37', .24, -.36, .38, -.36, .38, -.7, .24, -.7); poly(g, '#fff', .22, -.7, .4, -.7, .37, -.78, .25, -.78);
+    poly(g, '#ffd36b', -.38, .16, -.18, .16, -.18, -.02, -.38, -.02); line(g, '#5f4433', .03, -.28, .16, -.28, -.02); poly(g, '#ffd36b', .22, .16, .4, .16, .4, -.02, .22, -.02); poly(g, '#3a261b', -.08, .34, .1, .34, .1, .02, -.08, .02); g.restore();
+  }
+  function church(g, x, y, s) { g.save(); g.translate(x, y); g.scale(s, s); disc(g, '#55788455', .1, .5, 1.1, .3); poly(g, '#8b8f8d', -.8, .5, .8, .5, .8, -.2, -.8, -.2); poly(g, '#6f7573', .2, .5, .8, .5, .8, -.2, .2, -.2); poly(g, '#f6fbfb', -.95, -.15, 0, -.95, .95, -.15); poly(g, '#4a5a63', -.75, -.2, 0, -.82, .75, -.2); poly(g, '#8b8f8d', -.24, .5, .24, .5, .24, -1.3, -.24, -1.3); poly(g, '#6f7573', .04, .5, .24, .5, .24, -1.3, .04, -1.3); poly(g, '#4a5a63', -.34, -1.28, 0, -2.2, .34, -1.28); poly(g, '#fff', -.16, -1.76, 0, -2.2, .12, -1.86, 0, -1.7); disc(g, '#ffd36b', 0, -.95, .11); poly(g, '#ffd36b', -.6, .25, -.4, .25, -.4, -.02, -.5, -.1, -.6, -.02); poly(g, '#ffd36b', .4, .25, .6, .25, .6, -.02, .5, -.1, .4, -.02); poly(g, '#3a261b', -.12, .5, .12, .5, .12, .1, 0, 0, -.12, .1); g.restore(); }
+  // Where the town stands, in tiles from the exit gate: x, y, size, mirrored. The church comes first.
+  const TOWN = [[4.3, 3.1, 1.25], [-2.6, 2.1, 1], [-4.6, 3, .95, 1], [2.2, 2.2, .9, 1], [-1.6, 3.9, .95, 1], [1.7, 4.1, 1], [-6.6, 2.2, .9], [6.9, 2.2, .95, 1], [-3.7, 4.7, .9], [6.4, 4.4, .9]];
+
   function pine(g, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s); disc(g, '#55788444', .12, .04, .4, .35); poly(g, '#5a4130', -.06, .05, .06, .05, .05, -.2, -.05, -.2);
     for (const [y0, w, h] of [[-.12, .42, .5], [-.42, .33, .45], [-.72, .24, .42]]) { poly(g, '#2f6b5e', -w, y0, w, y0, 0, y0 - h); poly(g, '#1f4f47', 0, y0, w, y0, 0, y0 - h); poly(g, '#f8fcfc', -w * .55, y0 - h * .45, 0, y0 - h, w * .4, y0 - h * .5, w * .1, y0 - h * .38, -w * .15, y0 - h * .52); }
@@ -97,12 +122,17 @@ const Art = (() => {
   }
   function rock_(g, x, y, s) { g.save(); g.translate(x, y); g.scale(s, s); disc(g, '#55788444', .06, .1, .36, .4); poly(g, '#7f9197', -.3, .12, -.24, -.12, -.02, -.24, .22, -.1, .3, .12); poly(g, '#61737a', .04, .12, .06, -.14, .22, -.1, .3, .12); poly(g, '#fff', -.24, -.12, -.02, -.24, .22, -.1, .02, -.08); g.restore(); }
 
-  // The whole map at tile size c: snow rooms, cliffs with pines between them, coloured gates where creeps come in.
-  function ground(cv, c, M) {
-    const g = cv.getContext('2d'), w = cv.width = Math.ceil(M.W * c), h = cv.height = Math.ceil(M.H * c); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const at = (x, y) => [(x + .5) * c, (y + .5) * c], rock = (x, y) => x < 0 || y < 0 || x >= M.W || y >= M.H || M.ROCK[y * M.W + x] === 1;
-    g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 120; i++) disc(g, i % 2 ? '#b6cacd' : '#9db6bb', R() * w, R() * h, c * (.4 + R()), .4);
+  // The whole map at tile size c, with mx by m tiles of country around it: snow rooms, cliffs with pines, gates, and the town below the exit.
+  function ground(cv, c, M, mx, m) {
+    const g = cv.getContext('2d'), w = cv.width = Math.ceil((M.W + mx * 2) * c), h = cv.height = Math.ceil((M.H + m * 2) * c); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const at = (x, y) => [(x + .5) * c, (y + .5) * c], rock = (x, y) => x < 0 || y < 0 || x >= M.W || y >= M.H || M.ROCK[y * M.W + x] === 1, [ex, ey] = M.EXIT;
+    g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, w, h); g.translate(mx * c, m * c);
+    for (let i = 0; i < 260; i++) disc(g, i % 2 ? '#b6cacd' : '#9db6bb', (R() * (M.W + mx * 2) - mx) * c, (R() * (M.H + m * 2) - m) * c, c * (.5 + R() * 1.6), .4);
+    // A frozen lake to the east, and mountains behind the gates.
+    const lk = at(M.W + m * .55, M.H * .55); disc(g, '#8fb4c2', lk[0], lk[1], c * m * .42, 1.9); disc(g, '#b9dbe6', lk[0], lk[1], c * m * .38, 1.95); for (let i = 0; i < 9; i++) line(g, '#dff2f8', c * .05, lk[0] + (R() - .5) * c * m * .5, lk[1] + (R() - .5) * c * m, lk[0] + (R() - .5) * c * m * .5, lk[1] + (R() - .5) * c * m);
+    for (let i = 0, x = -mx; x < M.W + mx; i++, x += 2.2 + R() * 1.8) { const p = at(x, -1.7), z = c * (2.4 + R() * 1.8); poly(g, '#7f98a3', p[0] - z, p[1], p[0], p[1] - z * 1.35, p[0] + z, p[1]); poly(g, '#667f8b', p[0], p[1] - z * 1.35, p[0] + z, p[1], p[0] + z * .15, p[1]); poly(g, '#f8fcfc', p[0] - z * .34, p[1] - z * .9, p[0], p[1] - z * 1.35, p[0] + z * .34, p[1] - z * .9, p[0] + z * .12, p[1] - z * .98, p[0] - z * .08, p[1] - z * .82); }
+    // The road from the exit gate into town.
+    { const p = at(ex, ey); g.strokeStyle = '#dbe4e3'; g.lineCap = 'round'; g.lineWidth = c * 1.1; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[0] + c * .6, p[1] + c * 2.4, p[0] - c * .2, p[1] + c * 5); g.stroke(); g.lineWidth = c * .6; g.beginPath(); g.moveTo(p[0] - c * 6, p[1] + c * 3.2); g.quadraticCurveTo(p[0], p[1] + c * 2.6, p[0] + c * 6.5, p[1] + c * 3.4); g.stroke(); }
     for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (!rock(x, y)) {
       const r = M.room(x, y); g.fillStyle = r < 0 ? '#dbe4e3' : (x + y) % 2 ? '#e4edec' : '#f0f5f4'; g.fillRect(x * c, y * c, c + .6, c + .6);
     }
@@ -116,11 +146,14 @@ const Art = (() => {
     const gate = (x, y, col, hole) => { const p = at(x, y); g.save(); g.translate(p[0], p[1]); g.scale(c, c); disc(g, '#28474a', 0, .05, .78, .72); disc(g, hole, 0, .05, .6, .72);
       for (const s of [-1, 1]) { poly(g, '#7f9197', s * .8 - .15, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 - .11, -.75); poly(g, '#61737a', s * .8 + .02, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 + .02, -.75); poly(g, '#fff', s * .8 - .14, -.72, s * .8, -.88, s * .8 + .14, -.72); poly(g, col, s * .8 - .09, -.55, s * .8 + .09, -.55, s * .8 + .09, -.05, s * .8, -.17, s * .8 - .09, -.05); } g.restore(); };
     const busy = [...M.DOORS, M.EXIT, ...M.SPAWNS.map(s => [s.x, s.y])];
-    for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2)) {
-      const r = R(), p = at(x + (R() - .5) * .3, y + .28); if (r < .16) rock_(g, p[0], p[1] - c * .1, c * .95); else if (r < .82) pine(g, p[0], p[1], c * (.6 + R() * .28));
+    const town = (x, y) => y >= M.H - .5 && Math.abs(x - ex) < 8.5 && y < ey + 6.2;
+    for (let y = -Math.floor(m); y < M.H + m - 1; y++) for (let x = -Math.floor(mx); x < M.W + mx; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2) && !town(x, y)) {
+      const r = R(), p = at(x + (R() - .5) * .3, y + .28), out = x < 0 || y < 0 || x >= M.W || y >= M.H; if (out && (y < -1 || (x > M.W + m * .14 && Math.abs(y - M.H * .55) < m * .85))) continue;
+      if (r < .1) rock_(g, p[0], p[1] - c * .1, c * .95); else if (r < (out ? .72 : .82)) pine(g, p[0], p[1], c * (.6 + R() * (out ? .6 : .28)));
     }
+    TOWN.slice().sort((a, b) => a[1] - b[1]).forEach(t => { const p = at(ex + t[0], ey + t[1]); t === TOWN[0] ? church(g, p[0], p[1], c * t[2]) : house(g, p[0], p[1], c * t[2], t[3]); });
     M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); }
-  return { tower, aura, lively, creep, ground, icon, disc, line, poly, PAL, SIZE };
+  return { tower, aura, lively, builder, site, hue, TOWN, creep, ground, icon, disc, line, poly, PAL, SIZE };
 })();
