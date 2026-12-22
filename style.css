@@ -127,3 +127,20 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 
 .medal{font-style:normal;font-size:12px;font-weight:800;background:var(--gold);color:#2a1c00;border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap}#end tr.me td{background:#ffffff14}
 #purse.rich{animation:rich 1.2s ease-in-out infinite}@keyframes rich{50%{box-shadow:0 0 18px #f3cf73}}@media(prefers-reduced-motion:reduce){#purse.rich{animation:none}}
+
+/* Gold and town stand right beside the towers you buy with them */
+#side{position:relative;right:auto;top:auto;width:176px;flex:none;display:flex;flex-direction:column;gap:6px;z-index:4}
+#purse{flex:1;display:grid;grid-template-columns:1fr;align-content:center;justify-items:center;gap:0;padding:4px 8px;background:radial-gradient(circle at 50% 35%,#5b4312,#241a06);border:3px solid var(--gold);box-shadow:0 0 14px #f3cf7340,inset 0 1px 0 #fff6}
+#purse h2{display:none}#purse .gold{grid-row:auto;font-size:42px;line-height:1;color:#ffe08a;text-shadow:0 2px 0 #000}#purse #inc{grid-column:auto;text-align:center;color:#fff;font-size:15px;font-weight:700}
+#purse.up .gold{animation:up .45s}@keyframes up{40%{transform:scale(1.12);color:#fff}}
+#bTown{margin:0;padding:5px 6px}#bTown.shut{opacity:.7}#bTown i{font-style:normal;background:var(--red);color:#fff;border-radius:4px;padding:0 6px;margin-right:2px}#bTown.new{animation:rich 1s ease-in-out infinite;border-color:var(--gold)}
+#town{left:0;right:auto;top:auto;bottom:calc(100% + 14px);z-index:9}#town h3 small{font-size:14px;font-weight:500;color:var(--mute);margin-left:4px}
+#build .nm small{display:block;font-size:11px;font-weight:500;color:#c3d6d3;line-height:1.05;overflow:hidden;text-overflow:ellipsis}
+#build .vs{top:3px;right:auto;left:50%;transform:translateX(-50%);font-size:11px;line-height:15px;padding:0 5px;border-radius:4px;text-shadow:none;color:#fff;z-index:1}#build .vs:empty{display:none}#build .vs.up{background:#2c7d3a;color:#fff}#build .vs.dn{background:#a5282f;color:#fff}
+#dock{gap:14px}
+@media(max-width:1180px){#side{width:132px}#purse .gold{font-size:32px}#build .row{grid-auto-columns:78px;gap:6px}#build .nm{font-size:12px}#bTown{font-size:14px;padding:4px 2px}#build .el{width:20px;height:20px;font-size:15px}#build .vs{left:42%;font-size:10px;padding:0 3px}}
+@media(max-width:980px){#side{width:auto;flex-direction:row;margin-bottom:8px}#purse{display:flex;align-items:center;justify-content:center;gap:12px;padding:3px 8px}#purse .gold{font-size:30px}#bTown{width:auto;padding:4px 10px}#build .row{grid-auto-columns:minmax(0,1fr)}#build .nm small{display:none}}
+@media(prefers-reduced-motion:reduce){#purse.up .gold,#bTown.new{animation:none}}
+#chat{bottom:164px}.townOn #chat{visibility:hidden}#bTown.shut{font-size:14px;white-space:nowrap}
+@media(min-width:981px) and (max-width:1180px){.wv:nth-child(5){display:none}#wave .row{grid-template-columns:112px 1.2fr repeat(2,1fr)}}
+@media(max-width:980px){#chat{bottom:auto;top:370px}}
