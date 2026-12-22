@@ -135,12 +135,12 @@ const Sim = (() => {
   });
 
   function create(o) {
-    const S = { v: 3, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0 };
+    const S = { v: 4, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0 };
     const slot = o.slot == null ? 7 : o.slot;
     const spare = [0, 1, 2, 3].sort(() => rnd(S) - .5); let n = 0;
     SLOTS.forEach((s, i) => {
-      const human = i === slot && !o.demo;
-      S.P.push({ id: i, human, fac: i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: 100, kills: 0, dealt: 0, passed: 0, worth: 0, ai: !human ? { cd: rnd(S) * 2 } : null });
+      const mate = (o.guests || []).find(m => m.slot === i), human = (i === slot || !!mate) && !o.demo;
+      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: 100, kills: 0, dealt: 0, passed: 0, worth: 0, ai: !human ? { cd: rnd(S) * 2 } : null });
     });
     S.me = slot; refresh(S); return S;
   }
@@ -267,7 +267,7 @@ const Sim = (() => {
   }
 
   function step(S, dt) {
-    if (S.over) return; S.t += dt;
+    if (S.over) return; S.n++; S.t += dt;
     if (S.level < LEVELS) { S.next -= dt; if (S.next <= 0) call(S); }
     if (S.queue.length) S.queue = S.queue.filter(q => q.t > S.t || (spawn(S, q), false));
     for (const p of S.P) if (p.ai) { p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = 1.5 + rnd(S); think(S, p); } }
@@ -315,8 +315,20 @@ const Sim = (() => {
     if (S.lives <= 0) S.over = { win: false };
     else if (S.level >= LEVELS && !S.creeps.length && !S.queue.length) S.over = { win: true };
   }
+  // Every player order goes through here, so a match can be replayed identically on a friend's machine.
+  // Orders may come from the network: nothing in them is trusted. Returns '' or the reason for a refusal.
+  function exec(S, i, c) {
+    const p = S.P[i], int = (v, n) => Number.isInteger(v) && v >= 0 && v < n; if (!p || S.over) return 'The game is over';
+    if (c.a === 'take' || c.a === 'leave') { p.human = c.a === 'take'; p.ai = p.human ? null : { cd: 1 }; return ''; }
+    if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
+    if (c.a === 'call') { if (S.level >= LEVELS) return 'That was the last level'; call(S); return ''; }
+    if (c.a === 'give') { const q = int(c.to, 9) && c.to !== i && S.P[c.to]; return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
+    const t = S.towers.find(t => t.id === c.id); if (!t) return 'That tower is gone'; if (t.o !== i) return 'That tower belongs to ' + SLOTS[t.o].n;
+    if (c.a === 'up') return upgrade(S, p, t); if (c.a === 'sell') { sell(S, t); return ''; } if (c.a === 'aim') { t.md = (t.md + 1) % 3; return ''; }
+    return 'Unknown order';
+  }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
-  function load(txt) { const S = JSON.parse(txt); if (S.v !== 3) return null; S.fx = []; refresh(S); return S; }
-  return { W, H, RW, RH, MAXLV, LEVELS, LV, FACTIONS, CREEPS, SLOTS, SPAWNS, DOORS, ROCK, EXIT, DIFF, PLANS, create, step, build, why, sell, refund, upgrade, upCost, give, room, routes, levelInfo, grayBonus, call, typ, save, load };
+  function load(txt) { const S = JSON.parse(txt); if (S.v !== 4) return null; S.fx = []; refresh(S); return S; }
+  return { W, H, RW, RH, MAXLV, LEVELS, LV, FACTIONS, CREEPS, SLOTS, SPAWNS, DOORS, ROCK, EXIT, DIFF, PLANS, create, step, exec, build, why, sell, refund, upgrade, upCost, give, room, routes, levelInfo, grayBonus, call, typ, save, load };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

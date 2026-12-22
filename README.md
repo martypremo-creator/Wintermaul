@@ -1,8 +1,10 @@
 # Rimewall
 
-A single-player, cooperative maze tower defense in the spirit of the original Wintermaul for Warcraft 3. One shared map, nine color positions, thirty levels, no player versus player. Computer teammates fill the positions you don't play. All names and art are original.
+A cooperative maze tower defense for one player or a few friends. One shared map, nine color positions, thirty levels, no player versus player. Computer teammates fill the positions nobody plays. Rimewall is an original game, inspired by the Warcraft 3 maul maps; its name, map, towers, creeps, art and music are its own.
 
-**Play:** download the repository and open `index.html` in a browser. There is nothing to install.
+**Play:** https://martypremo-creator.github.io/Wintermaul/ or download the repository and open `index.html`.
+
+**With a friend:** press Play with a friend and send them the link. The two browsers connect directly; the free PeerJS service only introduces them. Keep the host's page open.
 
 - Red, Blue and Teal hold the front
 - Yellow catches Blue's leaks and splits them between Purple and Orange, which feed Green and Pink
@@ -16,7 +18,8 @@ A single-player, cooperative maze tower defense in the spirit of the original Wi
 | `sim.js` | Rules, map, tower and creep numbers, computer teammates. Balance changes go here. |
 | `art.js` | Every picture, drawn in code |
 | `music.js` | The generated score |
+| `net.js` | Playing with friends |
 | `ui.js` | Drawing, camera, controls, menus, saving |
 | `tools/balance.js` | Plays games without graphics: `node tools/balance.js normal` |
 
-The first version, a player-versus-player game like Wintermaul Wars, is the first commit in the history.
+`vendor/peerjs.min.js` is PeerJS 1.5.5 under the MIT license.

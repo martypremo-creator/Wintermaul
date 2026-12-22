@@ -1,0 +1,82 @@
+// Co-op over a direct browser-to-browser connection (WebRTC, through the free PeerJS broker to find each other).
+// The host runs the match. Every machine steps the same rules; the host tells the others which step to reach and which
+// orders to apply before which step, and sends the whole state now and then so any drift corrects itself.
+const Net = (() => {
+  const SITE = 'https://martypremo-creator.github.io/Wintermaul/', PREFIX = 'rimewall-', FULL = 200;
+  let peer, link, code = '', role = '', ui, conns = [], log = [], sent = 0, lastFull = 0, target = 0, orders = [];
+  const able = () => typeof Peer !== 'undefined' && !(self.claude && self.claude.use);
+  const lib = () => window.PEER_OPTIONS || {};
+  const put = (c, m) => { try { if (c.open) c.send(JSON.stringify(m)); } catch { } }, all = m => conns.forEach(c => c.in && put(c, m));
+  const int = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+  const why = e => ({ 'peer-unavailable': 'That game is not open any more. Ask your friend for a new link.', 'browser-incompatible': 'This browser cannot connect to other players.', network: 'Lost the matchmaking server. Check your connection.' })[e.type] || 'Could not connect (' + e.type + ').';
+
+  // ---- host ----
+  function lobby() { const S = ui.state(), m = { t: 'lobby', host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, m)); ui.changed(); }
+  function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
+  function free(want, c) { const used = new Set([ui.seat(), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (!used.has(want)) return want; return [7, 6, 8, 4, 3, 5, 1, 0, 2].find(i => !used.has(i)) ?? -1; }
+  function host(cb) {
+    if (role === 'host') return; role = 'host'; code = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+    peer = new Peer(PREFIX + code, lib()); peer.on('open', () => ui.changed()); peer.on('disconnected', () => { if (role === 'host') setTimeout(() => { try { peer.reconnect(); } catch { } }, 2000); });
+    peer.on('error', e => { if (e.type !== 'network') ui.say(why(e)); if (['browser-incompatible', 'server-error', 'unavailable-id'].includes(e.type)) stop(); });
+    peer.on('connection', c => {
+      if (conns.length >= 8) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
+      c.on('data', raw => {
+        c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
+        if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, 4)) { c.seat = free(m.slot, c); c.fac = m.fac; if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take' }); flush(true); conns.forEach(d => d === c && full(d)); ui.say(Sim.SLOTS[c.seat].n + ' joined', 0); } else if (c.seat >= 0) ui.say('Your friend is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
+        else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call'].includes(m.c.a)) ui.act(c.seat, m.c);
+        else if (m.t === 'ui' && c.in) { if (typeof m.p === 'boolean') ui.pause(m.p); if ([1, 2, 3].includes(m.sp)) ui.setSpeed(m.sp); }
+      });
+      const gone = () => { if (!conns.includes(c)) return; conns.splice(conns.indexOf(c), 1); if (c.seat >= 0 && c.in && ui.playing()) { ui.act(c.seat, { a: 'leave' }); ui.say(Sim.SLOTS[c.seat].n + ' left. The computer has taken over.'); } lobby(); };
+      c.gone = gone; c.on('close', gone); c.on('error', gone);
+    });
+    ui.changed();
+  }
+  function order(n, i, c) { if (role === 'host') log.push([n, i, c]); }
+  // Called every frame by the host while a match runs.
+  function flush(now) {
+    if (role !== 'host' || !conns.some(c => c.in)) { log = []; return; }
+    const t = performance.now(), S = ui.state(); if (!now && t - sent < 50 && !log.length) return; sent = t;
+    all({ t: 'go', n: S.n, c: log, p: ui.paused(), sp: ui.speed() }); log = [];
+    if (S.n - lastFull >= FULL || S.n < lastFull) { lastFull = S.n; all({ t: 'full', s: Sim.save(S), p: ui.paused(), sp: ui.speed() }); }
+  }
+  // Seats of friends who are ready when the host starts a new match.
+  const guests = () => conns.filter(c => c.seat >= 0).map(c => { c.seat = free(c.seat, c); return { slot: c.seat, fac: c.fac }; });
+  function started() { if (role !== 'host') return; log = []; lastFull = 0; conns.forEach(c => { c.in = false; if (c.seat >= 0) full(c); }); lobby(); }
+
+  // ---- guest ----
+  function join(id) {
+    role = 'guest'; code = id; if (!able()) { ui.lost('This page cannot connect to other players.'); return; }
+    let done = 0; const fail = m => { if (done) return; done = 1; try { peer.destroy(); } catch { } link = null; ui.lost(m); };
+    join.fail = fail; peer = new Peer(lib()); peer.on('error', e => fail(why(e))); const wait = setTimeout(() => fail('Could not reach your friend. Their network or yours may block direct connections.'), 20000);
+    peer.on('open', () => { link = peer.connect(PREFIX + id, { reliable: true }); link.on('open', () => { clearTimeout(wait); link.seen = Date.now(); ui.changed(); });
+      link.on('data', raw => {
+        link.seen = Date.now(); const m = JSON.parse(raw);
+        if (m.t === 'lobby') ui.lobby(m);
+        else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
+        else if (m.t === 'go') { target = Math.max(target, m.n); orders.push(...m.c); ui.sync(m.p, m.sp); }
+      });
+      link.on('close', () => fail('The connection to your friend closed.')); link.on('iceStateChanged', s => { if (s === 'failed') fail('The connection to your friend dropped.'); }); });
+  }
+  // Step the guest's copy towards the step the host has reached, a little faster when it has fallen behind.
+  function follow(S, dt, speed, DT) {
+    const run = () => { while (orders.length && orders[0][0] <= S.n) { const [, i, c] = orders.shift(); Sim.exec(S, i, c); } };
+    run(); const behind = target - S.n; let k = behind > 60 ? Math.min(behind, 240) : 0; follow.acc = (follow.acc || 0) + dt * speed * (behind > 6 ? 1.25 : behind < 2 ? .9 : 1);
+    while (follow.acc >= DT) { follow.acc -= DT; k++; } while (k-- > 0 && S.n < target) { Sim.step(S, DT); run(); } if (S.n >= target) follow.acc = Math.min(follow.acc, DT);
+    return Math.min(1, follow.acc / DT);
+  }
+  // Both sides say hello every second. A closed laptop never says goodbye, so silence counts as leaving.
+  setInterval(() => {
+    const now = Date.now(), beat = { t: 'beat' };
+    if (role === 'host') for (const c of [...conns]) { put(c, beat); if (now - c.seen > 9000) { c.close(); c.gone(); } }
+    else if (link && link.open) { put(link, beat); if (now - link.seen > 9000) join.fail('The connection to your friend dropped.'); }
+  }, 1000);
+  addEventListener('pagehide', () => { try { peer && peer.destroy(); } catch { } });
+  function stop() { role = ''; code = ''; conns = []; try { peer && peer.destroy(); } catch { } peer = null; }
+  return {
+    init(u) { ui = u; }, able, host, join, order, flush, follow, guests, started, lobby, stop,
+    hello: (slot, fac) => link && put(link, { t: 'hello', slot, fac }), send: c => link && put(link, { t: 'order', c }), ask: o => link && put(link, { t: 'ui', ...o }),
+    get role() { return role; }, get ready() { return !!(peer && peer.open); }, get count() { return conns.filter(c => c.seat >= 0).length; }, get waiting() { return conns.length; }, get linked() { return !!(link && link.open); },
+    seats: () => conns.filter(c => c.seat >= 0).map(c => c.seat), get target() { return target; },
+    get url() { return (location.protocol.startsWith('http') ? location.href.split('#')[0] : SITE) + '#join-' + code; }
+  };
+})();

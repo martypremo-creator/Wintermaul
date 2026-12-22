@@ -19,6 +19,7 @@
     <button id="bSpeed" title="Game speed (F)">1×</button>
     <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
     <button id="bMusic" title="Music (B)" aria-pressed="true">Music</button>
+    <button id="bInvite" hidden>Invite</button>
     <button id="bMenu">Menu</button><claude-share></claude-share>
   </nav>
 </header>
@@ -42,16 +43,20 @@
     <p class="lede">Nine positions, one team, thirty levels. Wall the snow with towers so creeps walk the long way round, and let as few as possible reach the exit.</p>
     <div class="cols">
       <div><h3>Your position</h3><div id="slots"></div><p id="slotNote"></p>
-        <h3>Difficulty</h3><div id="diffs" class="opts"></div></div>
+        <div id="diffBox"><h3>Difficulty</h3><div id="diffs" class="opts"></div></div></div>
       <div><h3>Builder</h3><div id="facs"></div></div>
     </div>
     <p class="how">You build in your own area and computer teammates play the other eight. Creeps come in at the colored gates and leave at the red one below Gray. You can lengthen a path but never seal it. Fliers ignore walls. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
-    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bResume" hidden>Resume saved game</button></div>
+    <p id="joinNote" hidden></p>
+    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bResume" hidden>Resume saved game</button></div>
   </div>
 </div>
+<div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
 <div id="end" hidden></div>
 <script src="sim.js"></script>
 <script src="art.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="net.js"></script>
 <script src="music.js"></script>
 <script src="ui.js"></script>
 </body>
