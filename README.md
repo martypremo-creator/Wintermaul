@@ -13,7 +13,9 @@ Two maps:
 
 In both, you build only in your own area (and the Crossing), and computers play every position a person does not.
 
-- Four builders with five towers each, six levels per tower
+- Four builders with five towers each, six levels per tower, and a new look at every level
+- Bosses come through every gate at once
+- Calling a level while creeps are still alive pays bonus gold but makes the new creeps 12% tougher, and more for each level you stack
 
 | File | What it holds |
 | --- | --- |

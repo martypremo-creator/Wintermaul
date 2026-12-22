@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, thirty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30;
+  const V = 7, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -11,25 +11,25 @@ const Sim = (() => {
       { n: 'Brazier', cost: 35, dmg: 11, cd: .8, r: 1.8, fx: 'nova', air: 0, d: 'Burns every ground creep beside it.' },
       { n: 'Ember mortar', cost: 60, dmg: 26, cd: 2, r: 4, fx: 'lob', air: 0, splash: 1.2, d: 'Long range blast. Cannot hit fliers.' },
       { n: 'Skyhook', cost: 50, dmg: 14, cd: 1, r: 4.2, fx: 'bolt', air: 1, am: 3, d: 'Triple damage to fliers.' },
-      { n: 'Sun lens', cost: 140, dmg: 155, cd: 1.6, r: 3.6, fx: 'beam', air: 1, pierce: 1, d: 'Heavy beam that ignores armour.' }] },
+      { n: 'Sun lens', cost: 200, dmg: 240, cd: 1.6, r: 3.6, fx: 'beam', air: 1, pierce: 1, d: 'Heavy beam that ignores armour.' }] },
     { id: 'rime', name: 'Rimeborn', blurb: 'Ice and patience. Slows and freezes keep creeps in your maze.', towers: [
       { n: 'Shard spitter', cost: 10, dmg: 8.5, cd: 1, r: 2.7, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler.' },
       { n: 'Frost spire', cost: 35, dmg: 10, cd: 1.2, r: 2.6, fx: 'lob', air: 1, splash: 1, slow: .4, st: 2, d: 'Slows a small group by 40%.' },
       { n: 'Hailcaller', cost: 60, dmg: 23, cd: 1.6, r: 3.2, fx: 'lob', air: 1, splash: 1.3, d: 'Area damage that also reaches fliers.' },
       { n: 'Icicle ballista', cost: 50, dmg: 14, cd: 1, r: 4.2, fx: 'bolt', air: 1, am: 3, d: 'Triple damage to fliers.' },
-      { n: 'Glacier heart', cost: 140, dmg: 80, cd: 2.2, r: 2.3, fx: 'nova', air: 1, stun: .5, d: 'Hits everything near it and freezes briefly.' }] },
+      { n: 'Glacier heart', cost: 200, dmg: 124, cd: 2.2, r: 2.3, fx: 'nova', air: 1, stun: .5, d: 'Hits everything near it and freezes briefly.' }] },
     { id: 'grave', name: 'Gravebound', blurb: 'Rot and dread. Curses make every other tower hit harder.', towers: [
       { n: 'Bone thrower', cost: 10, dmg: 8, cd: 1, r: 2.6, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler.' },
       { n: 'Plague well', cost: 35, dmg: 4, cd: .9, r: 2.6, fx: 'bolt', air: 1, poison: 13, pierce: 1, spread: 1, d: 'Poison for 4 seconds. Picks fresh targets.' },
       { n: 'Wailing post', cost: 60, dmg: 15, cd: 1.5, r: 2.4, fx: 'nova', air: 1, shred: .25, d: 'Cursed creeps take 25% more damage.' },
       { n: 'Crow roost', cost: 50, dmg: 7, cd: 1, r: 3.8, fx: 'bolt', air: 1, am: 2.5, multi: 3, d: 'Three crows at once. Deadly to fliers.' },
-      { n: 'Reaper obelisk', cost: 140, dmg: 125, cd: 1.6, r: 3.4, fx: 'beam', air: 1, exec: 2, d: 'Double damage below 40% health.' }] },
+      { n: 'Reaper obelisk', cost: 200, dmg: 194, cd: 1.6, r: 3.4, fx: 'beam', air: 1, exec: 2, d: 'Double damage below 40% health.' }] },
     { id: 'wild', name: 'Wildwood', blurb: 'Thorn and storm. Roots, lightning and oaks that lift their neighbours.', towers: [
       { n: 'Thorn post', cost: 10, dmg: 8, cd: 1, r: 2.6, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler.' },
       { n: 'Root snare', cost: 35, dmg: 8, cd: .8, r: 2.8, fx: 'bolt', air: 0, slow: .55, st: 1.6, spread: 1, d: 'Slows one ground creep by 55%.' },
       { n: 'Storm totem', cost: 60, dmg: 24, cd: 1.5, r: 3, fx: 'chain', air: 1, multi: 4, d: 'Lightning that jumps to four creeps.' },
       { n: 'Hornet hive', cost: 50, dmg: 7, cd: 1, r: 3.8, fx: 'bolt', air: 1, am: 2.5, multi: 3, d: 'Three hornets at once. Deadly to fliers.' },
-      { n: 'Elder oak', cost: 140, dmg: 72, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .25, d: 'Towers within 2 tiles deal 25% more.' }] }];
+      { n: 'Elder oak', cost: 200, dmg: 112, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .25, d: 'Towers within 2 tiles deal 25% more.' }] }];
 
   const CREEPS = [
     { n: 'Frost rats', sp: 1.9, c: 9, hp: .8, d: 'Big, weak swarm' },
@@ -40,8 +40,8 @@ const Sim = (() => {
     { n: 'Shades', sp: 2, c: 5, hp: .85, free: 1, d: 'Cannot be slowed' },
     { n: 'Bone shamans', sp: 1.5, c: 5, hp: .9, heal: 1, d: 'Heal each other' },
     { n: 'Wyverns', sp: 1.6, c: 3, hp: .3, air: 1, d: 'Tough fliers' },
-    { n: 'Stone golem', sp: 1.1, c: 1, hp: .34, arm: .5, life: 5, boss: 1, d: 'Boss. Costs 5 lives' },
-    { n: 'The Winter King', sp: 1, c: 1, hp: .6, arm: .3, life: 15, boss: 1, d: 'Last boss. Costs 15 lives' }];
+    { n: 'Stone golem', sp: 1.1, c: 1, hp: .5, arm: .5, life: 4, boss: 1, d: 'Boss, one at every gate. Costs 4 lives' },
+    { n: 'The Winter King', sp: 1, c: 1, hp: .9, arm: .3, life: 10, boss: 1, d: 'Last boss, one at every gate. Costs 10 lives' }];
   const ORDER = [0, 1, 2, 3, 4, 0, 5, 7, 6, 8];
 
   // ---- maps ----
@@ -52,18 +52,18 @@ const Sim = (() => {
   const MAPS = {
     duo: {
       name: 'Two players', d: 'Made for two. Each of you holds one gate, and both streams meet in the Crossing, where you build together.',
-      W: 29, H: 19, exit: [14, 18], hp: 430, soft: .2, packs: 1, start: 160, boss: L => (L / 10) % 2, bonus: -1, prefer: [0, 1],
+      W: 33, H: 21, exit: [16, 20], hp: 430, soft: .2, late: .4, packs: 1, start: 160, bonus: -1, prefer: [0, 1],
       slots: [
-        { n: 'Red', col: '#e0342f', d: 'Left gate. Build here and in the Crossing below.', x: 1, y: 1, w: 13, h: 8 },
-        { n: 'Blue', col: '#2f62d9', d: 'Right gate. Build here and in the Crossing below.', x: 15, y: 1, w: 13, h: 8 }],
-      shared: { n: 'The Crossing', col: '#7d8a90', x: 1, y: 10, w: 27, h: 8 },
-      halves: [{ x: 1, y: 10, w: 13, h: 8 }, { x: 15, y: 10, w: 13, h: 8 }],
-      spawns: [{ s: 0, x: 7, y: 0 }, { s: 1, x: 21, y: 0 }],
-      doors: [[6, 9], [7, 9], [8, 9], [20, 9], [21, 9], [22, 9]], shut: [[], []], paths: [[0, 0], [1, 0]]
+        { n: 'Red', col: '#e0342f', d: 'Left gate. Build here and in the Crossing below.', x: 1, y: 1, w: 15, h: 11 },
+        { n: 'Blue', col: '#2f62d9', d: 'Right gate. Build here and in the Crossing below.', x: 17, y: 1, w: 15, h: 11 }],
+      shared: { n: 'The Crossing', col: '#7d8a90', x: 1, y: 13, w: 31, h: 7 },
+      halves: [{ x: 1, y: 13, w: 15, h: 7 }, { x: 17, y: 13, w: 15, h: 7 }],
+      spawns: [{ s: 0, x: 8, y: 0 }, { s: 1, x: 24, y: 0 }],
+      doors: [[7, 12], [8, 12], [9, 12], [23, 12], [24, 12], [25, 12]], shut: [[], []], paths: [[0, 0], [1, 0]]
     },
     nine: {
       name: 'Nine players', d: 'The big map. Three gates at the top, three rows deep, and Gray as the last line.',
-      W: 37, H: 25, exit: [18, 24], hp: 620, soft: .7, packs: 1, start: 100, boss: () => 1, bonus: 7, prefer: [7, 6, 8, 4, 3, 5, 1, 0, 2],
+      W: 37, H: 25, exit: [18, 24], hp: 620, soft: .7, late: .35, packs: 1, start: 100, bonus: 7, prefer: [7, 6, 8, 4, 3, 5, 1, 0, 2],
       slots: [
         grid9('Red', 0, 0, '#e0342f', 'Front line, left. Its own gate, first contact.'),
         grid9('Blue', 1, 0, '#2f62d9', 'Front line, middle. Its own gate, first contact.'),
@@ -156,7 +156,7 @@ const Sim = (() => {
 
   function create(o) {
     use(o.map);
-    const S = { v: 6, map: mapId, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0 };
+    const S = { v: V, map: mapId, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0 };
     const slot = o.slot == null ? M.prefer[0] : o.slot;
     const spare = [0, 1, 2, 3].sort(() => rnd(S) - .5); let n = 0;
     SLOTS.forEach((s, i) => {
@@ -201,11 +201,11 @@ const Sim = (() => {
   function give(S, a, b, n) { n = Math.min(n, Math.floor(a.gold)); if (n <= 0) return 0; a.gold -= n; b.gold += n; return n; }
 
   // ---- levels ----
-  // Health of a whole level across all spawns, before difficulty.
-  const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * DIFF[S.diff].hp;
+  // Health of a whole level across all spawns. soft eases the opening, late raises the last eighteen levels.
+  const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + M.late * Math.max(0, L - 12) / 18) * DIFF[S.diff].hp;
   function levelInfo(S, L) {
-    const k = L === LEVELS ? 9 : ORDER[(L - 1) % 10], c = CREEPS[k], at = M.boss(L) % SPAWNS.length;
-    const from = SPAWNS.map((s, i) => c.boss ? +(i === at) : Math.round(c.c * M.packs));
+    const k = L === LEVELS ? 9 : ORDER[(L - 1) % 10], c = CREEPS[k];
+    const from = SPAWNS.map(() => c.boss ? 1 : Math.round(c.c * M.packs));
     const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * c.hp / n;
     return { k, from, n, hp, gold: Math.max(1, Math.round((95 + 34 * L) / n)) };
   }
@@ -215,11 +215,13 @@ const Sim = (() => {
   function call(S) {
     if (S.level >= LEVELS || S.over) return;
     const early = S.level ? Math.ceil(Math.max(0, S.next)) : 0;
+    // Calling a level on top of living creeps makes it tougher, and more so the more you stack.
+    S.rush = early && (S.creeps.length || S.queue.length) ? S.rush + 1 : Math.max(0, S.rush - 1);
     S.level++; S.next = GAP;
     if (M.bonus >= 0) S.P[M.bonus].gold += grayBonus(S.level);
     for (const p of S.P) p.gold += 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04));
-    const w = levelInfo(S, S.level);
-    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp: w.hp, g: w.gold }); });
+    const w = levelInfo(S, S.level), hp = w.hp * (1 + RUSH * S.rush);
+    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp, g: w.gold }); });
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * 2 : 0;
@@ -291,6 +293,7 @@ const Sim = (() => {
     if (S.over) return; S.n++; S.t += dt;
     if (S.level < LEVELS) { S.next -= dt; if (S.next <= 0) call(S); }
     if (S.queue.length) S.queue = S.queue.filter(q => q.t > S.t || (spawn(S, q), false));
+    if (S.rush && !S.creeps.length && !S.queue.length) S.rush = 0;
     for (const p of S.P) if (p.ai) { p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = 1.5 + rnd(S); think(S, p); } }
     const byId = new Map();
     for (const c of S.creeps) {
@@ -349,9 +352,9 @@ const Sim = (() => {
     return 'Unknown order';
   }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
-  function load(txt) { const S = JSON.parse(txt); if (S.v !== 6) return null; use(S.map); S.fx = []; refresh(S); return S; }
+  function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map); S.fx = []; refresh(S); return S; }
   use('duo');
-  return { MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, room, routes, levelInfo, grayBonus, call, typ, save, load,
+  return { V, RUSH, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, room, routes, levelInfo, grayBonus, call, typ, save, load,
     get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get bonus() { return M.bonus; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

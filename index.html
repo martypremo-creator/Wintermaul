@@ -12,7 +12,6 @@
 <header>
   <h1>Rimewall</h1>
   <div id="score"></div>
-  <div class="res"><span class="gold" id="gold" title="Gold">0</span><span id="inc" title="Gold you get when the next level starts"></span></div>
   <nav>
     <button id="bMap" title="Whole map or your area (Z)">Whole map</button>
     <button id="bPause" title="Pause (Space)">Pause</button>
@@ -33,7 +32,8 @@
   </section>
   <aside id="team" aria-label="Team"></aside>
   <section id="dock">
-    <div id="build"><h2>Build <small>keys 1 to 5. Right-drag moves the map</small></h2><div class="row"></div></div>
+    <div id="purse"><h2>Your gold</h2><span class="gold" id="gold">0</span><span id="inc" title="Gold you get when the next level starts"></span></div>
+    <div id="build"><h2>Build <small>keys 1 to 5</small></h2><div class="row"></div></div>
     <div id="wave"><h2>Coming levels <small>call early for bonus gold (N)</small></h2><div class="row"></div></div>
   </section>
 </main>
@@ -46,13 +46,14 @@
         <div id="diffBox"><h3>Difficulty</h3><div id="diffs" class="opts"></div></div></div>
       <div><h3>Builder</h3><div id="facs"></div></div>
     </div>
-    <p class="how">Computers play every position a person does not. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
+    <p class="how">Computers play every position a person does not. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Bosses come through every gate at once. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
     <p id="joinNote" hidden></p>
     <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bResume" hidden>Resume saved game</button></div>
   </div>
 </div>
 <div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
 <div id="end" hidden></div>
+<div id="tip" role="tooltip" hidden></div>
 <script src="sim.js"></script>
 <script src="art.js"></script>
 <script src="vendor/peerjs.min.js"></script>
