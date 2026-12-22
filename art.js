@@ -119,17 +119,32 @@ const Art = (() => {
     const col = hue(f, k), y = k === 4 ? -1.02 : -.8, z = .17 + Math.sin(t * 3) * .03; for (const [c, m] of [[col, 1.5], ['#fff', .8]]) for (const a of [0, Math.PI / 2]) { const x = Math.cos(a) * z * m, w = Math.sin(a) * z * m; poly(g, c, -x, y - w, -w * .16, y + x * .16, x, y + w, w * .16, y - x * .16); }
     for (let i = 0; i < 3; i++) { const a = t * 1.1 + i * TAU / 3, x = Math.cos(a) * .5, w = -.25 + Math.sin(a) * .2; g.globalAlpha = Math.sin(a) < 0 ? .5 : 1; poly(g, GOLD, x, w - .13, x + .05, w, x, w + .1, x - .05, w); poly(g, '#fff8dc', x, w - .13, x + .02, w, x, w + .1, x - .05, w); } g.globalAlpha = 1;
   }
-  // The three buildings a player can raise in town: 0 mine, 1 forge, 2 workshop. lv 0 is an empty plot, 5 the finest.
-  function works(g, k, lv, t) {
-    disc(g, '#55788455', .05, .42, .85, .32); if (!lv) { poly(g, '#a98a6e', -.55, .3, -.4, .12, .4, .12, .55, .3, .4, .46, -.4, .46); for (const x of [-.45, .45]) line(g, '#573d27', .06, x, .3, x, -.05); line(g, '#a27c52', .05, -.45, 0, .45, 0); return; }
-    const z = .78 + lv * .075; g.save(); g.translate(0, .4); g.scale(z, z); g.translate(0, -.4);
-    if (k === 0) { poly(g, '#7f9197', -.75, .42, -.55, -.25, -.1, -.68, .35, -.4, .7, .42); poly(g, '#61737a', .05, .42, .1, -.55, .35, -.4, .7, .42); poly(g, '#f8fcfc', -.42, -.38, -.1, -.68, .35, -.4, .1, -.42, -.05, -.3, -.2, -.42); poly(g, '#14110f', -.26, .42, -.26, -.02, .22, -.02, .22, .42); for (const x of [-.28, .24]) line(g, '#8a6239', .09, x, .42, x, -.06); line(g, '#a27c52', .1, -.36, -.06, .32, -.06);
-      poly(g, '#573d27', .3, .16, .72, .16, .64, .38, .38, .38); disc(g, '#222', .4, .41, .06); disc(g, '#222', .62, .41, .06); for (let i = 0; i < 2 + lv; i++) disc(g, i % 2 ? '#ffd86b' : '#e3a72c', .37 + (i % 4) * .095, .13 - (i > 3 ? .09 : 0), .075); for (let i = 0; i < lv; i++) disc(g, GOLD, -.55 + i * .1, .1 - Math.sin(i * 2) * .2, .04); const a = (t * .7) % 1; g.globalAlpha = Math.sin(a * Math.PI); line(g, '#fff', .03, .45, .02 - .08, .45, .02 + .08); line(g, '#fff', .03, .37, .02, .53, .02); g.globalAlpha = 1; }
-    if (k === 1) { poly(g, '#8b8f8d', -.58, .42, .5, .42, .5, -.12, -.58, -.12); poly(g, '#6f7573', .12, .42, .5, .42, .5, -.12, .12, -.12); poly(g, '#4a4f55', .22, -.1, .5, -.1, .46, -.85 - lv * .03, .26, -.85 - lv * .03); poly(g, '#3a4a53', -.72, -.08, -.42, -.52, .3, -.52, .62, -.08); poly(g, '#f6fbfb', -.72, -.08, -.42, -.52, .3, -.52, .24, -.42, -.36, -.42, -.55, -.08); const f = .7 + Math.sin(t * 9) * .15 + Math.sin(t * 23) * .1; g.globalAlpha = f; disc(g, '#ff7a2f', -.24, .2, .3); g.globalAlpha = 1; poly(g, '#1c0f0a', -.44, .42, -.44, .08, -.24, -.04, -.04, .08, -.04, .42); flame(g, -.24, .32, .9 + lv * .12 + f * .2); poly(g, '#3b4247', .1, .2, .48, .2, .4, .28, .34, .28, .34, .36, .44, .42, .14, .42, .24, .36, .24, .28, .16, .28); for (let i = 0; i < 1 + lv; i++) { const a = (t * .5 + i / (1 + lv)) % 1; g.globalAlpha = 1 - a; disc(g, i % 2 ? '#ffd86b' : '#ff7a2f', .36 + Math.sin(i * 9 + a * 5) * .1, -.95 - a * .7, .04); } g.globalAlpha = 1; }
-    if (k === 2) { poly(g, '#a27c52', -.6, .42, .6, .42, .6, -.1, -.6, -.1); poly(g, '#7a5a44', .15, .42, .6, .42, .6, -.1, .15, -.1); for (const x of [-.6, -.2, .2, .6]) line(g, '#573d27', .06, x, .42, x, -.1); poly(g, '#2f6f86', -.74, -.06, 0, -.62, .74, -.06); poly(g, '#f6fbfb', -.74, -.06, 0, -.62, .74, -.06, .58, -.08, 0, -.48, -.58, -.08); poly(g, '#3a261b', -.16, .42, .1, .42, .1, .04, -.16, .04); g.save(); g.translate(.42, .12); g.rotate(t * 1.4); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; line(g, '#c98a2f', .09, 0, 0, Math.cos(a) * .27, Math.sin(a) * .27); } disc(g, GOLD, 0, 0, .19); disc(g, '#573d27', 0, 0, .07); g.restore(); for (let i = 0; i < lv; i++) poly(g, i % 2 ? '#ffd36b' : '#d2323a', -.5 + i * .2, -.72 + Math.abs(i - 2) * .12, -.36 + i * .2, -.66 + Math.abs(i - 2) * .12, -.5 + i * .2, -.6 + Math.abs(i - 2) * .12); }
-    g.restore();
+  // A player's base, three tiles wide and drawn around the middle one. lv 0 is a camp, 5 a citadel. own: the player's color, on roofs and flags.
+  function hall(g, lv, own, t) {
+    const box = (c, d, x, y, w, h) => { poly(g, c, x - w, y, x + w, y, x + w, y - h, x - w, y - h); poly(g, d, x + w * .3, y, x + w, y, x + w, y - h, x + w * .3, y - h); };
+    const roof = (x, y, w, h) => { poly(g, own, x - w, y, x, y - h, x + w, y); poly(g, '#0004', x + w * .15, y, x, y - h, x + w, y); poly(g, '#f8fcfc', x - w * .42, y - h * .58, x, y - h, x + w * .42, y - h * .58, x + w * .16, y - h * .5, x - w * .1, y - h * .6); line(g, '#f8fcfc', .05, x - w, y, x + w, y); };
+    const pane = (x, y, z = 1) => { poly(g, '#ffd36b', x - .07 * z, y, x + .07 * z, y, x + .07 * z, y - .16 * z, x, y - .23 * z, x - .07 * z, y - .16 * z); };
+    const door = (x, y, z) => { poly(g, '#3a261b', x - .13 * z, y, x + .13 * z, y, x + .13 * z, y - .28 * z, x, y - .4 * z, x - .13 * z, y - .28 * z); };
+    const flag = (x, y, h) => { const w = Math.sin(t * 4 + x * 3) * .05; line(g, '#573d27', .045, x, y, x, y - h); poly(g, own, x, y - h, x + .34, y - h + .1 + w, x, y - h + .22); };
+    const spire = (x, y, w, h, r) => { box('#9aa5a8', '#75828a', x, y, w, h); for (let i = -1; i < 2; i++) poly(g, '#b4bec0', x + i * w * .72 - w * .22, y - h, x + i * w * .72 + w * .22, y - h, x + i * w * .72 + w * .22, y - h - .1, x + i * w * .72 - w * .22, y - h - .1); pane(x, y - h * .55); if (r) roof(x, y - h - .06, w * 1.3, r); };
+    disc(g, '#4f6b7440', .06, .75, 1.45, .5); disc(g, '#b7a58c', 0, .72, 1.36, .46); disc(g, '#c9b89f', -.05, .68, 1.2, .4);
+    if (lv === 0) {
+      roof(-.1, .6, .85, 1.15); poly(g, '#2a1a12', -.32, .6, .1, .6, -.1, -.02); poly(g, '#3f2a1c', -.1, .6, .1, .6, -.1, -.02); line(g, '#573d27', .05, -.16, -.62, -.04, -.44); line(g, '#573d27', .05, -.04, -.62, -.16, -.44);
+      for (const a of [-.16, .16]) line(g, '#6b4c3d', .07, .92 - a, .82, .92 + a, .74); flame(g, .92, .76, .9 + Math.sin(t * 9) * .12);
+    } else if (lv === 1) {
+      box('#a27c52', '#7a5a44', 0, .62, .95, .62); for (const y of [.14, .3, .46]) line(g, '#6b4c3d', .03, -.95, y, .95, y); roof(0, .06, 1.15, .82); door(0, .62, 1.1); pane(-.55, .42); pane(.55, .42); flag(.86, .1, .95);
+    } else if (lv === 2) {
+      box('#b5a184', '#8d7a62', 0, .64, 1.08, .78); poly(g, '#8b959c', -1.1, .64, 1.1, .64, 1.1, .46, -1.1, .46); roof(0, -.1, 1.25, .8); box('#b5a184', '#8d7a62', 0, -.5, .26, .55); roof(0, -1, .38, .55); disc(g, GOLD, 0, -.78, .09); door(0, .64, 1.3); for (const x of [-.78, -.42, .42, .78]) pane(x, .36); flag(-1.02, .1, .9);
+    } else {
+      const k = lv - 3; for (const x of [-1.02, 1.02]) spire(x, .52, .26, 1.25 + k * .22, k ? .55 : 0); if (!k) { flag(-1.02, -.75, .5); flag(1.02, -.75, .5); }
+      spire(0, .3, .42 + k * .03, 1.55 + k * .3, .62 + k * .12); box('#a7b1b3', '#7f8c92', 0, .7, 1.02, .68 + k * .04); for (let i = -3; i < 4; i++) poly(g, '#bcc6c8', i * .28 - .09, .03 - k * .04, i * .28 + .09, .03 - k * .04, i * .28 + .09, -.09 - k * .04, i * .28 - .09, -.09 - k * .04);
+      door(0, .7, 1.45); poly(g, own, -.62, .06, -.38, .06, -.38, .46, -.5, .36, -.62, .46); poly(g, own, .38, .06, .62, .06, .62, .46, .5, .36, .38, .46);
+      if (k) for (const x of [-1.02, 1.02]) flag(x, -1.42 - k * .2, .4);
+      if (k > 1) { for (const x of [-.5, .5]) disc(g, GOLD, x, .2, .07); line(g, GOLD, .06, -1.02, .02 - k * .04, 1.02, .02 - k * .04); const z = .16 + Math.sin(t * 3) * .03; for (const a of [0, Math.PI / 2]) line(g, '#fff3b0', .05, Math.cos(a) * z, -2.6 + Math.sin(a) * z, -Math.cos(a) * z, -2.6 - Math.sin(a) * z); disc(g, GOLD, 0, -2.6, .1); }
+    }
+    if (lv > 1) { g.save(); g.translate(1.12, .78); g.scale(.5, .5); poly(g, '#3b4247', -.3, .1, .3, .1, .2, .22, .12, .22, .12, .32, .24, .4, -.24, .4, -.12, .32, -.12, .22, -.24, .22); flame(g, -.55, .4, .9 + Math.sin(t * 10) * .15); g.restore(); }
+    g.save(); g.translate(-1.05, .85); g.scale(.8, .8); pile(g, 2 + lv); g.restore();
   }
-
   const wing = (g, c, s, t, r) => { const a = Math.sin(t * 11) * .22; poly(g, c, 0, -.05, .22 * s, -.2 - a, r * s, -.05 - a, .3 * s, .05 - a * .4, .1 * s, .1); };
   const legs = (g, c, t, x, y, l) => { for (const s of [-1, 1]) line(g, c, .08, x * s, y, x * s + Math.sin(t * 9) * .07 * s, y + l); };
   const eyes = (g, c, x, y, r = .03) => { disc(g, c, x, y, r); disc(g, c, x + .11, y, r); };
@@ -173,8 +188,7 @@ const Art = (() => {
   }
   function church(g, x, y, s) { g.save(); g.translate(x, y); g.scale(s, s); disc(g, '#55788455', .1, .5, 1.1, .3); poly(g, '#8b8f8d', -.8, .5, .8, .5, .8, -.2, -.8, -.2); poly(g, '#6f7573', .2, .5, .8, .5, .8, -.2, .2, -.2); poly(g, '#f6fbfb', -.95, -.15, 0, -.95, .95, -.15); poly(g, '#4a5a63', -.75, -.2, 0, -.82, .75, -.2); poly(g, '#8b8f8d', -.24, .5, .24, .5, .24, -1.3, -.24, -1.3); poly(g, '#6f7573', .04, .5, .24, .5, .24, -1.3, .04, -1.3); poly(g, '#4a5a63', -.34, -1.28, 0, -2.2, .34, -1.28); poly(g, '#fff', -.16, -1.76, 0, -2.2, .12, -1.86, 0, -1.7); disc(g, '#ffd36b', 0, -.95, .11); poly(g, '#ffd36b', -.6, .25, -.4, .25, -.4, -.02, -.5, -.1, -.6, -.02); poly(g, '#ffd36b', .4, .25, .6, .25, .6, -.02, .5, -.1, .4, -.02); poly(g, '#3a261b', -.12, .5, .12, .5, .12, .1, 0, 0, -.12, .1); g.restore(); }
   // Where the town stands, in tiles from the exit gate: x, y, size, mirrored. The church comes first.
-  const TOWN = [[4.9, 3.6, 1.25], [-6.9, 3.6, .95, 1], [-1.6, 4.5, .95, 1], [1.7, 4.7, 1], [-7.2, 1.9, .9], [7.2, 2, .95, 1], [-4.2, 4.9, .9], [7, 4.6, .9]];
-  const WORK_AT = [[-2.5, 2], [-4.9, 2.6], [2.5, 2]]; // the three buildings people raise
+  const TOWN = [[4.9, 3.6, 1.25], [-6.9, 3.6, .95, 1], [-1.6, 4.5, .95, 1], [1.7, 4.7, 1], [-7.2, 1.9, .9], [7.2, 2, .95, 1], [-4.2, 4.9, .9], [7, 4.6, .9], [-2.9, 2.1, .9], [3, 2.1, .9, 1]];
 
   function pine(g, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s); poly(g, '#3a567033', -.12, .05, .14, -.04, 1.05, .3, .85, .42); disc(g, '#55788444', .12, .04, .4, .35); poly(g, '#5a4130', -.06, .05, .06, .05, .05, -.2, -.05, -.2);
@@ -240,5 +254,5 @@ const Art = (() => {
     g.restore(); return cv;
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); relief(cv, 0); }
-  return { works, WORK_AT, crowned, crown, tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
+  return { hall, crowned, crown, tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
 })();

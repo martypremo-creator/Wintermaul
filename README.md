@@ -35,9 +35,9 @@ You build only in your own area, and computers play every position a person does
 
 `vendor/peerjs.min.js` is PeerJS 1.5.5 under the MIT license.
 
-## Town, pings and joining late
+## Bases, pings and joining late
 
-- **Town:** from level 5, gold can go into a gold mine (gold every level), a forge (damage for all your towers) and a workshop (cheaper upgrades). Click the buildings by the exit, or press G. Prices and effects are in `WORKS` in `sim.js`.
+- **Bases:** every player has a base in a corner of their area. Woodcutters carry logs home to it and each load is gold. Upgrading the base (click it, or press G) adds a woodcutter, makes loads worth more and raises the damage of all your towers. Prices and effects are in `BASE` in `sim.js`. The walk you see is the one the rules pay for (`trip`).
 - **Pings:** press Q and click the map or the minimap, or Alt+click.
 - **Joining late:** up to level 4 a new player starts clean. After that they can keep what the computer built or clear it for all the gold it cost.
 - **Saves:** a save is a kill on a creep that another player let through. The end screen gives the player with the most saves the Goalie badge.

@@ -114,19 +114,17 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 #info .btns #iU{min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;background:#2c7d3a;border-color:#6fd07c;font-size:17px;touch-action:manipulation}#info .btns #iU .c{color:var(--gold);font-weight:800}#info .btns #iU.poor{background:#3a4a49;border-color:#5b706e;opacity:.85}#info .btns #iU.max{background:linear-gradient(#f3cf73,#b98420);border-color:#fff3c9;color:#2a1c00}#iY{background:var(--red);border-color:#fff}
 #bTown{width:100%;margin-top:6px;padding:5px 8px;font-size:16px;font-weight:700}#bTown.can{border-color:var(--gold);color:var(--gold);box-shadow:0 0 10px #f3cf7366}
 #town{position:absolute;right:0;top:calc(100% + 6px);width:330px;background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:8px 12px 10px;box-shadow:0 4px 14px #0006}#town h3{margin:0 0 4px;font-size:20px;display:flex;justify-content:space-between;align-items:center}#tX{padding:0 10px;font-size:20px;line-height:1.3}
-.wk{display:grid;grid-template-columns:64px 1fr auto;gap:0 10px;align-items:center;border-top:1px solid var(--line);padding:7px 0}.wk canvas{width:64px;height:64px;grid-row:1/4;background:#d9e6e4;border-radius:6px}.wk b{font-size:17px;line-height:1.1}.wk p{grid-column:2/4;margin:2px 0 4px;font-size:14px;line-height:1.2;min-height:50px}.wk em{font-style:normal;color:#9be08a}.wk button{grid-column:2/4;padding:3px 10px}.wk button.poor{opacity:.6}.wk .c{color:var(--gold);font-weight:800}
 @media(max-width:980px){.at{font-size:10px;line-height:13px;margin:0 2px}#bTown{font-size:13px;padding:3px}#town{width:min(330px,calc(100vw - 20px))}}
-@media(max-width:620px){.wk p{min-height:0}#info .pips span{font-size:14px}}
+@media(max-width:620px){#info .pips span{font-size:14px}}
 #info .hits .k,#tip .hits .k{min-width:62px}#info .hits,#tip .hits{white-space:nowrap}
 
 #bPing{align-self:flex-end;padding:2px 12px;font-size:15px;font-weight:700}#bPing[aria-pressed=true]{background:var(--red);border-color:#fff}
 #offer{position:absolute;z-index:3;left:50%;top:14px;transform:translateX(-50%);width:min(440px,94%);background:var(--deep);border:2px solid var(--gold);border-radius:8px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;text-align:center}#offer[hidden]{display:none}#offer p{margin:0;width:100%;font-weight:700}
 #side3 h3{margin:8px 0 4px}#side3 .opts button{font-size:15px;padding:4px 8px}#side3 p{margin:4px 0 0}
-.wk{grid-template-columns:56px 1fr auto;padding:6px 0}.wk canvas{width:56px;height:56px;grid-row:1/3}.wk p{grid-column:2;min-height:52px;margin:0}.wk button{grid-column:3;min-width:92px;padding:6px 8px;line-height:1.1}.wk button .c{display:block}
 #coach{z-index:1}#side{z-index:3}
 
 .medal{font-style:normal;font-size:12px;font-weight:800;background:var(--gold);color:#2a1c00;border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap}#end tr.me td{background:#ffffff14}
-#purse.rich{animation:rich 1.2s ease-in-out infinite}@keyframes rich{50%{box-shadow:0 0 18px #f3cf73}}@media(prefers-reduced-motion:reduce){#purse.rich{animation:none}}
+
 
 /* Gold and town stand right beside the towers you buy with them */
 #side{position:relative;right:auto;top:auto;width:176px;flex:none;display:flex;flex-direction:column;gap:6px;z-index:4}
@@ -144,3 +142,7 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 #chat{bottom:164px}.townOn #chat{visibility:hidden}#bTown.shut{font-size:14px;white-space:nowrap}
 @media(min-width:981px) and (max-width:1180px){.wv:nth-child(5){display:none}#wave .row{grid-template-columns:112px 1.2fr repeat(2,1fr)}}
 @media(max-width:980px){#chat{bottom:auto;top:370px}}
+/* Your base: a now and next table and one button */
+#bTown.can{box-shadow:none}#bTown small{display:block;font-size:14px;font-weight:600;color:var(--mute);line-height:1.1}#bTown small .c{color:var(--gold);font-weight:800}#bTown{line-height:1.15}
+#town{width:320px}.hall{display:flex;align-items:center;justify-content:center;gap:8px}.hall figure{margin:0;text-align:center;font-weight:700}.hall canvas{width:120px;height:120px;background:#d9e6e4;border-radius:6px;display:block;margin-bottom:2px}.hall b{font-size:26px;color:#9be08a}
+#town table{width:100%;border-collapse:collapse;margin:8px 0;font-size:16px}#town td{padding:2px 0}#town td+td{text-align:right;font-weight:700;width:56px}#town td.up{color:#9be08a}#tU{width:100%;padding:9px;font-size:18px;font-weight:700}#tU.poor{opacity:.6}#tU .c{font-weight:800}
