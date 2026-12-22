@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, thirty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 12, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 13, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -57,7 +57,7 @@ const Sim = (() => {
   const MAPS = {
     trio: {
       name: 'Three rows', d: 'The big map in three rows. You and a friend take the top and bottom, and a computer holds the middle.',
-      W: 39, H: 37, exit: [19, 36], hp: 700, soft: .05, late: .5, packs: 1, start: 320, pay: { 1: .7, 2: 1 }, prefer: [0, 2, 1],
+      W: 39, H: 37, exit: [19, 36], hp: 780, soft: .05, late: .5, packs: 1, start: 320, pay: { 1: .7, 2: 1 }, prefer: [0, 2, 1],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Front line. Two gates and first contact. What you miss lands on Yellow.', x: 1, y: 1, w: 37, h: 11 },
         { n: 'Yellow', col: '#e8c21c', d: 'The middle. Catches what Red misses, and holds two side gates of its own from level 5.', x: 1, y: 13, w: 37, h: 11 },
@@ -69,7 +69,7 @@ const Sim = (() => {
     },
     duo: {
       name: 'Side by side', d: 'Two lanes next to each other, two areas deep. Both meet in the Crossing at the bottom, where you and your friend build together.',
-      W: 33, H: 31, exit: [16, 30], hp: 560, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep, and half of the Crossing.', 'The right lane, two areas deep, and half of the Crossing.'],
+      W: 33, H: 31, exit: [16, 30], hp: 630, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep, and half of the Crossing.', 'The right lane, two areas deep, and half of the Crossing.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
         { n: 'Orange', col: '#ee7f1d', d: 'Left lane, back. A side gate opens here at level 6.', x: 1, y: 13, w: 15, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'Right lane, back. A side gate opens here at level 6.', x: 17, y: 13, w: 15, h: 9 }],
@@ -118,6 +118,19 @@ const Sim = (() => {
     LANES = M.lanes ||= routes(new Array(W * H).fill(0)).map(r => { const l = []; for (const [x, y] of r.slice(1)) { const d = DOORS.filter(q => Math.abs(q[0] - x) + Math.abs(q[1] - y) < 3); if (!DOORS.some(q => q[0] === x && q[1] === y)) continue; const c = [d.reduce((a, q) => a + q[0], 0) / d.length, d.reduce((a, q) => a + q[1], 0) / d.length], near = l.at(-1); if (!near || Math.hypot(near[0] - c[0], near[1] - c[1]) > 4) l.push(c); } return [...l, EXIT]; });
     PLANS = M.plans ||= SLOTS.map((s, i) => [...planFor(s, i), ...(M.halves?.[i] ? planFor(M.halves[i], i + SLOTS.length) : [])]);
   }
+
+  // The town: what a player buys once for everything they run, from level TOWN_AT on. gain: gold every level, damage, or money off upgrades.
+  // Forge and workshop serve every tower a player has, so they cost as many times over as the areas that player runs.
+  const TOWN_AT = 5, WORKS = [
+    { id: 'mine', n: 'Gold mine', cost: [130, 220, 350, 540, 800], gain: [0, 16, 42, 82, 142, 228] },
+    { id: 'forge', n: 'Forge', cost: [100, 170, 280, 430, 640], gain: [0, .08, .16, .24, .32, .4], each: 1 },
+    { id: 'shop', n: 'Workshop', cost: [80, 140, 230, 350, 520], gain: [0, .05, .1, .15, .2, .25], each: 1 }];
+  const areas = (S, i) => S.P.filter(p => owner(S, p.id) === i).length;
+  const works = (S, i, k) => WORKS[k].gain[S.P[i].town[k]];
+  const workCost = (S, i, k) => { const w = WORKS[k], l = S.P[i].town[k]; return l >= w.cost.length ? 0 : w.cost[l] * (w.each ? areas(S, i) : 1); };
+  function improve(S, p, k) { if (S.level < TOWN_AT) return `The town opens at level ${TOWN_AT}`; const c = workCost(S, p.id, k); if (!c) return 'Fully built'; if (p.gold < c) return 'Not enough gold'; p.gold -= c; p.town[k]++; return ''; }
+  // Everything that raises a tower's damage, as one share on top: oaks beside it and its owner's forge.
+  const boost = (S, t) => (1 + t.b) * (1 + works(S, owner(S, t.o), 1)) - 1;
 
   const DIFF = {
     easy: { name: 'Gentle', hp: .7, lives: 50 }, normal: { name: 'Fair', hp: 1, lives: 40 },
@@ -227,7 +240,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     const spare = [0, 1, 2, 3]; let n = 0; for (let i = 3; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [spare[i], spare[j]] = [spare[j], spare[i]]; } // a sort with a random order differs between browsers
     SLOTS.forEach((s, i) => {
       const mate = (o.guests || []).find(m => m.slot === i), human = (i === slot || !!mate) && !o.demo;
-      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, dealt: 0, passed: 0, worth: 0, was: human ? 1 : 0, left: 0, lord: null, ai: !human ? { cd: rnd(S) * 2 } : null });
+      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, dealt: 0, passed: 0, worth: 0, was: human ? 1 : 0, left: 0, lord: null, may: null, town: [0, 0, 0], ai: !human ? { cd: rnd(S) * 2 } : null });
     });
     S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); return S;
   }
@@ -256,7 +269,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     const t = { id: S.nid++, o: p.id, x, y, k, lv: 1, cd: 1.2, md: 0, spent: T.cost, dealt: 0, b: 0 };
     p.gold -= T.cost; p.worth += T.cost; S.towers.push(t); S.grid[y * W + x] = t.id; refresh(S); return '';
   }
-  const upCost = (S, t) => t.lv >= MAXLV ? 0 : Math.round(typ(S, t).cost * UP[t.lv]);
+  const upCost = (S, t) => t.lv >= MAXLV ? 0 : Math.round(typ(S, t).cost * UP[t.lv] * (1 - works(S, owner(S, t.o), 2)));
   function upgrade(S, p, t) {
     if (owner(S, t.o) !== p.id) return 'That tower belongs to ' + SLOTS[t.o].n;
     const c = upCost(S, t); if (!c) return 'Fully upgraded'; if (p.gold < c) return 'Not enough gold';
@@ -276,7 +289,9 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     return { k, from, n, hp, gold: Math.max(1, Math.round((95 + 34 * L) / n)) };
   }
   // Whoever stands behind the others gets fewer kills, so every level pays them extra.
-  const extra = (i, L) => Math.round((M.pay?.[i] || 0) * (14 + 5 * L));
+  // A side gate pays its keeper too, for the extra work.
+  const gatePay = (i, L) => SPAWNS.reduce((a, s) => a + (s.s === i && s.from && L >= s.from ? (s.pack || 1) * (12 + 4 * L) : 0), 0);
+  const extra = (i, L) => Math.round((M.pay?.[i] || 0) * (14 + 5 * L) + gatePay(i, L));
   const sides = i => M.paths.filter(p => p[0] === i).map(p => p[1]);
   function call(S) {
     if (S.level >= LEVELS || S.over) return;
@@ -285,6 +300,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     S.rush = early && (S.creeps.length || S.queue.length) ? S.rush + 1 : Math.max(0, S.rush - 1);
     S.level++; S.next = GAP;
     for (const p of S.P) purse(S, p.id).gold += extra(p.id, S.level) + 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04));
+    for (const p of S.P) if (p.lord == null) p.gold += works(S, p.id, 0);
     const w = levelInfo(S, S.level), hp = w.hp * (1 + RUSH * S.rush);
     w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp, g: w.gold }); });
   }
@@ -301,14 +317,14 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     if (T.exec && c.hp < c.mx * .4) d *= T.exec;
     const real = Math.min(d, Math.max(0, c.hp)); t.dealt += real; S.P[t.o].dealt += real; c.hp -= d; if (d > 0) c.by = t.o;
     if (T.slow && !s.free) { const f = s.boss ? T.slow / 2 : T.slow; c.sf = Math.max(c.sl > 0 ? c.sf : 0, f); c.sl = T.st; }
-    if (T.poison) { c.po = Math.max(c.pt > 0 ? c.po : 0, T.poison * LV[t.lv] * (1 + t.b) * versus(T, c.k)); c.pt = 4; }
+    if (T.poison) { c.po = Math.max(c.pt > 0 ? c.po : 0, T.poison * LV[t.lv] * (1 + boost(S, t)) * versus(T, c.k)); c.pt = 4; }
     if (T.shred) c.sh = 3;
     if (T.stun && c.fi <= 0) { c.fz = s.boss ? T.stun / 2 : T.stun; c.fi = 2.5; }
   }
   const fx = (S, f) => { if (S.fx.length < 160) S.fx.push(f); };
   function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
   function fire(S, t, T) {
-    const r = T.r + (t.lv - 1) * REACH, d = T.dmg * LV[t.lv] * (1 + t.b), list = [];
+    const r = T.r + (t.lv - 1) * REACH, d = T.dmg * LV[t.lv] * (1 + boost(S, t)), list = [];
     for (const c of S.creeps) {
       const dx = c.x - t.x, dy = c.y - t.y; if (dx > r || dx < -r || dy > r || dy < -r || c.hp <= 0) continue;
       const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && s.air)) continue;
@@ -341,6 +357,11 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     const fits = T => { let v = 0; for (let l = L + 1; l <= Math.min(LEVELS, L + 4); l++) { const c = levelInfo(S, l).k; v += CREEPS[c].air ? T.air ? versus(T, c) * (T.am || 1) : 0 : versus(T, c); } return .4 + v / 4; };
     // How much of the creeps' walk through this area a tower stands beside. Strong towers and upgrades go where that is highest.
     const seen = t => { near ||= (routes(S.grid) || []).flat().filter(([x, y]) => room(x, y) === p.id); let n = 0; for (const [x, y] of near) if (Math.abs(x - t.x) < 3 && Math.abs(y - t.y) < 3) n++; return n; };
+    // The town: a mine while it still pays back well, then the forge once there are enough towers to feel it.
+    if (L >= TOWN_AT && L < LEVELS && n >= 14 && cnt[3] > L / 7) {
+      const [m, f] = p.town, mc = workCost(S, p.id, 0), fc = workCost(S, p.id, 1), k = mc && (WORKS[0].gain[m + 1] - WORKS[0].gain[m]) * (LEVELS - L) > mc * 1.4 && p.worth > mc * 3 ? 0 : fc && p.worth * .08 / (1 + WORKS[1].gain[f]) > fc ? 1 : -1;
+      if (k >= 0) { if (p.gold >= (k ? fc : mc)) improve(S, p, k); else if (L % 2) return; } // saves up on odd levels, spends on towers on even ones
+    }
     for (let i = 0; i < 5; i++) {
       const open = plan.filter(([x, y]) => !S.grid[y * W + x]), n = plan.length - open.length;
       // Swap a cheap tower in a busy spot for a specialist. Flier defense comes first, the rest once a second wall is on its way.
@@ -356,6 +377,13 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
       for (const t of S.towers) { if (t.o !== p.id) continue; const c = upCost(S, t); if (!c) continue; const u = seen(t); if (!u && !typ(S, t).am) continue; const v = (.2 + u * .06) * fits(typ(S, t)) * (t.k ? 1.5 : 1) / Math.pow(c, .6); if (v > bv) { bv = v; best = t; } }
       if (!best || upgrade(S, p, best)) return;
     }
+  }
+
+  // The upgrade that does most for its price right now, for the hint on the board: 0 when nothing is affordable.
+  function advise(S, i) {
+    const on = (routes(S.grid) || []).flat(), n = [1, 2, 3].map(j => S.level + j).filter(l => l <= LEVELS).map(l => levelInfo(S, l).k); let best = 0, bv = 0;
+    for (const t of S.towers) { if (owner(S, t.o) !== i) continue; const c = upCost(S, t), T = typ(S, t); if (!c || c > S.P[i].gold) continue; const r = T.r + (t.lv - 1) * REACH; let u = 0; for (const [x, y] of on) if (Math.hypot(x - t.x, y - t.y) <= r) u++; const f = n.reduce((a, k) => a + (CREEPS[k].air ? T.air ? versus(T, k) * (T.am || 1) : 0 : versus(T, k)), 0) / (n.length || 1), v = u * f * T.dmg / T.cd * (T.multi || (T.splash || T.fx === 'nova' ? 2 : 1)) * (LV[t.lv + 1] - LV[t.lv]) / c; if (v > bv) { bv = v; best = t.id; } }
+    return best;
   }
 
   function step(S, dt) {
@@ -410,19 +438,23 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
   }
   // Every player order goes through here, so a match can be replayed identically on a friend's machine.
   // Orders may come from the network: nothing in them is trusted. Returns '' or the reason for a refusal.
+  // Everything built in these areas before tower number upto turns back into all the gold it cost.
+  const OFFER = 60; function clear(S, p, mine, upto, f) { for (const t of S.towers.filter(t => mine.includes(t.o) && t.id < upto)) { p.gold += t.spent; S.P[t.o].worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; } if (Number.isInteger(f) && f >= 0 && f < 4 && !S.towers.some(t => t.o === p.id)) p.fac = f; refresh(S); }
   function exec(S, i, c) { const n = S.n, e = order(S, i, c); if (!e) S.rec.push([n, i, c]); return e; }
   function order(S, i, c) {
     const p = S.P[i], int = (v, n) => Number.isInteger(v) && v >= 0 && v < n; if (!p || S.over) return 'The game is over';
     if (c.a === 'take') {
       // Joining early means starting clean: what the computer built so far in these areas turns back into gold, and the builder is the player's own.
-      const mine = (M.group && M.group.find(g => g.includes(i)) || [i]).filter(j => S.P[j].ai), clean = S.level <= FRESH && mine.every(j => !S.P[j].was); p.human = true; p.ai = null; held(p); p.left = 0;
-      if (clean) { for (const t of S.towers.filter(t => mine.includes(t.o))) { p.gold += t.spent; S.P[t.o].worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; } if (int(c.f, 4)) p.fac = c.f; refresh(S); }
+      const mine = (M.group && M.group.find(g => g.includes(i)) || [i]).filter(j => S.P[j].ai), fresh = mine.every(j => !S.P[j].was), clean = S.level <= FRESH && fresh; p.human = true; p.ai = null; held(p); p.left = 0;
+      if (clean) clear(S, p, mine, S.nid, c.f); p.may = fresh && !clean ? [S.nid, S.t + OFFER] : null; // later on, the player may still swap it all for gold
       rule(S, i); for (const j of mine) S.P[j].left = 0; return ''; }
     if (c.a === 'leave') { p.human = false; p.ai = { cd: GRACE }; p.left = i + 1; // the computer waits a while before it builds, in case the player comes straight back
       if (!p.human) for (const q of S.P) if (q.lord === i) { q.lord = null; q.ai = { cd: GRACE }; q.left = i + 1; } // what a leaving player bought goes back to the computers
       return ''; }
+    if (c.a === 'clean') { if (!p.may || S.t > p.may[1]) return 'Too late for that'; clear(S, p, S.P.map(q => q.id).filter(j => owner(S, j) === i), p.may[0], c.f); p.may = null; return ''; }
     if (c.a === 'buy') return int(c.to, S.P.length) ? buy(S, p, c.to) : 'No such area';
     if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
+    if (c.a === 'town') return int(c.to, WORKS.length) ? improve(S, p, c.to) : 'No such building';
     if (c.a === 'call') { if (S.level >= LEVELS) return 'That was the last level'; call(S); return ''; }
     if (c.a === 'give') { const q = int(c.to, S.P.length) && owner(S, c.to) !== i && purse(S, c.to); return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
     const t = S.towers.find(t => t.id === c.id); if (!t) return 'That tower is gone'; if (owner(S, t.o) !== i) return 'That tower belongs to ' + SLOTS[t.o].n;
@@ -432,7 +464,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
   function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map); S.fx = []; refresh(S); return S; }
   use('trio');
-  return { V, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, price, buyable, room, routes, levelInfo, extra, call, typ, save, load,
+  return { V, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, price, buyable, room, routes, levelInfo, extra, WORKS, TOWN_AT, works, workCost, boost, advise, call, typ, save, load,
     get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

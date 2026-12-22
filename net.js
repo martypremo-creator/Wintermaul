@@ -32,8 +32,9 @@ const Net = (() => {
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
         if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, 4)) { c.seat = free(m.slot, c); c.fac = m.fac; if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take', f: m.fac }); flush(true); conns.forEach(d => d === c && full(d)); ui.say(Sim.SLOTS[c.seat].n + ' joined', 0); } else if (c.seat >= 0) ui.say('Your friend is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
-        else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy'].includes(m.c.a)) ui.act(c.seat, m.c);
+        else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'town', 'clean'].includes(m.c.a)) ui.act(c.seat, m.c);
         else if (m.t === 'chat' && typeof m.x === 'string' && m.x.trim()) { const now = Date.now(); c.said = (c.said || []).filter(t => now - t < 5000); if (c.said.length < 8) { c.said.push(now); tell(c.seat, m.x.trim().slice(0, 200)); } }
+        else if (m.t === 'ping' && c.in && c.seat >= 0 && Number.isFinite(m.x) && Number.isFinite(m.y)) { const now = Date.now(); c.pung = (c.pung || []).filter(t => now - t < 4000); if (c.pung.length < 6) { c.pung.push(now); point(c.seat, m.x, m.y); } }
         else if (m.t === 'ui' && c.in) { if (typeof m.p === 'boolean') ui.pause(m.p); if ([1, 2, 3].includes(m.sp)) ui.setSpeed(m.sp); }
       });
       const gone = () => { if (!conns.includes(c)) return; conns.splice(conns.indexOf(c), 1); if (c.seat >= 0 && c.in && ui.playing()) { ui.act(c.seat, { a: 'leave' }); ui.say(Sim.SLOTS[c.seat].n + ' left. Click ' + Sim.SLOTS[c.seat].n + ' in the meter to take over for free, or the computer starts building there in a moment.'); } lobby(); };
@@ -44,6 +45,9 @@ const Net = (() => {
   // Chat. The host shows a line and passes it to everyone; a friend's line goes through the host, which says whose it is.
   function tell(who, x) { ui.heard(who, x); conns.forEach(c => put(c, { t: 'chat', who, x })); }
   function chat(x) { if (role === 'host') tell(ui.seat(), x); else if (link) put(link, { t: 'chat', x }); else ui.heard(ui.seat(), x); }
+  // Pings travel the same way: a player number and a place on the map.
+  function point(who, x, y) { ui.pinged(who, x, y); conns.forEach(c => c.in && put(c, { t: 'ping', who, x, y })); }
+  function ping(x, y) { if (role === 'host') point(ui.seat(), x, y); else if (link) put(link, { t: 'ping', x, y }); else ui.pinged(ui.seat(), x, y); }
   function order(n, i, c) { if (role === 'host') log.push([n, i, c]); }
   // Called every frame by the host while a match runs.
   function flush(now) {
@@ -67,6 +71,7 @@ const Net = (() => {
         if (m.t === 'lobby') m.v === Sim.V ? ui.lobby(m) : fail('You and your friend have different versions of the game. Both of you should reload the page (the menu shows the version), then open the link again.');
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
         else if (m.t === 'chat' && typeof m.x === 'string') ui.heard(Number.isInteger(m.who) ? m.who : -1, m.x.slice(0, 200));
+        else if (m.t === 'ping' && int(m.who, 9) && Number.isFinite(m.x) && Number.isFinite(m.y)) ui.pinged(m.who, m.x, m.y);
         else if (m.t === 'go') { target = Math.max(target, m.n); orders.push(...m.c); ui.sync(m.p, m.sp); }
       });
       link.on('close', () => fail('The connection to your friend closed.')); link.on('iceStateChanged', s => { if (s === 'failed') fail('The connection to your friend dropped.'); }); });
@@ -87,7 +92,7 @@ const Net = (() => {
   addEventListener('pagehide', () => { try { peer && peer.destroy(); } catch { } });
   function stop() { role = ''; code = ''; conns = []; try { peer && peer.destroy(); } catch { } peer = null; }
   return {
-    init(u) { ui = u; }, able, host, join, chat, order, flush, follow, guests, started, lobby, stop,
+    init(u) { ui = u; }, able, host, join, chat, ping, order, flush, follow, guests, started, lobby, stop,
     hello: (slot, fac) => link && put(link, { t: 'hello', slot, fac }), send: c => link && put(link, { t: 'order', c }), ask: o => link && put(link, { t: 'ui', ...o }),
     get role() { return role; }, get ready() { return !!(peer && peer.open); }, get count() { return conns.filter(c => c.seat >= 0).length; }, get waiting() { return conns.length; }, get linked() { return !!(link && link.open); },
     seats: () => conns.filter(c => c.seat >= 0).map(c => c.seat), get target() { return target; },

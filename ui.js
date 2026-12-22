@@ -16,6 +16,8 @@
     if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < T.cost) return 'Not enough gold'; const e = Sim.why(S, me(), o.x, o.y); if (e) return e; }
     if (o.a === 'up') { const t = S.towers.find(t => t.id === o.id), n = t && Sim.upCost(S, t); if (!t || !ours(t)) return 'Not your tower'; if (!n) return 'Fully upgraded'; if (me().gold < n) return 'Not enough gold'; }
     if (o.a === 'buy' && me().gold < Sim.price(S, o.to)) return 'Not enough gold';
+    if (o.a === 'town') { const n = Sim.workCost(S, seat, o.to); if (S.level < Sim.TOWN_AT) return `The town opens at level ${Sim.TOWN_AT}`; if (!n) return 'Fully built'; if (me().gold < n) return 'Not enough gold'; }
+    if (o.a === 'clean' && !me().may) return 'Too late for that';
     if (o.a === 'give' && me().gold < 1) return 'No gold to give';
     Net.send(o); return '';
   }
@@ -121,7 +123,7 @@
       if (!b) return; if (S.P[i].lord != null) { crew[i] = null; return; } b.w = 0; b.q = b.q.filter(t => rising.has(t.id)); while (b.q.length > 30) rising.delete(b.q.shift().id); const t = b.q[0]; if (!t) { stroll(b, i, dt); return; } b.to = null; b.chop = b.rest = 0; // never let a builder fall hopelessly behind
       const dx = t.x - .62 - b.x, dy = t.y + .12 - b.y, l = Math.hypot(dx, dy), v = (7 + b.q.length * 2.5) * dt; if (Math.abs(dx) > .02) b.f = dx < 0 && l > .3 ? -1 : 1;
       if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; b.load = 1; return; } b.load = 0; b.x += dx; b.y += dy; b.go = 0; b.f = 1; b.w = 1; const r = rising.get(t.id); r.p += dt / (r.up ? .45 : .6) * Math.max(1, b.q.length / 2);
-      if (i === seat && playing) beep(1250 + (Math.floor(clock * 4) % 3) * 90, .05, 'square', .012, 700); if (r.p >= 1) { rising.delete(t.id); b.q.shift(); if (b.logs) b.logs--; burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : '#fff', r.up ? 14 : 8); }
+      if (i === seat && playing) beep(1250 + (Math.floor(clock * 4) % 3) * 90, .05, 'square', .012, 700); if (r.p >= 1) { rising.delete(t.id); b.q.shift(); if (b.logs) b.logs--; burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : '#fff', r.up ? 14 : 8); if (r.up && t.lv === Sim.MAXLV) { flares.push({ x: t.x, y: t.y, t: clock, col: Art.hue(S.P[t.o].fac, t.k) }); burst(t.x, t.y, '#ffd86b', 26); if (i === seat && playing) [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .3, 'triangle', .06), j * 90)); } }
     });
     for (const [id, r] of rising) if ((r.age += dt) > 6) rising.delete(id);
     puffs = puffs.filter(p => { p.x += p.u * dt; p.y += p.v * dt; p.v += 2.4 * dt; return (p.l -= dt) > 0; });
@@ -146,6 +148,16 @@
       if (shut_) { for (const y of [-.28, 0, .28]) Art.line(g, '#573d27', .2, -.52, y, .52, y); for (const y of [-.28, 0, .28]) Art.line(g, '#8a6239', .13, -.52, y - .02, .52, y - .02); for (const e of [-1, 1]) Art.line(g, '#573d27', .1, e * .3, -.42, e * .3, .42); if (S.level === s.from - 1) { g.globalAlpha = .5 + Math.sin(clock * 6) * .5; Art.disc(g, RED, 0, 0, .16); } }
       else { const n = busy ? 3 : 2, col = SLOTS[s.s].col; for (let j = 0; j < n; j++) { const a = clock * (busy ? 4 : 1.1) + j * Math.PI * 2 / n; g.strokeStyle = j ? col : '#dff5fc'; g.globalAlpha = busy ? .95 : .55; g.lineWidth = .07; g.beginPath(); g.ellipse(0, .05, .44 - j * .12, (.44 - j * .12) * .72, 0, a, a + 2.2); g.stroke(); } } g.restore(); g.globalAlpha = 1; });
   }
+  // The mine, forge and workshop stand by the exit road and grow with what you have built.
+  function buildings() { const u = playing ? me().town : [3, 3, 3]; Art.WORK_AT.forEach(([x, y], k) => { const q = P(Sim.EXIT[0] + x, Sim.EXIT[1] + y); g.save(); g.translate(q[0], q[1]); g.scale(c * 1.25, c * 1.25); Art.works(g, k, u[k], calm ? 0 : clock); g.restore(); if (playing && c > 20 * dpr) label(Sim.WORKS[k].n + (u[k] ? ' ' + u[k] : ''), q[0], q[1] + c * .95, '#16302f', .36); }); }
+  const workAt = h => playing ? Art.WORK_AT.findIndex(([x, y]) => Math.abs(h[0] - Sim.EXIT[0] - x) < 1.1 && Math.abs(h[1] - Sim.EXIT[1] - y) < 1.1) : -1;
+  // Reaching level 6: a flash of light and two rings.
+  let flares = []; function flare() { flares = flares.filter(f => clock - f.t < 1.1 && clock >= f.t); for (const f of flares) { const a = (clock - f.t) / 1.1, q = P(f.x, f.y); g.globalAlpha = (1 - a) * .9; Art.line(g, f.col, c * .7 * (1 - a), q[0], q[1], q[0], q[1] - c * 5 * Math.min(1, a * 5)); Art.line(g, '#fff', c * .3 * (1 - a), q[0], q[1], q[0], q[1] - c * 5 * Math.min(1, a * 5)); ring(f.x, f.y, .4 + a * 2.2, '#ffd86b'); ring(f.x, f.y, .2 + a * 1.4, f.col); g.globalAlpha = 1; } }
+  // Fliers here or next: anti-air towers wear a wing, and towers that cannot reach them a crossed one.
+  const flying = () => S.creeps.some(k => CREEPS[k.k].air) || S.level < Sim.LEVELS && CREEPS[Sim.levelInfo(S, S.level + 1).k].air;
+  function wings(t, T, q) { const z = c * .2, x = q[0] + c * .34, y = q[1] - c * .46, no = !T.air; g.save(); g.translate(x, y); g.scale(z, z); Art.disc(g, '#0b2220', 0, 0, 1.15); Art.disc(g, no ? '#8b9499' : '#4aa8ff', 0, 0, .98); Art.poly(g, '#fff', -.72, .02, -.5, -.42, -.12, -.3, 0, 0, .12, -.3, .5, -.42, .72, .02, .3, -.05, 0, .42, -.3, -.05); if (no) Art.line(g, RED, .3, -.7, .7, .7, -.7); g.restore(); }
+  // A green arrow over the upgrade that does most for its price, whenever you can pay for it.
+  let hint = 0, hintAt = 0; function arrow() { if (!playing || S.over || opt.hint === false) return; if (Math.abs(clock - hintAt) > 1) { hintAt = clock; hint = Sim.advise(S, seat); } const t = hint && S.towers.find(t => t.id === hint); if (!t || me().gold < Sim.upCost(S, t)) return; const q = P(t.x, t.y), y = q[1] - c * (1.02 + (calm ? 0 : Math.sin(clock * 5) * .08)), z = c * .3; for (const [col, m] of [['#0b2220', 1.35], ['#5fe06a', 1]]) Art.poly(g, col, q[0], y - z * m, q[0] + z * m, y + z * .1, q[0] + z * .42 * m, y + z * .1, q[0] + z * .42 * m, y + z * m * .8, q[0] - z * .42 * m, y + z * m * .8, q[0] - z * .42 * m, y + z * .1, q[0] - z * m, y + z * .1); }
   // People in the town: they stroll between the houses, and run about when something gets through.
   const FOLK = ['#a2413a', '#3f7fa8', '#c8962e', '#5fae4e', '#8a5aa8', '#d98a5a', '#6e7b80'];
   function town() {
@@ -161,17 +173,18 @@
   let eye = false, routePts = null, whyKey = '', whyVal = '';
   function draw(al) {
     const jolt = shake > 0 && !calm ? [Math.sin(clock * 70) * shake * c * .18, Math.cos(clock * 57) * shake * c * .14] : null; if (shake > 0) shake -= .035; if (jolt) { ox += jolt[0]; oy += jolt[1]; }
-    g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bg, ox - c / 2 - MX * c, oy - c / 2 - MY * c, (W + MX * 2) * c, (H + MY * 2) * c); smoke(); town();
+    g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bg, ox - c / 2 - MX * c, oy - c / 2 - MY * c, (W + MX * 2) * c, (H + MY * 2) * c); buildings(); smoke(); town();
     // Dots along every route, or along the routes a hovered tower would create.
     const gh = playing && pick >= 0 && hover && mineAt(...hover) ? hover : null, key = S.nid + ':' + S.towers.length + ':' + (gh || '');
     if (key !== routeKey) { routeKey = key; routePts = Sim.routes(S.grid, gh ? gh[0] : -1, gh ? gh[1] : -1); }
     if (routePts && (gh || opt.path || !playing)) { const off = (clock * 1.4) % 1, seen = new Set(); routePts.forEach((r, n) => { g.fillStyle = gh ? '#d2323a4d' : '#4f757e38'; for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1], k = a + '>' + b; if (seen.has(k)) continue; seen.add(k); const q = P(a[0] + (b[0] - a[0]) * off, a[1] + (b[1] - a[1]) * off); g.beginPath(); g.arc(q[0], q[1], c * .08, 0, 7); g.fill(); } }); }
     if (gh && Sim.typ(S, { o: seat, k: pick }).air) flyLanes(); // where fliers will pass
-    if (playing) SLOTS.forEach((s, i) => { const o = Sim.owner(S, i); if (o === seat) corners(s); if (S.P[o].human) sign(s, o === seat ? 'Yours' : SLOTS[o].n, SLOTS[o].col); });
+    if (playing) SLOTS.forEach((s, i) => { const o = Sim.owner(S, i); if (o === seat) corners(s); if (S.P[o].human) sign(s, o === seat ? `Yours: ${s.n}` : SLOTS[o].n, SLOTS[o].col); });
+    if (playing) { mark(); gateSigns(); }
     const s = S.towers.find(t => t.id === (sel || (hover && !drag ? towerAt(hover) : 0)));
     if (s) { const T = Sim.typ(S, s); ring(s.x, s.y, T.r + (s.lv - 1) * Sim.REACH, RED, '#d2323a1c'); if (eye && s.lv < Sim.MAXLV) { g.setLineDash([c * .3, c * .2]); ring(s.x, s.y, T.r + s.lv * Sim.REACH, '#2f9e4a'); g.setLineDash([]); } if (T.buff) ring(s.x, s.y, 2.01, '#3f8a50'); }
     crew.forEach((b, i) => { if (b && b.logs) { const q = P(...stack(i)); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.pile(g, b.logs); g.restore(); } });
-    drawn++; tracks(); const items = [];
+    drawn++; tracks(); const items = [], air = playing && flying(), top6 = new Set();
     for (const t of S.towers) items.push([P(t.x, t.y)[1], 0, t]);
     for (const k of S.creeps) { const x = k.px + (k.x - k.px) * al, y = k.py + (k.y - k.py) * al, q = P(x, y); items.push([q[1] + (CREEPS[k.k].air ? 1e5 : 0), 1, k, q]); }
     for (const b of crew) if (b) items.push([P(b.x, b.y)[1] + c * .1, 2, b]);
@@ -183,11 +196,12 @@
           const q = P(o.x, o.y), im = sprite(S.P[o.o].fac, o.k, o.lv, o.o); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.site(g, r.p, tint(o.o)); g.restore();
           if (r.p > 0) { const top = im.height * (.86 - .86 * r.p), hh = im.height * .86 - top; if (hh > 1) g.drawImage(im, 0, top, im.width, hh, q[0] - im.width / 2, q[1] - im.height * .7 + top, im.width, hh); } continue;
         }
+        const crown = o.lv === Sim.MAXLV; if (crown) { top6.add(o.id); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); g.restore(); }
         const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id;
         g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
         g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
-        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); g.restore();
+        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
@@ -197,8 +211,8 @@
         if (o.hp < o.mx) { g.fillStyle = '#16302f'; g.fillRect(q[0] - bw / 2 - 1, top - c * .05 - 1, bw + 2, c * .1 + 2); g.fillStyle = o.hp > o.mx * .4 ? '#6fbf5a' : RED; g.fillRect(q[0] - bw / 2, top - c * .05, bw * Math.max(0, o.hp / o.mx), c * .1); }
       }
     }
-    fallen(); gates();
-    for (const h of S.shots) { const q = P(h.x, h.y), F = S.P[h.o].fac, T = FACTIONS[F].towers[h.k]; Art.disc(g, '#ffffffb0', q[0], q[1] - c * .2, c * (T.splash ? .17 : .1)); Art.disc(g, elCol(F, h.k), q[0], q[1] - c * .2, c * (T.splash ? .13 : .075)); }
+    fallen(); gates(); flare(); arrow();
+    for (const h of S.shots) { const q = P(h.x, h.y), F = S.P[h.o].fac, T = FACTIONS[F].towers[h.k], big = top6.has(h.t) ? 1.7 : 1, z = c * (T.splash ? .13 : .075) * big, y = q[1] - c * .2; if (big > 1) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1; g.globalAlpha = .55; Art.line(g, elCol(F, h.k), z * 1.3, q[0] - (e[0] - q[0]) / l * c * .7, y - (e[1] - q[1]) / l * c * .7, q[0], y); g.globalAlpha = 1; } Art.disc(g, '#ffffffb0', q[0], y, z * 1.33); Art.disc(g, elCol(F, h.k), q[0], y, z); }
     for (const f of S.fx) {
       const a = f.l / f.m, q = P(f.x, f.y), col = f.F != null ? elCol(f.F, f.k) : '#fff'; g.globalAlpha = a;
       if (f.f === 'nova') ring(f.x, f.y, f.r * (1 - a * .6), col); else if (f.f === 'heal') ring(f.x, f.y, f.r * (1 - a), '#3fbf83');
@@ -210,7 +224,7 @@
       g.globalAlpha = 1;
     }
     for (const p of puffs) { const q = P(p.x, p.y); g.globalAlpha = Math.min(1, p.l * 2); Art.disc(g, p.col, q[0], q[1], c * .07); } g.globalAlpha = 1;
-    light(); if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
+    light(); if (playing) showPings(); if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
     if (gh) {
       const p = me(), T = FACTIONS[p.fac].towers[pick], wk = routeKey + S.creeps.length + Math.floor(clock * 5); if (wk !== whyKey) { whyKey = wk; whyVal = Sim.why(S, me(), ...hover); }
       const e = whyVal, q = P(...hover); g.fillStyle = e ? '#d2323a77' : p.gold < T.cost ? '#d2a23277' : '#3f8a5077'; g.fillRect(q[0] - c / 2, q[1] - c / 2, c, c); if (!e) ring(hover[0], hover[1], T.r, '#16302f66', '#16302f12');
@@ -218,6 +232,25 @@
     }
   }
   function flyLanes() { const soon = [1, 2].some(i => S.level + i <= Sim.LEVELS && CREEPS[Sim.levelInfo(S, S.level + i).k].air), big = FACTIONS[me().fac].towers[pick].am; if (!soon && !big) return; g.save(); g.setLineDash([c * .5, c * .35]); g.lineDashOffset = -clock * c; Sim.LANES.forEach((l, i) => { const s = Sim.SPAWNS[MAPS[S.map].paths[i][0]]; if (S.level + 2 < (s.from || 0)) return; Art.line(g, '#2f7de066', c * .14, ...[[s.x, s.y], ...l].flatMap(p => P(...p))); }); g.restore(); }
+  // For the first seconds your areas glow, so nobody has to ask which ones are theirs.
+  let markT = -99; function mark() { const a = clock - markT; if (a < 0 || a > 8) return; g.globalAlpha = Math.min(1, 8 - a) * (.2 + Math.sin(a * 5) * .14); g.fillStyle = SLOTS[seat].col; SLOTS.forEach((s, i) => { if (Sim.owner(S, i) === seat) { const q = P(s.x - .5, s.y - .5); g.fillRect(q[0], q[1], s.w * c, s.h * c); } }); g.globalAlpha = 1; }
+  // A gate that is still shut says when it opens.
+  function gateSigns() { Sim.SPAWNS.forEach(s => { if (!s.from || S.level >= s.from) return; const q = P(s.x, s.y), h = Math.max(12 * dpr, c * .42), t = `Opens at level ${s.from}`; g.font = `800 ${h}px "Alegreya Sans",sans-serif`; const w = g.measureText(t).width + h, x = Math.max(w / 2 + 4, Math.min(cv.width - w / 2 - 4, q[0])), y = q[1] - c * 1.25; g.fillStyle = '#0b2220d9'; g.fillRect(x - w / 2, y - h * .72, w, h * 1.4); g.fillStyle = Sim.owner(S, s.s) === seat ? '#ffd86b' : '#dfe9e8'; g.textAlign = 'center'; g.fillText(t, x, y + h * .32); }); }
+  // ---- pings: a spot one player points out to the others ----
+  let pings = [], aim = false; const aiming = v => { aim = v; $('bPing').setAttribute('aria-pressed', v); cv.style.cursor = v ? 'crosshair' : ''; };
+  const ping = (x, y) => { aiming(false); if (playing) Net.ping(Math.round(x * 10) / 10, Math.round(y * 10) / 10); };
+  function pinged(who, x, y) { if (!playing || !SLOTS[who] || x < -20 || y < -20 || x > W + 20 || y > H + 20) return; pings = pings.filter(p => clock_() - p.t < 4).slice(-8); pings.push({ who, x, y, t: clock_() }); if (who !== seat) { const at = Sim.room(Math.round(x), Math.round(y)); toast(`${SLOTS[who].n} is pointing at ${at >= 0 && at < SLOTS.length ? (Sim.owner(S, at) === seat ? 'your ' : '') + SLOTS[at].n : 'the map'}`, 0); } beep(1320, .5, 'sine', .11, 880); setTimeout(() => beep(1310, .6, 'sine', .09, 870), 200); }
+  const clock_ = () => performance.now() / 1000;
+  function showPings() {
+    for (const p of pings) {
+      const a = clock_() - p.t; if (a > 4) continue; const q = P(p.x, p.y), col = SLOTS[p.who].col, m = c * .9, top = 60 * dpr, off = q[0] < 0 || q[1] < 0 || q[0] > cv.width || q[1] > cv.height; g.globalAlpha = Math.min(1, 4 - a);
+      if (off) { // point towards it from the edge of the view
+        const x = Math.max(m, Math.min(cv.width - m, q[0])), y = Math.max(top, Math.min(cv.height - m, q[1])), r = Math.atan2(q[1] - y, q[0] - x), z = Math.max(20 * dpr, c * .55) * (1 + Math.sin(a * 9) * .15); g.save(); g.translate(x, y); g.rotate(r); for (const [k, n] of [['#fff', 1.25], [col, 1]]) Art.poly(g, k, z * n, 0, -z * .7 * n, z * .75 * n, -z * .3 * n, 0, -z * .7 * n, -z * .75 * n); g.restore(); g.globalAlpha = 1; continue; }
+      for (let i = 0; i < 3; i++) { const b = (a * .9 + i / 3) % 1; g.globalAlpha = (1 - b) * Math.min(1, 4 - a); ring(p.x, p.y, 2.6 - b * 2.2, '#fff'); ring(p.x, p.y, 2.5 - b * 2.2, col); }
+      g.globalAlpha = Math.min(1, 4 - a); const y = q[1] - c * (.35 + Math.abs(Math.sin(a * 5)) * .3), z = c * .55; for (const [k, n] of [['#fff', 1.25], [col, 1]]) Art.poly(g, k, q[0], y + z * .25 * n, q[0] - z * .6 * n, y - z * .8 * n, q[0] + z * .6 * n, y - z * .8 * n); label(p.who === seat ? 'You' : SLOTS[p.who].n, q[0], y - z * 1.25, col, .6); g.globalAlpha = 1;
+    }
+  }
+  $('bPing').onclick = () => aiming(!aim);
   // Four small marks around the area you may build in.
   function sign(s, t, col) { const q = P(s.x + s.w - .75, s.y - .1), h = Math.max(11 * dpr, c * .5); g.font = `800 ${h}px "Alegreya Sans",sans-serif`; g.textAlign = 'right'; const w = g.measureText(t).width + h * .9; g.fillStyle = col; g.fillRect(q[0] - w, q[1] - h * .72, w, h * 1.4); g.fillStyle = '#fff'; g.strokeStyle = '#0008'; g.lineWidth = h * .16; g.strokeText(t, q[0] - h * .45, q[1] + h * .33); g.fillText(t, q[0] - h * .45, q[1] + h * .33); }
   function corners(s) { const l = c * .8; for (const [x, y, a, b] of [[0, 0, 1, 1], [s.w, 0, -1, 1], [0, s.h, 1, -1], [s.w, s.h, -1, -1]]) { const q = P(s.x + x - .5, s.y + y - .5); Art.line(g, SLOTS[seat].col, c * .14, q[0] + a * l, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * l); } }
@@ -229,6 +262,7 @@
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Sim.ROCK[y * W + x] !== 1) { q.fillStyle = '#eef3f1'; q.fillRect(x * z, y * z, z, z); }
     for (const t of S.towers) { q.fillStyle = tint(t.o); q.fillRect(t.x * z + 1, t.y * z + 1, z - 2, z - 2); }
     q.fillStyle = '#16302f'; for (const k of S.creeps) { q.beginPath(); q.arc(k.x * z + 4, k.y * z + 4, CREEPS[k.k].boss ? 7 : 4, 0, 7); q.fill(); }
+    if (playing) { q.strokeStyle = SLOTS[seat].col; q.lineWidth = 4; SLOTS.forEach((s, i) => { if (Sim.owner(S, i) === seat) q.strokeRect(s.x * z + 2, s.y * z + 2, s.w * z - 4, s.h * z - 4); }); for (const p of pings) { const a = clock_() - p.t; if (a > 4) continue; const b = a * 1.4 % 1; q.lineWidth = 7; q.strokeStyle = '#0b2220'; q.beginPath(); q.arc(p.x * z + 4, p.y * z + 4, 8 + b * 34, 0, 7); q.stroke(); q.lineWidth = 4; q.strokeStyle = SLOTS[p.who].col; q.stroke(); q.fillStyle = SLOTS[p.who].col; q.beginPath(); q.arc(p.x * z + 4, p.y * z + 4, 9, 0, 7); q.fill(); } }
     q.strokeStyle = RED; q.lineWidth = 3; q.strokeRect((-ox / c + .5) * z, (-oy / c + .5) * z, cv.width / c * z, cv.height / c * z);
   }
 
@@ -238,18 +272,21 @@
   const gem = (e, no) => `<svg class="gem${no ? ' no' : ''}" viewBox="0 0 16 16" style="--e:${Sim.EL[e].col}" role="img" aria-label="${Sim.EL[e].n}"><path d="${SHAPE[e]}"/></svg>`;
   const names = l => l.map(e => `${gem(e)}<b style="color:${Sim.EL[e].col}">${Sim.EL[e].n}</b>`).join(' and ');
   const matchup = k => `<p class="mu">${k.weak.length ? `Weak to ${names(k.weak)}: +${Math.round((Sim.WEAK - 1) * 100)}% damage` : ''}</p>${k.res.length ? `<p class="mu">Resists ${names(k.res)}: half damage</p>` : ''}${k.air ? '<p class="mu"><b>Flies.</b> It ignores your maze, and ground-only towers cannot hit it.</p>' : ''}${k.free ? '<p class="mu"><b>Cannot be slowed.</b></p>' : ''}`;
+  // What a tower can shoot at, said the same way everywhere.
+  const reach = T => !T.air ? ['gr', 'Ground only', 'Ground only, never fliers'] : T.am ? ['ai', `Anti-air ×${T.am}`, `Ground and air, ${T.am}× to air`] : ['bo', 'Ground + air', 'Ground and air'];
   const cost = n => `<span class="c">${n}</span>`;
   function panels() {
     const p = me(), F = FACTIONS[p.fac];
-    $('build').querySelector('.row').innerHTML = F.towers.map((t, i) => `<button class="it" data-b="${i}" style="--e:${elCol(p.fac, i)}"><kbd>${i + 1}</kbd><span class="el">${gem(t.el)}</span><span class="vs"></span><canvas></canvas><span class="nm">${t.n}</span>${cost(t.cost)}</button>`).join('');
+    $('build').querySelector('.row').innerHTML = F.towers.map((t, i) => `<button class="it" data-b="${i}" style="--e:${elCol(p.fac, i)}"><kbd>${i + 1}</kbd><span class="el">${gem(t.el)}</span><span class="vs"></span><canvas></canvas><span class="at ${reach(t)[0]}">${reach(t)[1]}</span><span class="nm">${t.n}</span>${cost(t.cost)}</button>`).join('');
     $('build').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, p.fac, i, 2)));
     $('wave').querySelector('.row').innerHTML = '<button id="callW"><span id="callN"></span><b id="callT"></b><span id="callB">Start now <span class="c" id="callG"></span></span><span id="callR"></span></button>' + [0, 1, 2, 3, 4].map(() => '<div class="wv"><canvas></canvas><span class="nm"></span><span class="ch"></span></div>').join('');
     $('callW').onclick = () => { if (playing && !act({ a: 'call' })) { beep(300, .2, 'sawtooth', .03, 180); hud(); } }; waves();
     $('rows').innerHTML = S.P.map((q, i) => `<button class="p" data-l="${i}" style="--s:${SLOTS[i].col}" title="${SLOTS[i].d} The number after the name is how many creeps are there."><b></b><em></em></button>`).join(''); dps = [];
-    $('mini').onpointerdown = e => { const r = $('mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (c <= fit * 1.02) cam.z = near(); cam.x = x; cam.y = y; camera(); };
+    $('mini').onpointerdown = e => { const r = $('mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (aim || e.altKey) { e.preventDefault(); ping(x - .5, y - .5); return; } if (c <= fit * 1.02) cam.z = near(); cam.x = x; cam.y = y; camera(); };
   }
+  const gatesOf = o => { const l = Sim.SPAWNS.filter(s => s.from > S.level && Sim.owner(S, s.s) === o); return l.length ? ` <b>${l.map(s => `${SLOTS[s.s].n} gets its own gate at level ${s.from}`).join(', ')}.</b>` : ''; };
   // Said once, large, at the start and on joining: which colour you are and what you run.
-  function welcome() { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n), b = $('banner'); b.innerHTML = `<small>You are</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${SLOTS[seat].n}</strong><span>${l.length > 1 ? `You build in ${l.length} areas: ${l.join(', ')}. They are marked “Yours”.` : 'Build in the area marked “Yours”.'} Computers never build there.</span>`; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 6500); }
+  function welcome() { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n), b = $('banner'); b.innerHTML = `<small>You are</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${SLOTS[seat].n}</strong><span>${l.length > 1 ? `You build in ${l.length} areas: ${l.join(', ')}. They are marked “Yours” and glow now.` : 'Build in the area marked “Yours”.'} Computers never build there.${gatesOf(seat)}</span>`; markT = clock; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 8000); }
   let wv = -1; function waves() { wv = S.level;
     // On the build buttons: how each tower does against the next level.
     const nx = S.level < Sim.LEVELS ? Sim.levelInfo(S, S.level + 1).k : -1; document.querySelectorAll('[data-b] .vs').forEach((e, i) => { const T = FACTIONS[me().fac].towers[i], q = CREEPS[nx], v = !q ? 1 : q.air && !T.air ? 0 : Sim.versus(T, nx); e.textContent = v > 1 ? '▲' : v === 0 ? '✕' : v < 1 ? '▼' : ''; e.className = 'vs' + (v > 1 ? ' up' : v < 1 ? ' dn' : ''); });
@@ -259,9 +296,13 @@
     const k = CREEPS[Sim.levelInfo(S, S.level).k], b = $('banner'); b.innerHTML = `<small>${S.level === Sim.LEVELS ? 'The last level' : 'Level ' + S.level}</small><strong>${k.n}</strong><span>${k.weak.length ? 'Weak to ' + names(k.weak) : ''}${k.res.length ? ' · Resists ' + names(k.res) : ''}</span>`;
     b.className = 'on' + (k.boss ? ' boss' : ''); clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, k.boss ? 4600 : 3000); if (k.boss) { beep(70, 1.6, 'sawtooth', .07, 42); setTimeout(() => beep(98, 1.4, 'sawtooth', .05, 55), 260); } else beep(196, .5, 'triangle', .05, 147);
   }
+  let markGate = [];
+  // Joining late: keep what the computer built, or swap it for gold.
+  let offerKey = ''; function offer() { const m = playing && me().may && S.t < me().may[1] ? S.towers.filter(t => ours(t) && t.id < me().may[0]) : [], n = m.reduce((a, t) => a + t.spent, 0), k = m.length + '/' + n; if (k === offerKey) return; offerKey = k; const e = $('offer'); e.hidden = !m.length || !!no_; if (e.hidden) return; e.innerHTML = `<p>The computer built these ${m.length} towers before you came.</p><button id="oK">Keep them</button><button id="oC" class="prime">Clear them all, ${money(n)} gold back</button>`; $('oK').onclick = () => { no_ = 1; e.hidden = true; }; $('oC').onclick = () => { const r = act({ a: 'clean', f: opt.fac }); if (r) toast(r); else { no_ = 1; e.hidden = true; panels(); hud(); } }; }
+  let no_ = 0, fac_ = -1;
   function hud() {
     const p = me(); if (wv !== S.level) waves();
-    if (S.level !== told) { if (playing && S.level > told && S.level) { banner(); const k = Sim.SPAWNS.filter(s => s.from === S.level + 1); if (k.length) setTimeout(() => toast('Side gates open next level: ' + [...new Set(k.map(s => SLOTS[s.s].n))].join(' and ')), 3200); } told = S.level; } $('gold').textContent = money(p.gold); const bonus = n => S.P.reduce((a, p) => a + (Sim.owner(S, p.id) === seat ? 10 + 2 * n + Sim.extra(p.id, n) : 0), 0); $('inc').textContent = S.level < Sim.LEVELS ? `+${bonus(S.level + 1)} next level` : 'last level';
+    if (S.level !== told) { if (playing && S.level === Sim.TOWN_AT && told < S.level) setTimeout(() => toast('The town is open: build a mine, a forge or a workshop (G)', 0), 3400); if (playing && S.level > told && S.level < Sim.LEVELS && CREEPS[Sim.levelInfo(S, S.level + 1).k].air) { const n = S.towers.filter(t => ours(t) && Sim.typ(S, t).am).length; setTimeout(() => toast(`Next level flies. You have ${n || 'no'} anti-air tower${n === 1 ? '' : 's'}, marked with a blue wing`, n ? 0 : 1), 3400); } if (playing && S.level > told && S.level) { banner(); const k = Sim.SPAWNS.filter(s => s.from === S.level + 1); if (k.length) { const own = k.filter(s => Sim.owner(S, s.s) === seat); setTimeout(() => { toast(own.length ? `Creeps will also come in at YOUR ${own.map(s => SLOTS[s.s].n).join(' and ')} gate next level` : 'Side gates open next level: ' + k.map(s => SLOTS[s.s].n).join(' and ')); markGate = own.length ? own.map(s => [s.x, s.y]) : []; markGate.forEach(q => pinged(seat, ...q)); }, 3200); } } told = S.level; } $('gold').textContent = money(p.gold); const bonus = n => S.P.reduce((a, p) => a + (Sim.owner(S, p.id) === seat ? 10 + 2 * n + Sim.extra(p.id, n) : 0), 0) + Sim.works(S, seat, 0); $('inc').textContent = S.level < Sim.LEVELS ? `+${bonus(S.level + 1)} next level` : 'last level';
     $('score').innerHTML = `${playing ? `<span id="who" style="--s:${SLOTS[seat].col}">You are ${SLOTS[seat].n}</span>` : ''}<span class="${S.lives <= 10 ? 'low' : ''}">Lives<b>${S.lives}</b></span><span>Level<b>${S.level}/${Sim.LEVELS}</b></span><span>${mmss(S.t)}</span>`;
     document.querySelectorAll('[data-b]').forEach((e, i) => { e.classList.toggle('on', pick === i); e.classList.toggle('no', p.gold < FACTIONS[p.fac].towers[i].cost); });
     $('callN').textContent = S.level >= Sim.LEVELS ? 'Last level' : `Level ${S.level + 1} in`; $('callT').textContent = S.level >= Sim.LEVELS ? '' : Math.ceil(Math.max(0, S.next)) + 's'; $('callB').hidden = S.level >= Sim.LEVELS; $('callW').style.setProperty('--p', Math.round(100 - Math.max(0, Math.min(1, S.next / 34)) * 100) + '%'); const early = S.level ? Math.round(Math.ceil(Math.max(0, S.next)) * (.3 + (S.level + 1) * .04)) : 0; $("callG").textContent = "+" + early; $('callG').hidden = !early; const stack = S.level && S.level < Sim.LEVELS && S.next > 0 && (S.creeps.length || S.queue.length) ? S.rush + 1 : 0; $('callR').textContent = stack ? `creeps +${Math.round(stack * Sim.RUSH * 100)}% health` : '';
@@ -271,23 +312,23 @@
     const v = view >= 0 && Sim.owner(S, view) !== seat ? view : -1, sale = v >= 0 && Sim.buyable(S, seat, v), tk = playing ? 'v' + v + sale : 'demo';
     if ($('tag').dataset.k !== tk) { $('tag').dataset.k = tk; $('tag').hidden = playing && v < 0; $('tag').innerHTML = !playing ? 'Computer team' : v < 0 ? '' : `${SLOTS[v].n}, ${FACTIONS[S.P[v].fac].name} <button id="give">Give 50 gold</button>${sale ? '<button id="buy"></button>' : ''}`; if ($('buy')) $('buy').onclick = () => { const e = act({ a: 'buy', to: v }); toast(e || `${SLOTS[v].n}’s area, towers and income are yours`, e ? 1 : 0); routeKey = ''; hud(); }; if ($('give')) $('give').onclick = () => { const n = Math.min(50, Math.floor(me().gold)), e = act({ a: 'give', to: v }); toast(e || `Gave ${SLOTS[v].n} ${n} gold`, e ? 1 : 0); hud(); }; }
     if ($('buy') && sale) { const n = Sim.price(S, v); $('buy').textContent = n ? `Take over for ${money(n)} gold` : 'Take over, free'; $('buy').disabled = p.gold < n; }
-    info(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
+    townPanel(); offer(); if (fac_ !== p.fac) { fac_ = p.fac; panels(); } info(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
   }
   // ---- tower details: a tip that follows the pointer, and a small card beside the tower you clicked ----
   const towerAt = h => { const id = S.grid[h[1] * W + h[0]]; return id > 0 ? id : 0; };
   const num = n => n < 100 ? String(+n.toFixed(1)) : money(n);
   function traits(T) {
-    const a = [T.air ? '' : 'Ground only', T.am ? `${T.am}× damage to fliers` : '', T.slow ? `Slows ${T.slow * 100}%` : '', T.stun ? `Freezes ${T.stun}s` : '', T.pierce ? 'Never resisted' : '', T.shred ? 'Curses for 3s: cursed creeps take 25% more from every tower' : '', T.exec ? '2× damage below 40% health' : '', T.buff ? '+25% damage to neighbours' : '', T.multi ? `Hits ${T.multi} creeps` : '', T.splash || T.fx === 'nova' ? 'Area damage' : ''].filter(Boolean);
-    return a.length ? `<p class="tr">${a.join(' · ')}</p>` : '';
+    const a = [T.slow ? `Slows ${T.slow * 100}%` : '', T.stun ? `Freezes ${T.stun}s` : '', T.pierce ? 'Never resisted' : '', T.shred ? 'Curses for 3s: cursed creeps take 25% more from every tower' : '', T.exec ? '2× damage below 40% health' : '', T.buff ? '+25% damage to neighbours' : '', T.multi ? `Hits ${T.multi} creeps` : '', T.splash || T.fx === 'nova' ? 'Area damage' : ''].filter(Boolean);
+    return a.length ? `<p class="tr"><span class="k">Special</span>${a.join('. ')}</p>` : '';
   }
   // Numbers now and, when next is set, after the next upgrade.
   function stats(T, lv, b, next) {
     const row = (n, f, u = '') => { const a = f(lv), b = next && f(lv + 1); return `<tr><th>${n}</th><td>${num2(a, n)}${u}</td>${next ? `<td class="up">${num2(b, n)}${u}</td><td class="up">+${num2(b - a, n)}</td>` : ''}</tr>`; }, num2 = (v, n) => n === 'Range' ? v.toFixed(2) : num(v);
-    return `<p class="mu">${gem(T.el)}<b style="color:${Sim.EL[T.el].col}">${Sim.EL[T.el].n}</b> damage</p><table>${next ? '<tr><th></th><td>Now</td><td class="up">Next</td><td class="up">Gain</td></tr>' : ''}${row('Damage', l => T.dmg * Sim.LV[l] * (1 + b))}${T.poison ? row('Poison', l => T.poison * Sim.LV[l] * (1 + b), '/s') : ''}${row('Range', l => T.r + (l - 1) * Sim.REACH)}<tr><th>Fires every</th><td>${T.cd}s</td></tr></table>`;
+    return `<p class="mu hits ${reach(T)[0]}"><span class="k">Attacks</span>${reach(T)[2]}</p><p class="mu"><span class="k">Damage type</span>${gem(T.el)}<b style="color:${Sim.EL[T.el].col}">${Sim.EL[T.el].n}</b></p><table>${next ? '<tr><th></th><td>Now</td><td class="up">Next</td><td class="up">Gain</td></tr>' : ''}${row('Damage', l => T.dmg * Sim.LV[l] * (1 + b))}${T.poison ? row('Poison', l => T.poison * Sim.LV[l] * (1 + b), '/s') : ''}${row('Range', l => T.r + (l - 1) * Sim.REACH)}<tr><th>Fires every</th><td>${T.cd}s</td></tr></table>`;
   }
   function towerTip(t) {
     const T = Sim.typ(S, t), up = Sim.upCost(S, t), own = ours(t);
-    return `<h3>${T.n}, level ${t.lv}</h3><p>${own ? '' : SLOTS[t.o].n + '’s tower. '}${T.d}</p>${stats(T, t.lv, t.b, up)}${traits(T)}<p class="tr">Dealt ${money(t.dealt)} damage</p>` + (own ? `<p class="${me().gold >= up ? 'ok' : 'bad'}">${up ? `Upgrade costs ${money(up)}. Press U` : 'Fully upgraded'}</p>` : '');
+    return `<h3>${T.n}, level ${t.lv}</h3><p>${own ? '' : SLOTS[t.o].n + '’s tower. '}${T.d}</p>${stats(T, t.lv, Sim.boost(S, t), up)}${traits(T)}<p class="tr">Dealt ${money(t.dealt)} damage</p>` + (own ? `<p class="${me().gold >= up ? 'ok' : 'bad'}">${up ? `Upgrade costs ${money(up)}. Press U` : 'Fully upgraded'}</p>` : '');
   }
   let mouse = null, tipKey = ''; // mouse: where the pointer is and what it is over
   function tip() {
@@ -336,7 +377,7 @@
   let log = []; const note = m => { if (playing) log.push([S.level, S.t, '', m]); };
   function logText() {
     const L = MAPS[S.map], end = S.over ? (S.over.win ? `won with ${S.lives} lives left` : `lost on level ${S.level}`) : `level ${S.level}, ${S.lives} lives`;
-    return [`Rimewall match report: ${L.name}, ${DIFF[S.diff].name}, ${end}, ${mmss(S.t)}`, ...S.P.map(p => `${SLOTS[p.id].n} (${p.human ? 'person' : p.lord != null ? 'run by ' + SLOTS[p.lord].n : 'computer'}, ${FACTIONS[p.fac].name}): ${money(p.kills)} kills, ${money(p.dealt)} damage, ${money(p.passed)} got past`), ...Object.entries(S.lost).map(([l, r]) => `Level ${l} ${CREEPS[r.k].n}: ${r.lives} lives lost`), '', 'Chat and events:', ...log.map(([l, t, who, m]) => `[level ${l}, ${mmss(t)}] ${who ? who + ': ' : '* '}${m}`)].join('\n');
+    return [`Rimewall match report: ${L.name}, ${DIFF[S.diff].name}, ${end}, ${mmss(S.t)}`, ...S.P.map(p => `${SLOTS[p.id].n} (${p.human ? 'person' : p.lord != null ? 'run by ' + SLOTS[p.lord].n : 'computer'}, ${FACTIONS[p.fac].name}): ${money(p.kills)} kills, ${money(p.dealt)} damage, ${money(p.passed)} got past${p.town.some(n => n) ? `, town ${p.town.join('/')} (mine/forge/workshop)` : ''}`), ...Object.entries(S.lost).map(([l, r]) => `Level ${l} ${CREEPS[r.k].n}: ${r.lives} lives lost`), '', 'Chat and events:', ...log.map(([l, t, who, m]) => `[level ${l}, ${mmss(t)}] ${who ? who + ': ' : '* '}${m}`)].join('\n');
   }
   async function copyLog(b) {
     const t = logText(), was = b.textContent; let ok = true; try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } a.remove(); }
@@ -353,30 +394,47 @@
 
   let infoKey = ''; function info() {
     tip(); const t = sel && playing && S.towers.find(t => t.id === sel), b = $('info'); if (!t) { b.hidden = true; infoKey = ''; sel = 0; eye = false; return; }
-    const own = ours(t), T = Sim.typ(S, t), up = Sim.upCost(S, t), key = [t.id, t.lv, t.md, t.b, me().gold >= up].join();
+    const own = ours(t), T = Sim.typ(S, t), up = Sim.upCost(S, t), key = [t.id, t.lv, t.md, Sim.boost(S, t), up, sureOf(t) ? 1 : 0].join();
     if (key !== infoKey) {
-      infoKey = key; b.hidden = false;
+      infoKey = key; b.hidden = false; const ask = sureOf(t);
       // The buttons come first and the card keeps its corner, so nothing below can push them out from under the pointer.
-      b.innerHTML = `<h3>${T.n}, level ${t.lv}</h3>${own ? '' : `<p>${SLOTS[t.o].n}’s tower</p>`}` + (own ? `<div class="btns"><button id="iU" ${up && me().gold >= up ? '' : 'disabled'}>${up ? 'Upgrade ' + money(up) + ' (U)' : 'Fully upgraded'}</button><button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS"></button></div>` : '') +
-        `<div class="more">${own && up ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, t.b, own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p></div>`; if (own) sellText(t);
+      // Selling is confirmed on the other side of the row, where Aim was, so no number of clicks on one spot can sell a tower.
+      b.innerHTML = `<h3>${T.n}</h3><div class="pips" title="Level ${t.lv} of ${Sim.MAXLV}">${Array.from({ length: Sim.MAXLV }, (_, i) => `<i class="${i < t.lv ? 'on' : ''}"></i>`).join('')}<span>Level ${t.lv}</span></div>${own ? '' : `<p>${SLOTS[t.o].n}’s tower</p>`}` + (own ? `<div class="btns"><button id="iU"></button>${ask ? `<button id="iY">Yes, sell</button><button id="iN">Keep it</button>` : `<button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS" title="Asks before it sells (X)">Sell for ${money(Sim.refund(t))}</button>`}</div>` : '') +
+        `<div class="more">${own && up ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, Sim.boost(S, t), own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p></div>`;
       b.querySelectorAll('.ba canvas').forEach((e, i) => Art.icon(e, q => { q.translate(0, .12); Art.tower(q, S.P[t.o].fac, t.k, t.lv + i, tint(t.o)); }, .74)); eye = false;
-      if (own) { $('iU').onpointerenter = () => { eye = true; }; $('iU').onpointerleave = () => { eye = false; }; $('iU').onclick = up_; $('iS').onclick = () => sell_(1); $('iM').onclick = () => { act({ a: 'aim', id: t.id }); info(); }; }
+      if (own) {
+        // Upgrades act on the press, not the release, so a card redrawn in between never swallows one.
+        $('iU').onpointerenter = () => { eye = true; }; $('iU').onpointerleave = () => { eye = false; }; $('iU').onpointerdown = e => { if (!e.button) { e.preventDefault(); up_(); } }; $('iU').onclick = e => { if (!e.detail) up_(); };
+        if (ask) { $('iY').onclick = () => sell_(); $('iN').onclick = () => { sure = null; info(); }; } else { $('iS').onclick = () => sell_(); $('iM').onclick = () => { act({ a: 'aim', id: t.id }); info(); }; }
+      }
     }
+    if (own) { const short = up - Math.floor(me().gold), e = $('iU'), h = !up ? '<b>Fully upgraded</b>' : `<b>Upgrade to level ${t.lv + 1}</b><span>${short > 0 ? `<span class="c">${money(up)}</span>, ${money(short)} short` : `<span class="c">${money(up)}</span>`}</span>`; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } e.className = !up ? 'max' : short > 0 ? 'poor' : ''; }
     $('dealt').textContent = money(t.dealt); anchor();
   }
   // Keep the card beside its tower while the camera moves. On phones it sits at the bottom instead.
   function anchor() {
     const b = $('info'), t = !b.hidden && S.towers.find(t => t.id === sel); if (!t) return; if (innerWidth <= 620) { b.style.transform = ''; return; }
-    const q = P(t.x, t.y), x = q[0] / dpr, y = q[1] / dpr, r = c / dpr, w = b.offsetWidth, h = 340, sw = cv.width / dpr, sh = cv.height / dpr;
+    const q = P(t.x, t.y), x = q[0] / dpr, y = q[1] / dpr, r = c / dpr, w = b.offsetWidth, h = 470, sw = cv.width / dpr, sh = cv.height / dpr;
     b.style.transform = `translate(${Math.max(6, Math.min(sw - w - 6, x + r + w > sw ? x - r - w : x + r))}px,${Math.max(6, Math.min(sh - h - 6, y - 70))}px)`;
   }
-  let upAt = -1e9; function up_() { const id = sel || (hover ? towerAt(hover) : 0), t = S.towers.find(t => t.id === id); if (!t) return; upAt = performance.now(); sure = null; const e = act({ a: 'up', id: t.id }); e ? toast(e) : beep(520, .14, 'triangle', .06, 880); hud(); }
-  // Selling by button always takes two presses, and none counts right after an upgrade. The X key asks twice for anything beyond a plain cheap tower.
-  let sure = null; const sureOf = t => sure && sure[0] === t.id && performance.now() - sure[1] < 2500;
-  function sellText(t) { const b = $('iS'); if (!b) return; const y = sureOf(t); b.textContent = y ? `Sure? +${money(Sim.refund(t))}` : `Sell ${money(Sim.refund(t))} (X)`; b.classList.toggle('sure', !!y); }
-  function sell_(button) { const t = S.towers.find(t => t.id === sel); if (!t || !ours(t) || performance.now() - upAt < 600) return;
-    if ((button || t.lv > 1 || t.spent >= 100) && !sureOf(t)) { sure = [t.id, performance.now()]; sellText(t); toast(`Sell this for ${money(Sim.refund(t))}? Press again to sell`); setTimeout(() => { if (sel === t.id) sellText(t); }, 2600); return; }
-    burst(t.x, t.y, '#a98a6e', 12); act({ a: 'sell', id: t.id }); sel = 0; sure = null; routeKey = ''; beep(400, .12, 'triangle', .05, 220); hud(); }
+  function up_() { const id = sel || (hover ? towerAt(hover) : 0), t = S.towers.find(t => t.id === id); if (!t) return; sure = null; if (!Sim.upCost(S, t)) { hud(); return; } const e = act({ a: 'up', id: t.id }); e ? toast(e) : beep(520, .14, 'triangle', .06, 880); hud(); }
+  // Selling asks first. X answers yes to its own question, except right after an upgrade.
+  let sure = null; const sureOf = t => sure && sure[0] === t.id && performance.now() - sure[1] < 4000;
+  function sell_() { const t = S.towers.find(t => t.id === sel); if (!t || !ours(t)) return;
+    if (!sureOf(t)) { sure = [t.id, performance.now()]; info(); setTimeout(() => { if (sel === t.id) info(); }, 4100); return; }
+    if (performance.now() - sure[1] < 250) return; burst(t.x, t.y, '#a98a6e', 12); act({ a: 'sell', id: t.id }); sel = 0; sure = null; routeKey = ''; beep(400, .12, 'triangle', .05, 220); hud(); }
+  // ---- the town: gold spent here pays off over the rest of the match ----
+  const WHAT = [n => `+${n} gold every level`, n => `+${Math.round(n * 100)}% damage for all your towers`, n => `Upgrades cost ${Math.round(n * 100)}% less`];
+  let townKey = '', townOn = false; const showTown = v => { townOn = v; townKey = ''; if (v) sel = 0; hud(); };
+  function townPanel() {
+    const p = me(), open = S.level >= Sim.TOWN_AT, cs = [0, 1, 2].map(k => Sim.workCost(S, seat, k)), can = open && cs.some(n => n && n <= p.gold), key = [playing, townOn, open, p.town, cs, cs.map(n => n <= p.gold)].join(); if (key === townKey) return; townKey = key;
+    const b = $('bTown'); b.hidden = !playing; b.className = can ? 'can' : ''; b.innerHTML = open ? 'Town upgrades' : `Town opens at level ${Sim.TOWN_AT}`; b.setAttribute('aria-expanded', townOn); const e = $('town'); e.hidden = !townOn || !playing; if (e.hidden) return;
+    if (e.children.length !== 4) { e.innerHTML = '<h3>Your town<button id="tX" aria-label="Close">×</button></h3>' + Sim.WORKS.map((w, k) => `<div class="wk"><canvas></canvas><b></b><span class="pips"></span><p></p><button data-t="${k}"></button></div>`).join(''); $('tX').onclick = () => showTown(false); e.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { const r = act({ a: 'town', to: +b.dataset.t }); if (r) toast(r); else { beep(330, .3, 'triangle', .06, 660); const [x, y] = Art.WORK_AT[b.dataset.t]; burst(Sim.EXIT[0] + x, Sim.EXIT[1] + y, '#ffd86b', 24); } hud(); }; }); }
+    e.querySelectorAll('.wk').forEach((d, k) => { const w = Sim.WORKS[k], l = p.town[k], n = cs[k]; if (d.dataset.now !== String(l)) { d.dataset.now = l; Art.icon(d.children[0], q => { q.translate(0, .02); Art.works(q, k, Math.max(1, l), 1); }, .62); } d.children[1].textContent = w.n; d.children[2].innerHTML = w.cost.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
+      d.children[3].innerHTML = l === w.cost.length ? WHAT[k](w.gain[l]) : l ? `${WHAT[k](w.gain[l])}<br><em>Next: ${WHAT[k](w.gain[l + 1]).replace(/^Upgrades cost /, '')}</em>` : `<em>${WHAT[k](w.gain[1])}</em>`; const m = k ? 0 : n && Math.ceil(n / (w.gain[l + 1] - w.gain[l])), left = Sim.LEVELS - S.level; if (m) d.children[3].innerHTML += `<br>${m <= left ? `Pays for itself in ${m} levels` : 'Too late to pay for itself'}`;
+      const x = d.children[4]; x.innerHTML = !n ? 'Fully built' : `${l ? 'Upgrade' : 'Build'} <span class="c">${money(n)}</span>`; x.className = open && n && n <= p.gold ? 'prime' : 'poor'; });
+  }
+  $('bTown').onclick = () => showTown(!townOn);
   function coach() {
     const mine = playing ? S.towers.filter(t => t.o === seat) : [], n = mine.length; let m = '';
     if (playing && !S.over && opt.seen < 2) {
@@ -395,12 +453,14 @@
   const inside = h => h[0] >= 0 && h[1] >= 0 && h[0] < W && h[1] < H, ptr = new Map(); let pan = null, pinch = 0;
   function place(h, quiet) { if (S.over) return; const e = act({ a: 'build', k: pick, x: h[0], y: h[1] }); if (e) { if (!quiet) toast(e); } else beep(230, .09, 'square', .04, 170); hud(); }
   cv.addEventListener('pointerdown', e => {
+    if (playing && !e.button && (aim || e.altKey)) { const [x, y] = pix(e); e.preventDefault(); ping((x - ox) / c, (y - oy) / c); return; }
     if (!playing || e.button > 2) return; try { cv.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, pix(e));
     if (ptr.size === 2) { drag = null; hover = null; pan = null; const [a, b] = [...ptr.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
     // Right or middle button: move the camera, whatever is picked. A right click that never moved puts the tower down.
     if (e.button > 0) { drag = null; hover = null; pan = { p: pix(e), moved: 0, right: e.button === 2 }; cv.style.cursor = 'grabbing'; return; }
     const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];
     if (id) { sel = id; pick = -1; pan = { p: pix(e), moved: 1 }; hud(); return; }
+    if (!e.button && workAt(h) >= 0) { showTown(true); return; }
     if (pick < 0) { pan = { p: pix(e), moved: 0 }; return; }
     if (e.pointerType === 'mouse') { drag = h; hover = h; place(h); } else { drag = h; hover = h; pan = { p: pix(e), tap: h }; }
   });
@@ -436,6 +496,7 @@
   addEventListener('click', e => { if (opt.music && Music.state.ctx !== 'running') music(); });
   const toggles = () => { $('bPath').setAttribute('aria-pressed', opt.path); $('bTeam').setAttribute('aria-pressed', opt.team); $('team').hidden = $('meter').hidden = !opt.team; if (opt.team) putMeter(); };
   const motion = () => $('bCalm').setAttribute('aria-pressed', !calm); $('bCalm').onclick = () => { calm = opt.calm = !calm; motion(); keep(); }; motion();
+  const hints = () => $('bHint').setAttribute('aria-pressed', opt.hint !== false); $('bHint').onclick = () => { opt.hint = opt.hint === false; hints(); keep(); }; hints();
   $('bPath').onclick = () => { opt.path = !opt.path; toggles(); keep(); }; $('bTeam').onclick = () => { opt.team = !opt.team; toggles(); keep(); hud(); };
   $('bFull').hidden = !document.fullscreenEnabled; $('bFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast('This browser did not allow full screen')); };
   document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
@@ -448,7 +509,7 @@
     if (e.key === 'Enter' && !e.target.closest('button,input') && $('inv').hidden && (playing || together())) { e.preventDefault(); openChat(); return; }
     if (e.key === 'Escape' && !$('end').hidden) { showMap(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || !playing) return; const k = e.key.toUpperCase(); if (S.over && !MOVE[k] && k !== 'Z') return;
-    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; hud(); }
+    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'Q') aiming(!aim); else if (k === 'G') showTown(!townOn); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; aiming(false); townOn = false; hud(); }
     else if (MOVE[k]) held.add(k); else if (k === 'P') $('bPath').click(); else if (k === 'T') $('bTeam').click(); else return;
     e.preventDefault();
   });
@@ -463,16 +524,15 @@
   function opts() {
     const L = MAPS[opt.map] || MAPS[opt.map = 'thirds'], SLOTS = L.slots; if (!L.prefer.includes(opt.slot)) opt.slot = L.prefer[0];
     if (shown !== opt.map) { shown = opt.map; $('slots').className = L.base || opt.map; $('slots').innerHTML = L.group ? L.group.map(q => `<button data-p="${q[0]}" style="--s:${SLOTS[q[0]].col}">${q.map(i => SLOTS[i].n).join('<br>')}</button>`).join('') : SLOTS.map((s, i) => `<button data-p="${i}" style="--s:${s.col}">${s.n}</button>`).join(''); }
-    $('maps').innerHTML = Object.entries(MAPS).filter(([, m]) => !m.base).map(([k, m]) => `<button data-m="${k}" class="${(L.base || opt.map) === k ? 'on2' : ''}">${m.name}</button>`).join(''); $('mapNote').textContent = L.d; { const b = MAPS[L.base] || L; $('bSide').hidden = !b.plus; $('bSide').innerHTML = 'Gates: <b>' + (L === MAPS[b.plus] ? 'top row, Purple and Orange' : L === MAPS[b.plus2] ? 'top, Purple, Orange, Green, Pink' : 'top row only') + '</b>'; }
+    $('maps').innerHTML = Object.entries(MAPS).filter(([, m]) => !m.base).map(([k, m]) => `<button data-m="${k}" class="${(L.base || opt.map) === k ? 'on2' : ''}">${m.name}</button>`).join(''); $('mapNote').textContent = L.d; { const b = MAPS[L.base] || L; const e = $('side3'); e.hidden = !b.plus; if (b.plus) { const ids = [L.base || opt.map, b.plus, b.plus2], at = ids.indexOf(opt.map); e.children[1].innerHTML = ['Top row only', '+ Purple, Orange', '+ Green, Pink'].map((n, i) => `<button data-m="${ids[i]}" class="${i === at ? 'on2' : ''}">${n}</button>`).join(''); e.children[2].textContent = ['Creeps come in at Red, Blue and Teal only.', 'Purple and Orange also get a gate of their own, from level 5. Whoever holds it is paid for it.', 'Purple and Orange get a gate from level 5, Green and Pink a small one from level 7. Whoever holds one is paid for it.'][at]; } }
     document.querySelectorAll('[data-p]').forEach(e => e.classList.toggle('on2', opt.slot === +e.dataset.p)); $('slotNote').textContent = L.notes ? L.notes[opt.slot] : SLOTS[opt.slot].d;
     $('diffs').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button data-d="${k}" class="${opt.diff === k ? 'on2' : ''}" title="${d.lives} lives, creeps at ${Math.round(d.hp * 100)}% health">${d.name}</button>`).join('');
     document.querySelectorAll('[data-f]').forEach((e, i) => e.classList.toggle('on2', opt.fac === i)); keep();
   }
-  $('bSide').onclick = e => { e.stopPropagation(); const L = MAPS[opt.map], id = L.base || opt.map, b = MAPS[id]; pickMap(opt.map === id ? b.plus : opt.map === b.plus ? b.plus2 : id); };
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}"><canvas></canvas><b>${f.name}</b><span>${f.blurb}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.m) { pickMap(d.m); return; } if (d.f) opt.fac = +d.f; if (d.p) opt.slot = +d.p; if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { useMap(s.map); if (play && s.t < 1) log = log.filter(l => !l[1]); S = s; told = s.level; met = new Set(); foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); $('chat').hidden = !play && !together(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
+  function begin(s, play, as) { no_ = 0; offerKey = ''; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) log = log.filter(l => !l[1]); S = s; told = s.level; met = new Set(); foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); $('chat').hidden = !play && !together(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
   function menu() {
     const was = playing; if (playing) stash(); sendable();
     if (playing && !S.over) { autosave(); }
@@ -504,7 +564,7 @@
   // The match itself travels along as its setup and its orders, packed small. tools/replay.js plays it again step by step.
   const ISSUES = 'https://github.com/martypremo-creator/Wintermaul/issues/new';
   async function parcel() {
-    const ids = { build: 0, up: 1, sell: 2, aim: 3, give: 4, call: 5, buy: 6, take: 7, leave: 8 }; let was = 0; const r = S.rec.map(([n, i, o]) => { const d = n - was; was = n; return [d, i, ids[o.a], ...(o.a === 'build' ? [o.k, o.x, o.y] : o.id != null ? [o.id] : o.to != null ? [o.to] : o.f != null ? [o.f] : [])]; });
+    const ids = { build: 0, up: 1, sell: 2, aim: 3, give: 4, call: 5, buy: 6, take: 7, leave: 8, town: 9, clean: 10 }; let was = 0; const r = S.rec.map(([n, i, o]) => { const d = n - was; was = n; return [d, i, ids[o.a], ...(o.a === 'build' ? [o.k, o.x, o.y] : o.id != null ? [o.id] : o.to != null ? [o.to] : o.f != null ? [o.f] : [])]; });
     const z = new Blob([JSON.stringify({ b: BUILD, v: Sim.V, o: S.o, n: S.n, r, end: [S.level, S.lives, S.P.map(p => p.kills)] })]).stream().pipeThrough(new CompressionStream('deflate-raw')), bytes = new Uint8Array(await new Response(z).arrayBuffer());
     let t = ''; for (const b of bytes) t += String.fromCharCode(b); const code = 'RW1:' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return { title: `Playtest: ${MAPS[S.map].name}, ${DIFF[S.diff].name}, ${S.over ? (S.over.win ? 'won' : 'lost at level ' + S.level) : 'level ' + S.level}`, text: `Version ${BUILD}\n${logText()}`, code };
@@ -532,9 +592,9 @@
     $('chat').hidden = !together() && !playing;
     const guest = Net.role === 'guest', b = $('bStart'); $('bFriend').hidden = guest || !Net.able(); $('bInvite').hidden = guest || !playing || !Net.able(); $('diffBox').hidden = guest; $('mapBox').hidden = guest;
     if (guest) { const m = room || {}; $('bResume').hidden = true; $('bStart').textContent = m.lost ? 'Try again' : m.asked && !m.on ? 'Waiting for your friend to start' : m.on ? 'Join the game now' : 'Ready'; b.disabled = !m.lost && !Net.linked || !!(m.asked && !m.on);
-      $('joinNote').hidden = false; $('joinNote').textContent = m.lost || (!Net.linked ? 'Connecting to your friend…' : m.on ? m.lv <= Sim.FRESH ? 'The game has just started. Pick a color and a builder. What the computer built there turns back into gold for you.' : 'The game is already running. Pick a color to take over what the computer built there, with its builder.' : 'Connected. Pick a color and a builder, then press Ready.'); }
+      $('joinNote').hidden = false; $('joinNote').textContent = m.lost || (!Net.linked ? 'Connecting to your friend…' : m.on ? m.lv <= Sim.FRESH ? 'The game has just started. Pick a color and a builder. What the computer built there turns back into gold for you.' : 'The game is already running. Pick a color and a builder. You can keep what the computer built there, or clear it for all the gold it cost.' : 'Connected. Pick a color and a builder, then press Ready.'); }
     const used = guest && room && room.host != null ? [room.host, ...room.taken] : Net.role === 'host' ? Net.seats() : [];
-    document.querySelectorAll('[data-p]').forEach(e => { e.disabled = !(room && room.asked) && used.includes(+e.dataset.p); }); document.querySelectorAll('[data-f]').forEach(e => { e.disabled = !!(guest && room && room.on && room.lv > Sim.FRESH); });
+    document.querySelectorAll('[data-p]').forEach(e => { e.disabled = !(room && room.asked) && used.includes(+e.dataset.p); }); document.querySelectorAll('[data-f]').forEach(e => { e.disabled = false; });
     if (used.includes(opt.slot) && !(room && room.asked)) { opt.slot = (MAPS[opt.map].prefer.find(i => !used.includes(i)) ?? opt.slot); opts(); }
     if (Net.role === 'host') { $('invUrl').value = Net.ready ? Net.url : 'Getting a link…'; const s = Net.seats(); $('invState').textContent = s.length ? `Connected: ${s.map(i => SLOTS[i].n).join(', ')}.` : Net.waiting ? 'Your friend has opened the link and is choosing a color.' : 'Nobody has opened it yet. The link works while this page stays open.'; }
   }
@@ -548,7 +608,7 @@
     lobby(m) { const back = playing && !m.on && !S.over; if (!playing && m.map !== opt.map && Object.hasOwn(MAPS, m.map)) { opt.map = m.map; menu(); } room = Object.assign(room || {}, m, { lost: '' }); if (back) menu(); invite(); },
     full(s, as) { if (as != null) { begin(s, true, as); $('joinNote').hidden = true; return; } if (!playing) return; s.fx = S.fx; S = s; },
     sync(p, sp) { if (p !== paused) pause(p); if (sp !== speed) setSpeed(sp); },
-    heard, lost(m) { room = { lost: m }; if (playing && !S.over) menu(); invite(); }
+    heard, pinged, lost(m) { room = { lost: m }; if (playing && !S.over) menu(); invite(); }
   });
 
   let noteT = 0, hurtL = 0, hudT = 0, saveT = 0;

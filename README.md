@@ -34,3 +34,9 @@ You build only in your own area, and computers play every position a person does
 | `tools/balance.js` | Plays games without graphics: `node tools/balance.js trio normal` |
 
 `vendor/peerjs.min.js` is PeerJS 1.5.5 under the MIT license.
+
+## Town, pings and joining late
+
+- **Town:** from level 5, gold can go into a gold mine (gold every level), a forge (damage for all your towers) and a workshop (cheaper upgrades). Click the buildings by the exit, or press G. Prices and effects are in `WORKS` in `sim.js`.
+- **Pings:** press Q and click the map or the minimap, or Alt+click.
+- **Joining late:** up to level 4 a new player starts clean. After that they can keep what the computer built or clear it for all the gold it cost.

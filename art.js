@@ -64,7 +64,7 @@ const Art = (() => {
     if (n > 1) line(g, n > 3 ? GOLD : l, .035, -w, .24, w, .24); if (n > 4) line(g, GOLD, .03, -w + .04, .42, w - .04, .42);
     disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, hue(f, k), 0, .108 - h, w * .84, .38); disc(g, m, 0, .118 - h, w * (.74 - n * .035), .38);
   }
-  const grow = (k, n) => k === 4 ? .92 + n * .1 : .84 + n * .075;
+  const grow = (k, n) => (k === 4 ? .92 + n * .1 : .84 + n * .075) * (n > 5 ? 1.2 : 1);
   function tower(g, f, k, lv, own, part = 0) {
     if (part < 2) {
     // Light on the snow in the colour of the damage type: none at level 1, a wide pool at level 6.
@@ -101,6 +101,33 @@ const Art = (() => {
     if (big && lv > 4) { const p = .5 + Math.sin(t * 2.4) * .12; g.globalAlpha = p * .45; for (let i = 0; i < 8; i++) { const a = t * .35 + i * TAU / 8, e = r + .28 + (i % 2) * .14; poly(g, col, Math.cos(a - .1) * .3, y + Math.sin(a - .1) * .3, Math.cos(a) * e, y + Math.sin(a) * e, Math.cos(a + .1) * .3, y + Math.sin(a + .1) * .3); } }
     g.globalAlpha = 1; for (let i = 0; i < q; i++) { const a = t * 1.3 + i * TAU / q, x = Math.cos(a) * r, z = y + .16 + Math.sin(a) * r * .38; g.globalAlpha = Math.sin(a) < -.2 ? .45 : 1; disc(g, '#16302f55', x, z, .06); disc(g, col, x, z, .042); disc(g, '#fff', x - .01, z - .01, .018); }
     g.globalAlpha = 1;
+  }
+
+  // Fully upgraded: a turning ring of runes on the snow and a shaft of light behind the tower. Both are painted once per colour and kept.
+  const kept = {}; function glowRing(col) {
+    if (kept[col]) return kept[col]; const cv = document.createElement('canvas'); cv.width = cv.height = 192; const g = cv.getContext('2d'); g.translate(96, 96); const q = g.createRadialGradient(0, 0, 20, 0, 0, 94); q.addColorStop(0, col); q.addColorStop(.8, col + 'dd'); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(-96, -96, 192, 192); g.beginPath(); g.arc(0, 0, 84, 0, TAU); const d = g.createRadialGradient(0, 0, 10, 0, 0, 84); d.addColorStop(0, col); d.addColorStop(.55, '#16122ecc'); d.addColorStop(1, '#16122ef2'); g.fillStyle = d; g.fill();
+    for (const [r, w, c] of [[84, 7, GOLD], [61, 3, GOLD]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); }
+    for (let i = 0; i < 12; i++) { g.save(); g.rotate(i * TAU / 12); g.translate(0, -73); g.strokeStyle = i % 3 ? '#fff' : GOLD; g.lineWidth = 3; g.beginPath(); const z = [[-5, 7, 0, -7, 5, 7], [0, -7, 0, 7, 6, 0, 0, -7], [-5, -6, 5, 6, 5, -6, -5, 6], [-5, 0, 0, -7, 5, 0, 0, 7, -5, 0]][i % 4]; for (let j = 0; j < z.length; j += 2) g.lineTo(z[j], z[j + 1]); g.stroke(); g.restore(); }
+    return kept[col] = cv;
+  }
+  function shaft(col) { const id = 's' + col; if (kept[id]) return kept[id]; const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const g = cv.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, col + '00'); q.addColorStop(1, col + 'cc'); g.fillStyle = q; g.fillRect(0, 0, 64, 128); g.globalCompositeOperation = 'destination-in'; const e = g.createLinearGradient(0, 0, 64, 0); e.addColorStop(0, '#0000'); e.addColorStop(.5, '#000'); e.addColorStop(1, '#0000'); g.fillStyle = e; g.fillRect(0, 0, 64, 128); return kept[id] = cv; }
+  function crowned(g, f, k, t) { // drawn under the tower
+    const col = hue(f, k), r = k === 4 ? 1.02 : .86; g.save(); g.translate(0, .26); g.scale(1, .56); g.rotate(t * .5); g.drawImage(glowRing(col), -r, -r, r * 2, r * 2); g.restore();
+    g.globalAlpha = .75 + Math.sin(t * 2.2) * .2; g.drawImage(shaft(col), -.5, -1.7, 1, 2); g.globalAlpha = 1;
+  }
+  function crown(g, f, k, t) { // drawn over it: a star of light at the top, and shards that circle it
+    const col = hue(f, k), y = k === 4 ? -1.02 : -.8, z = .17 + Math.sin(t * 3) * .03; for (const [c, m] of [[col, 1.5], ['#fff', .8]]) for (const a of [0, Math.PI / 2]) { const x = Math.cos(a) * z * m, w = Math.sin(a) * z * m; poly(g, c, -x, y - w, -w * .16, y + x * .16, x, y + w, w * .16, y - x * .16); }
+    for (let i = 0; i < 3; i++) { const a = t * 1.1 + i * TAU / 3, x = Math.cos(a) * .5, w = -.25 + Math.sin(a) * .2; g.globalAlpha = Math.sin(a) < 0 ? .5 : 1; poly(g, GOLD, x, w - .13, x + .05, w, x, w + .1, x - .05, w); poly(g, '#fff8dc', x, w - .13, x + .02, w, x, w + .1, x - .05, w); } g.globalAlpha = 1;
+  }
+  // The three buildings a player can raise in town: 0 mine, 1 forge, 2 workshop. lv 0 is an empty plot, 5 the finest.
+  function works(g, k, lv, t) {
+    disc(g, '#55788455', .05, .42, .85, .32); if (!lv) { poly(g, '#a98a6e', -.55, .3, -.4, .12, .4, .12, .55, .3, .4, .46, -.4, .46); for (const x of [-.45, .45]) line(g, '#573d27', .06, x, .3, x, -.05); line(g, '#a27c52', .05, -.45, 0, .45, 0); return; }
+    const z = .78 + lv * .075; g.save(); g.translate(0, .4); g.scale(z, z); g.translate(0, -.4);
+    if (k === 0) { poly(g, '#7f9197', -.75, .42, -.55, -.25, -.1, -.68, .35, -.4, .7, .42); poly(g, '#61737a', .05, .42, .1, -.55, .35, -.4, .7, .42); poly(g, '#f8fcfc', -.42, -.38, -.1, -.68, .35, -.4, .1, -.42, -.05, -.3, -.2, -.42); poly(g, '#14110f', -.26, .42, -.26, -.02, .22, -.02, .22, .42); for (const x of [-.28, .24]) line(g, '#8a6239', .09, x, .42, x, -.06); line(g, '#a27c52', .1, -.36, -.06, .32, -.06);
+      poly(g, '#573d27', .3, .16, .72, .16, .64, .38, .38, .38); disc(g, '#222', .4, .41, .06); disc(g, '#222', .62, .41, .06); for (let i = 0; i < 2 + lv; i++) disc(g, i % 2 ? '#ffd86b' : '#e3a72c', .37 + (i % 4) * .095, .13 - (i > 3 ? .09 : 0), .075); for (let i = 0; i < lv; i++) disc(g, GOLD, -.55 + i * .1, .1 - Math.sin(i * 2) * .2, .04); const a = (t * .7) % 1; g.globalAlpha = Math.sin(a * Math.PI); line(g, '#fff', .03, .45, .02 - .08, .45, .02 + .08); line(g, '#fff', .03, .37, .02, .53, .02); g.globalAlpha = 1; }
+    if (k === 1) { poly(g, '#8b8f8d', -.58, .42, .5, .42, .5, -.12, -.58, -.12); poly(g, '#6f7573', .12, .42, .5, .42, .5, -.12, .12, -.12); poly(g, '#4a4f55', .22, -.1, .5, -.1, .46, -.85 - lv * .03, .26, -.85 - lv * .03); poly(g, '#3a4a53', -.72, -.08, -.42, -.52, .3, -.52, .62, -.08); poly(g, '#f6fbfb', -.72, -.08, -.42, -.52, .3, -.52, .24, -.42, -.36, -.42, -.55, -.08); const f = .7 + Math.sin(t * 9) * .15 + Math.sin(t * 23) * .1; g.globalAlpha = f; disc(g, '#ff7a2f', -.24, .2, .3); g.globalAlpha = 1; poly(g, '#1c0f0a', -.44, .42, -.44, .08, -.24, -.04, -.04, .08, -.04, .42); flame(g, -.24, .32, .9 + lv * .12 + f * .2); poly(g, '#3b4247', .1, .2, .48, .2, .4, .28, .34, .28, .34, .36, .44, .42, .14, .42, .24, .36, .24, .28, .16, .28); for (let i = 0; i < 1 + lv; i++) { const a = (t * .5 + i / (1 + lv)) % 1; g.globalAlpha = 1 - a; disc(g, i % 2 ? '#ffd86b' : '#ff7a2f', .36 + Math.sin(i * 9 + a * 5) * .1, -.95 - a * .7, .04); } g.globalAlpha = 1; }
+    if (k === 2) { poly(g, '#a27c52', -.6, .42, .6, .42, .6, -.1, -.6, -.1); poly(g, '#7a5a44', .15, .42, .6, .42, .6, -.1, .15, -.1); for (const x of [-.6, -.2, .2, .6]) line(g, '#573d27', .06, x, .42, x, -.1); poly(g, '#2f6f86', -.74, -.06, 0, -.62, .74, -.06); poly(g, '#f6fbfb', -.74, -.06, 0, -.62, .74, -.06, .58, -.08, 0, -.48, -.58, -.08); poly(g, '#3a261b', -.16, .42, .1, .42, .1, .04, -.16, .04); g.save(); g.translate(.42, .12); g.rotate(t * 1.4); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; line(g, '#c98a2f', .09, 0, 0, Math.cos(a) * .27, Math.sin(a) * .27); } disc(g, GOLD, 0, 0, .19); disc(g, '#573d27', 0, 0, .07); g.restore(); for (let i = 0; i < lv; i++) poly(g, i % 2 ? '#ffd36b' : '#d2323a', -.5 + i * .2, -.72 + Math.abs(i - 2) * .12, -.36 + i * .2, -.66 + Math.abs(i - 2) * .12, -.5 + i * .2, -.6 + Math.abs(i - 2) * .12); }
+    g.restore();
   }
 
   const wing = (g, c, s, t, r) => { const a = Math.sin(t * 11) * .22; poly(g, c, 0, -.05, .22 * s, -.2 - a, r * s, -.05 - a, .3 * s, .05 - a * .4, .1 * s, .1); };
@@ -146,7 +173,8 @@ const Art = (() => {
   }
   function church(g, x, y, s) { g.save(); g.translate(x, y); g.scale(s, s); disc(g, '#55788455', .1, .5, 1.1, .3); poly(g, '#8b8f8d', -.8, .5, .8, .5, .8, -.2, -.8, -.2); poly(g, '#6f7573', .2, .5, .8, .5, .8, -.2, .2, -.2); poly(g, '#f6fbfb', -.95, -.15, 0, -.95, .95, -.15); poly(g, '#4a5a63', -.75, -.2, 0, -.82, .75, -.2); poly(g, '#8b8f8d', -.24, .5, .24, .5, .24, -1.3, -.24, -1.3); poly(g, '#6f7573', .04, .5, .24, .5, .24, -1.3, .04, -1.3); poly(g, '#4a5a63', -.34, -1.28, 0, -2.2, .34, -1.28); poly(g, '#fff', -.16, -1.76, 0, -2.2, .12, -1.86, 0, -1.7); disc(g, '#ffd36b', 0, -.95, .11); poly(g, '#ffd36b', -.6, .25, -.4, .25, -.4, -.02, -.5, -.1, -.6, -.02); poly(g, '#ffd36b', .4, .25, .6, .25, .6, -.02, .5, -.1, .4, -.02); poly(g, '#3a261b', -.12, .5, .12, .5, .12, .1, 0, 0, -.12, .1); g.restore(); }
   // Where the town stands, in tiles from the exit gate: x, y, size, mirrored. The church comes first.
-  const TOWN = [[4.3, 3.1, 1.25], [-2.6, 2.1, 1], [-4.6, 3, .95, 1], [2.2, 2.2, .9, 1], [-1.6, 3.9, .95, 1], [1.7, 4.1, 1], [-6.6, 2.2, .9], [6.9, 2.2, .95, 1], [-3.7, 4.7, .9], [6.4, 4.4, .9]];
+  const TOWN = [[4.9, 3.6, 1.25], [-6.9, 3.6, .95, 1], [-1.6, 4.5, .95, 1], [1.7, 4.7, 1], [-7.2, 1.9, .9], [7.2, 2, .95, 1], [-4.2, 4.9, .9], [7, 4.6, .9]];
+  const WORK_AT = [[-2.5, 2], [-4.9, 2.6], [2.5, 2]]; // the three buildings people raise
 
   function pine(g, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s); poly(g, '#3a567033', -.12, .05, .14, -.04, 1.05, .3, .85, .42); disc(g, '#55788444', .12, .04, .4, .35); poly(g, '#5a4130', -.06, .05, .06, .05, .05, -.2, -.05, -.2);
@@ -212,5 +240,5 @@ const Art = (() => {
     g.restore(); return cv;
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); relief(cv, 0); }
-  return { tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
+  return { works, WORK_AT, crowned, crown, tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
 })();
