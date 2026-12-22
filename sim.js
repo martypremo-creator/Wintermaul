@@ -49,18 +49,23 @@ const Sim = (() => {
     { n: 'Red', col: '#e0342f', d: 'Front line, left. Its own spawn, first contact.' },
     { n: 'Blue', col: '#2f62d9', d: 'Front line, middle. Its own spawn, first contact.' },
     { n: 'Teal', col: '#1fb5a3', d: 'Front line, right. Its own spawn, first contact.' },
-    { n: 'Purple', col: '#7a3fb0', d: 'Second line. Catches what Red lets through.' },
-    { n: 'Yellow', col: '#e8c21c', d: 'Second line. Catches what Blue lets through.' },
-    { n: 'Orange', col: '#ee7f1d', d: 'Second line. Catches what Teal lets through.' },
+    { n: 'Purple', col: '#7a3fb0', d: 'Second line, left. Catches leaks from Red and half of what Yellow misses.' },
+    { n: 'Yellow', col: '#e8c21c', d: 'Second line, middle. Leaks from Blue split here, left to Purple and right to Orange.' },
+    { n: 'Orange', col: '#ee7f1d', d: 'Second line, right. Catches leaks from Teal and half of what Yellow misses.' },
     { n: 'Green', col: '#33a043', d: 'Bottom left corner. Its own spawn, plus leaks from Purple.' },
     { n: 'Gray', col: '#8b9499', d: 'Last line of defense. No spawn and few kills, so it is paid a bonus every level.' },
     { n: 'Pink', col: '#e46bb0', d: 'Bottom right corner. Its own spawn, plus leaks from Orange.' }];
   SLOTS.forEach((s, i) => { s.x = 1 + (i % 3) * 12; s.y = 1 + Math.floor(i / 3) * 8; });
   const RW = 11, RH = 7, EXIT = [18, 24];
   // Where creeps come in, which slot owns the spawn, and how big its share of a level is.
-  const SPAWNS = [{ s: 0, x: 3, y: 0, f: 1 }, { s: 1, x: 22, y: 0, f: 1 }, { s: 2, x: 33, y: 0, f: 1 }, { s: 6, x: 0, y: 22, f: .45 }, { s: 8, x: 36, y: 22, f: .45 }];
+  const SPAWNS = [{ s: 0, x: 3, y: 0, f: 1 }, { s: 1, x: 18, y: 0, f: 1 }, { s: 2, x: 33, y: 0, f: 1 }, { s: 6, x: 0, y: 22, f: .45 }, { s: 8, x: 36, y: 22, f: .45 }];
   // Gaps in the cliffs. Nothing can be built on them.
-  const DOORS = [[9, 8], [10, 8], [14, 8], [15, 8], [26, 8], [27, 8], [2, 16], [3, 16], [18, 16], [19, 16], [33, 16], [34, 16], [12, 17], [12, 18], [24, 17], [24, 18]];
+  const DOORS = [[9, 8], [10, 8], [17, 8], [18, 8], [19, 8], [26, 8], [27, 8], [2, 16], [3, 16], [12, 11], [12, 12], [24, 11], [24, 12], [33, 16], [34, 16], [12, 17], [12, 18], [24, 17], [24, 18]];
+  // Yellow splits: a creep on side 0 leaves it through Purple, one on side 1 through Orange. Each side has its own
+  // distance field, made by shutting the other side's gate.
+  const SHUT = [[[24, 11], [24, 12]], [[12, 11], [12, 12]]];
+  // [spawn, side, share of the creeps]: every path a creep can take.
+  const PATHS = [[0, 0, 1], [1, 0, .5], [1, 1, .5], [2, 1, 1], [3, 0, .45], [4, 1, .45]];
   const ROCK = new Array(W * H).fill(1);
   for (const s of SLOTS) for (let x = 0; x < RW; x++) for (let y = 0; y < RH; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
   for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
@@ -69,8 +74,6 @@ const Sim = (() => {
   const DIFF = {
     easy: { name: 'Gentle', hp: .7, lives: 50 }, normal: { name: 'Fair', hp: 1, lives: 40 },
     hard: { name: 'Hard', hp: 1.3, lives: 30 }, brutal: { name: 'Brutal', hp: 1.65, lives: 20 } };
-  // Which positions computer teammates take first when the team is small.
-  const FILL = [7, 4, 1, 0, 2, 6, 8, 3, 5];
 
   const rnd = S => { let t = S.seed = (S.seed + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const typ = (S, t) => FACTIONS[S.P[t.o].fac].towers[t.k];
@@ -78,9 +81,9 @@ const Sim = (() => {
   const shut = (grid, x, y) => x < 0 || y < 0 || x >= W || y >= H || ROCK[y * W + x] === 1 || grid[y * W + x] !== 0;
 
   // Walking distance to the exit from every tile.
-  function flow(grid, bx = -1, by = -1) {
+  function flow(grid, side, bx = -1, by = -1) {
     const D = new Array(W * H).fill(Infinity), q = [EXIT[1] * W + EXIT[0]];
-    const wall = (x, y) => shut(grid, x, y) || (x === bx && y === by);
+    const wall = (x, y) => shut(grid, x, y) || (x === bx && y === by) || SHUT[side].some(d => d[0] === x && d[1] === y);
     D[q[0]] = 0;
     for (let i = 0; i < q.length; i++) {
       const c = q[i], x = c % W, y = (c - x) / W;
@@ -104,11 +107,13 @@ const Sim = (() => {
     }
     return r;
   }
-  // One walking route per spawn, or null when the extra tower would seal one of them.
+  const flows = (grid, bx, by) => [flow(grid, 0, bx, by), flow(grid, 1, bx, by)];
+  const sealed = D => PATHS.some(([i, f]) => D[f][SPAWNS[i].y * W + SPAWNS[i].x] === Infinity);
+  // One walking route per path, or null when the extra tower would seal one of them.
   function routes(grid, bx = -1, by = -1) {
-    const D = flow(grid, bx, by), g = grid.slice(); if (bx >= 0) g[by * W + bx] = -1;
-    if (SPAWNS.some(s => D[s.y * W + s.x] === Infinity)) return null;
-    return SPAWNS.map(s => { const out = [[s.x, s.y]]; let [x, y] = out[0]; for (let i = 0; i < 900 && !(x === EXIT[0] && y === EXIT[1]); i++) { [x, y] = next(D, g, x, y); out.push([x, y]); } return out; });
+    const D = flows(grid, bx, by), g = grid.slice(); if (bx >= 0) g[by * W + bx] = -1;
+    if (sealed(D)) return null;
+    return PATHS.map(([n, f]) => { const s = SPAWNS[n], out = [[s.x, s.y]]; let [x, y] = out[0]; for (let i = 0; i < 900 && !(x === EXIT[0] && y === EXIT[1]); i++) { [x, y] = next(D[f], g, x, y); out.push([x, y]); } return out; });
   }
 
   // ---- computer teammates: each picks the wall pattern that makes its own room longest ----
@@ -122,45 +127,45 @@ const Sim = (() => {
         walls.push(w);
       }
       for (const w of walls) for (const [x, y] of w) grid[y * W + x] = 1;
-      const D = flow(grid); if (SPAWNS.some(p => D[p.y * W + p.x] === Infinity)) continue;
-      const len = SPAWNS.reduce((a, p) => a + D[p.y * W + p.x] * p.f, 0);
+      const D = flows(grid); if (sealed(D)) continue;
+      const len = PATHS.reduce((a, [n, f, w]) => a + D[f][SPAWNS[n].y * W + SPAWNS[n].x] * w, 0);
       if (len > bl) { bl = len; const mid = (walls.length - 1) / 2; best = walls.map((w, i) => [Math.abs(i - mid), w]).sort((a, b) => a[0] - b[0]).flatMap(a => a[1]); }
     }
     return best;
   });
 
   function create(o) {
-    const S = { v: 2, diff: o.diff, size: o.size, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0 };
-    const slot = o.slot == null ? 7 : o.slot, take = new Set([slot]);
-    for (const f of FILL) if (take.size < o.size) take.add(f);
+    const S = { v: 3, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0 };
+    const slot = o.slot == null ? 7 : o.slot;
     const spare = [0, 1, 2, 3].sort(() => rnd(S) - .5); let n = 0;
     SLOTS.forEach((s, i) => {
-      const human = i === slot && !o.demo, on = take.has(i);
-      S.P.push({ id: i, on, human, fac: i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: on ? (o.size === 1 ? 180 : 100) : 0, kills: 0, dealt: 0, passed: 0, worth: 0, ai: on && !human ? { cd: rnd(S) * 2 } : null });
+      const human = i === slot && !o.demo;
+      S.P.push({ id: i, human, fac: i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: 100, kills: 0, dealt: 0, passed: 0, worth: 0, ai: !human ? { cd: rnd(S) * 2 } : null });
     });
-    S.me = slot; S.team = take.size; refresh(S); return S;
+    S.me = slot; refresh(S); return S;
   }
   function refresh(S) {
-    S.D = flow(S.grid);
+    S.D = flows(S.grid);
     const oaks = S.towers.filter(t => typ(S, t).buff);
     for (const t of S.towers) { t.b = 0; for (const u of oaks) if (u !== t && Math.hypot(u.x - t.x, u.y - t.y) <= 2.01) t.b = typ(S, u).buff; }
-    for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = next(S.D, S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1]; }
+    for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1]; }
   }
-  // Returns '' when the tile is legal, or the reason it is not.
-  function why(S, x, y) {
+  // Returns '' when this player may build on the tile, or the reason they may not.
+  function why(S, p, x, y) {
     if (x < 0 || y < 0 || x >= W || y >= H || ROCK[y * W + x] === 1) return 'Cannot build on cliffs';
     if (ROCK[y * W + x] === 2) return 'Gates must stay clear';
+    if (room(x, y) !== p.id) return `You can only build in ${SLOTS[p.id].n}'s area`;
     if (S.grid[y * W + x]) return 'Tile is taken';
     for (const c of S.creeps) if (!CREEPS[c.k].air && ((c.cx === x && c.cy === y) || (c.nx === x && c.ny === y))) return 'A creep is in the way';
-    const D = flow(S.grid, x, y);
-    for (const s of SPAWNS) if (D[s.y * W + s.x] === Infinity) return 'That would seal the path';
-    for (const c of S.creeps) if (!CREEPS[c.k].air && D[c.cy * W + c.cx] === Infinity) return 'That would trap a creep';
+    const D = flows(S.grid, x, y);
+    if (sealed(D)) return 'That would seal the path';
+    for (const c of S.creeps) if (!CREEPS[c.k].air && D[c.f][c.cy * W + c.cx] === Infinity) return 'That would trap a creep';
     return '';
   }
   function build(S, p, k, x, y) {
     const T = FACTIONS[p.fac].towers[k];
     if (p.gold < T.cost) return 'Not enough gold';
-    const e = why(S, x, y); if (e) return e;
+    const e = why(S, p, x, y); if (e) return e;
     const t = { id: S.nid++, o: p.id, x, y, k, lv: 1, cd: 0, md: 0, spent: T.cost, dealt: 0, b: 0 };
     p.gold -= T.cost; p.worth += T.cost; S.towers.push(t); S.grid[y * W + x] = t.id; refresh(S); return '';
   }
@@ -175,8 +180,8 @@ const Sim = (() => {
   function give(S, a, b, n) { n = Math.min(n, Math.floor(a.gold)); if (n <= 0) return 0; a.gold -= n; b.gold += n; return n; }
 
   // ---- levels ----
-  // Health of a whole level across all spawns, before difficulty. A smaller team has less bonus gold, so it meets softer creeps.
-  function pool(S, L) { return HP0 * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * DIFF[S.diff].hp * (S.team === 1 ? .45 + .75 * Math.min(1, L / 9) : .62 + .38 * (S.team - 1) / 8); }
+  // Health of a whole level across all spawns, before difficulty.
+  function pool(S, L) { return HP0 * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * DIFF[S.diff].hp; }
   const HP0 = 780;
   function levelInfo(S, L) {
     const k = L === LEVELS ? 9 : ORDER[(L - 1) % 10], c = CREEPS[k];
@@ -190,14 +195,14 @@ const Sim = (() => {
     if (S.level >= LEVELS || S.over) return;
     const early = S.level ? Math.ceil(Math.max(0, S.next)) : 0;
     S.level++; S.next = GAP;
-    S.P[7].gold += S.P[7].on ? grayBonus(S.level) : 0;
-    for (const p of S.P) if (p.on) p.gold += 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04));
+    S.P[7].gold += grayBonus(S.level);
+    for (const p of S.P) p.gold += 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04));
     const w = levelInfo(S, S.level);
-    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp: w.hp, g: w.gold }); });
+    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ f: i === 1 ? (j + S.level) % 2 : i === 2 || i === 4 ? 1 : 0, t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp: w.hp, g: w.gold }); });
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * 2 : 0;
-    S.creeps.push({ id: S.nid++, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, w: rnd(S) * 2 });
+    S.creeps.push({ id: S.nid++, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, w: rnd(S) * 2 });
   }
 
   function hurt(S, c, d, T, t) {
@@ -281,9 +286,9 @@ const Sim = (() => {
           if (l > step) { c.x += dx / l * step; c.y += dy / l * step; break; }
           c.x = c.cx = c.nx; c.y = c.cy = c.ny; step -= l;
           if (c.cx === EXIT[0] && c.cy === EXIT[1]) { c.out = 1; break; }
-          const n = next(S.D, S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1];
+          const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1];
         }
-        c.rem = S.D[c.ny * W + c.nx] + Math.hypot(c.nx - c.x, c.ny - c.y);
+        c.rem = S.D[c.f][c.ny * W + c.nx] + Math.hypot(c.nx - c.x, c.ny - c.y);
       }
       const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at) { S.P[c.at].passed++; c.at = r; }
     }
@@ -300,8 +305,8 @@ const Sim = (() => {
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
         // Half the bounty goes to whoever landed the kill, half is split across the team.
-        const k = S.P[c.by]; k.kills++; k.gold += c.b / 2; for (const p of S.P) if (p.on) p.gold += c.b / 2 / S.team;
-        fx(S, { f: 'die', x: c.x, y: c.y, o: c.by, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / S.team)), l: .7, m: .7 }); return false;
+        const k = S.P[c.by]; k.kills++; k.gold += c.b / 2; for (const p of S.P) p.gold += c.b / 2 / 9;
+        fx(S, { f: 'die', x: c.x, y: c.y, o: c.by, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / 9)), l: .7, m: .7 }); return false;
       }
       if (c.out) { const n = CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; S.P[7].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); return false; }
       return true;
@@ -311,7 +316,7 @@ const Sim = (() => {
     else if (S.level >= LEVELS && !S.creeps.length && !S.queue.length) S.over = { win: true };
   }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
-  function load(txt) { const S = JSON.parse(txt); if (S.v !== 2) return null; S.fx = []; refresh(S); return S; }
+  function load(txt) { const S = JSON.parse(txt); if (S.v !== 3) return null; S.fx = []; refresh(S); return S; }
   return { W, H, RW, RH, MAXLV, LEVELS, LV, FACTIONS, CREEPS, SLOTS, SPAWNS, DOORS, ROCK, EXIT, DIFF, PLANS, create, step, build, why, sell, refund, upgrade, upCost, give, room, routes, levelInfo, grayBonus, call, typ, save, load };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
