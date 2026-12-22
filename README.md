@@ -1,17 +1,18 @@
 # Rimewall
 
-A cooperative maze tower defense for one player or a few friends. One shared map, nine color positions, thirty levels, no player versus player. Computer teammates fill the positions nobody plays. Rimewall is an original game, inspired by the Warcraft 3 maul maps; its name, map, towers, creeps, art and music are its own.
+A cooperative maze tower defense for one player or a few friends. Thirty levels, no player versus player. Computer teammates fill the positions nobody plays. Rimewall is an original game, inspired by the Warcraft 3 maul maps; its name, map, towers, creeps, art and music are its own.
 
 **Play:** https://martypremo-creator.github.io/Wintermaul/ or download the repository and open `index.html`.
 
 **With a friend:** press Play with a friend and send them the link. The two browsers connect directly; the free PeerJS service only introduces them. Keep the host's page open.
 
-- Red, Blue and Teal hold the front
-- Yellow catches Blue's leaks and splits them between Purple and Orange, which feed Green and Pink
-- Purple and Orange also have spawns of their own
-- Green and Pink hold the bottom corners and catch what gets past Purple and Orange
-- Gray is the last line of defense, has no spawn, and is paid a bonus every level
-- You build only in your own area; computer teammates always play the other eight
+Two maps:
+
+- **Two players:** one gate each, both streams meet in the Crossing, where both players build
+- **Nine players:** Red, Blue and Teal hold the three top gates; Yellow splits its leaks between Purple and Orange, which feed Green and Pink; Gray is last and is paid a bonus every level
+
+In both, you build only in your own area (and the Crossing), and computers play every position a person does not.
+
 - Four builders with five towers each, six levels per tower
 
 | File | What it holds |
@@ -21,6 +22,6 @@ A cooperative maze tower defense for one player or a few friends. One shared map
 | `music.js` | The generated score |
 | `net.js` | Playing with friends |
 | `ui.js` | Drawing, camera, controls, menus, saving |
-| `tools/balance.js` | Plays games without graphics: `node tools/balance.js normal` |
+| `tools/balance.js` | Plays games without graphics: `node tools/balance.js duo normal` |
 
 `vendor/peerjs.min.js` is PeerJS 1.5.5 under the MIT license.

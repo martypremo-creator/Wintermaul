@@ -69,7 +69,7 @@ const Art = (() => {
   }
   function rock_(g, x, y, s) { g.save(); g.translate(x, y); g.scale(s, s); disc(g, '#55788444', .06, .1, .36, .4); poly(g, '#7f9197', -.3, .12, -.24, -.12, -.02, -.24, .22, -.1, .3, .12); poly(g, '#61737a', .04, .12, .06, -.14, .22, -.1, .3, .12); poly(g, '#fff', -.24, -.12, -.02, -.24, .22, -.1, .02, -.08); g.restore(); }
 
-  // The whole map at tile size c: nine snow rooms, cliffs with pines between them, coloured gates where creeps come in.
+  // The whole map at tile size c: snow rooms, cliffs with pines between them, coloured gates where creeps come in.
   function ground(cv, c, M) {
     const g = cv.getContext('2d'), w = cv.width = Math.ceil(M.W * c), h = cv.height = Math.ceil(M.H * c); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const at = (x, y) => [(x + .5) * c, (y + .5) * c], rock = (x, y) => x < 0 || y < 0 || x >= M.W || y >= M.H || M.ROCK[y * M.W + x] === 1;
@@ -77,14 +77,14 @@ const Art = (() => {
     for (let i = 0; i < 120; i++) disc(g, i % 2 ? '#b6cacd' : '#9db6bb', R() * w, R() * h, c * (.4 + R()), .4);
     for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (!rock(x, y)) {
       const r = M.room(x, y); g.fillStyle = r < 0 ? '#dbe4e3' : (x + y) % 2 ? '#e4edec' : '#f0f5f4'; g.fillRect(x * c, y * c, c + .6, c + .6);
-      if (r >= 0) { g.globalAlpha = .1; g.fillStyle = M.SLOTS[r].col; g.fillRect(x * c, y * c, c + .6, c + .6); g.globalAlpha = 1; }
+      if (r >= 0) { g.globalAlpha = .1; g.fillStyle = M.ROOMS[r].col; g.fillRect(x * c, y * c, c + .6, c + .6); g.globalAlpha = 1; }
     }
     // Cliff faces drop a shadow onto the snow below them.
     for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (!rock(x, y)) {
       if (rock(x, y - 1)) { g.fillStyle = '#6d8890'; g.fillRect(x * c, y * c, c + .6, c * .2); g.fillStyle = '#6d889033'; g.fillRect(x * c, y * c + c * .2, c + .6, c * .18); }
       if (rock(x - 1, y)) { g.fillStyle = '#86a0a7'; g.fillRect(x * c, y * c, c * .1, c + .6); }
     }
-    M.SLOTS.forEach(s => { g.strokeStyle = s.col; g.globalAlpha = .75; g.lineWidth = c * .09; g.strokeRect(s.x * c + c * .14, s.y * c + c * .24, M.RW * c - c * .28, M.RH * c - c * .36); g.globalAlpha = .3; g.fillStyle = s.col; g.font = `800 ${c * 1.5}px "Grenze Gotisch",Georgia,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const p = at(s.x + 5, s.y + 3); g.fillText(s.n, p[0], p[1]); g.globalAlpha = 1; });
+    M.ROOMS.forEach(s => { g.strokeStyle = s.col; g.globalAlpha = .75; g.lineWidth = c * .09; g.strokeRect(s.x * c + c * .14, s.y * c + c * .24, s.w * c - c * .28, s.h * c - c * .36); g.globalAlpha = .3; g.fillStyle = s.col; g.font = `800 ${c * 1.5}px "Grenze Gotisch",Georgia,serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const p = at(s.x + (s.w - 1) / 2, s.y + (s.h - 1) / 2); g.fillText(s.n, p[0], p[1]); g.globalAlpha = 1; });
     const gate = (x, y, col, hole) => { const p = at(x, y); g.save(); g.translate(p[0], p[1]); g.scale(c, c); disc(g, '#28474a', 0, .05, .78, .72); disc(g, hole, 0, .05, .6, .72);
       for (const s of [-1, 1]) { poly(g, '#7f9197', s * .8 - .15, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 - .11, -.75); poly(g, '#61737a', s * .8 + .02, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 + .02, -.75); poly(g, '#fff', s * .8 - .14, -.72, s * .8, -.88, s * .8 + .14, -.72); poly(g, col, s * .8 - .09, -.55, s * .8 + .09, -.55, s * .8 + .09, -.05, s * .8, -.17, s * .8 - .09, -.05); } g.restore(); };
     const busy = [...M.DOORS, M.EXIT, ...M.SPAWNS.map(s => [s.x, s.y])];

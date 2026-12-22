@@ -11,15 +11,15 @@ const Net = (() => {
   const why = e => ({ 'peer-unavailable': 'That game is not open any more. Ask your friend for a new link.', 'browser-incompatible': 'This browser cannot connect to other players.', network: 'Lost the matchmaking server. Check your connection.' })[e.type] || 'Could not connect (' + e.type + ').';
 
   // ---- host ----
-  function lobby() { const S = ui.state(), m = { t: 'lobby', host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, m)); ui.changed(); }
+  function lobby() { const S = ui.state(), m = { t: 'lobby', map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, m)); ui.changed(); }
   function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
-  function free(want, c) { const used = new Set([ui.seat(), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (!used.has(want)) return want; return [7, 6, 8, 4, 3, 5, 1, 0, 2].find(i => !used.has(i)) ?? -1; }
+  function free(want, c) { const used = new Set([ui.seat(), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].slots[want] && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
   function host(cb) {
     if (role === 'host') return; role = 'host'; code = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
     peer = new Peer(PREFIX + code, lib()); peer.on('open', () => ui.changed()); peer.on('disconnected', () => { if (role === 'host') setTimeout(() => { try { peer.reconnect(); } catch { } }, 2000); });
     peer.on('error', e => { if (e.type !== 'network') ui.say(why(e)); if (['browser-incompatible', 'server-error', 'unavailable-id'].includes(e.type)) stop(); });
     peer.on('connection', c => {
-      if (conns.length >= 8) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
+      if (conns.length >= Sim.MAPS[ui.map()].slots.length - 1) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
         if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, 4)) { c.seat = free(m.slot, c); c.fac = m.fac; if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take' }); flush(true); conns.forEach(d => d === c && full(d)); ui.say(Sim.SLOTS[c.seat].n + ' joined', 0); } else if (c.seat >= 0) ui.say('Your friend is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
@@ -40,7 +40,7 @@ const Net = (() => {
     if (S.n - lastFull >= FULL || S.n < lastFull) { lastFull = S.n; all({ t: 'full', s: Sim.save(S), p: ui.paused(), sp: ui.speed() }); }
   }
   // Seats of friends who are ready when the host starts a new match.
-  const guests = () => conns.filter(c => c.seat >= 0).map(c => { c.seat = free(c.seat, c); return { slot: c.seat, fac: c.fac }; });
+  const guests = () => conns.filter(c => c.seat >= 0).map(c => { c.seat = free(c.seat, c); return { slot: c.seat, fac: c.fac }; }).filter(m => m.slot >= 0);
   function started() { if (role !== 'host') return; log = []; lastFull = 0; conns.forEach(c => { c.in = false; if (c.seat >= 0) full(c); }); lobby(); }
 
   // ---- guest ----
