@@ -59,12 +59,35 @@ const Art = (() => {
     disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, hue(f, k), 0, .108 - h, w * .84, .38); disc(g, m, 0, .118 - h, w * (.74 - n * .035), .38);
   }
   const grow = (k, n) => k === 4 ? .92 + n * .1 : .84 + n * .075;
-  function tower(g, f, k, lv, own) {
+  function tower(g, f, k, lv, own, part = 0) {
+    if (part < 2) {
     // Light on the snow in the colour of the damage type: none at level 1, a wide pool at level 6.
     if (lv > 1) { const r = .42 + lv * .055, q = g.createRadialGradient(0, 0, .1, 0, 0, r); q.addColorStop(0, hue(f, k)); q.addColorStop(1, hue(f, k) + '00'); g.save(); g.translate(0, .3); g.scale(1, .55); g.globalAlpha = .25 + lv * .11; g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); }
-    base(g, f, k, lv, own); g.save(); g.translate(0, -(lv - 1) * .02); const s = grow(k, lv); g.scale(s, s); TOP[f][k](g, lv); g.restore();
-    if (own && lv > 1) { const gold = lv > 4; poly(g, gold ? '#5a3c00' : '#0b2220', -.13, .2, .13, .2, .13, .37, 0, .44, -.13, .37); poly(g, gold ? GOLD : lv > 2 ? '#e8eef0' : '#c98a55', -.105, .22, .105, .22, .105, .355, 0, .41, -.105, .355); g.fillStyle = '#12201f'; g.font = '800 .2px "Alegreya Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(0, .3); g.scale(.05, .05); g.font = '800 4px "Alegreya Sans",sans-serif'; g.fillText(lv, 0, .1); g.restore(); }
+    base(g, f, k, lv, own); }
+    if (part !== 1) { g.save(); g.translate(0, -(lv - 1) * .02); const s = grow(k, lv); g.scale(s, s); TOP[f][k](g, lv); g.restore(); }
+    if (own && lv > 1 && part !== 2) { const gold = lv > 4; poly(g, gold ? '#5a3c00' : '#0b2220', -.13, .2, .13, .2, .13, .37, 0, .44, -.13, .37); poly(g, gold ? GOLD : lv > 2 ? '#e8eef0' : '#c98a55', -.105, .22, .105, .22, .105, .355, 0, .41, -.105, .355); g.fillStyle = '#12201f'; g.font = '800 .2px "Alegreya Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(0, .3); g.scale(.05, .05); g.font = '800 4px "Alegreya Sans",sans-serif'; g.fillText(lv, 0, .1); g.restore(); }
   }
+  // Small things that never stop moving, one kind per damage type, at every level: t seconds, i the tower's id.
+  function idle(g, f, k, lv, t, i) {
+    const e = Sim.FACTIONS[f].towers[k].el, col = hue(f, k), n = 2 + (lv > 2) + (lv > 4), h = k === 4 ? .75 : .5, fr = x => x - Math.floor(x);
+    for (let j = 0; j < n; j++) {
+      const a = fr(t * (e === 'storm' ? 1.1 : .45) + j / n + i * .37), b = Math.sin(i * 5.1 + j * 2.4) * .22, z = Math.sin(a * Math.PI); g.globalAlpha = z;
+      if (e === 'fire') { disc(g, a < .5 ? '#ffd86b' : '#ff7a2f', b + Math.sin(t * 5 + j) * .04, -.2 - a * h, .045 * (1.3 - a)); }
+      else if (e === 'frost') { const x = b + Math.sin(t * 2 + j * 3) * .08, y = -h + a * .7; line(g, '#fff', .025, x - .045, y, x + .045, y); line(g, '#fff', .025, x, y - .045, x, y + .045); }
+      else if (e === 'poison') { g.strokeStyle = col; g.lineWidth = .025; g.beginPath(); g.arc(b, -.1 - a * h, .03 + a * .03, 0, TAU); g.stroke(); }
+      else if (e === 'storm') { if (a < .3) { const x = b * 1.6, y = -.35 + b; line(g, '#fff6b8', .035, x, y - .16, x + .06, y - .04, x - .03, y, x + .04, y + .14); } }
+      else if (e === 'shadow') { const q = t * 1.6 + j * TAU / n; disc(g, col, Math.cos(q) * .3, -.25 + Math.sin(q) * .11, .04); }
+      else if (j < 2 && a < .35) { const x = b, y = -.3 + b * .5, r = .09 * z; line(g, '#fff', .025, x - r, y, x + r, y); line(g, '#fff', .025, x, y - r, x, y + r); }
+    }
+    g.globalAlpha = 1;
+  }
+  // Townsfolk, about half a builder tall. work: chopping, otherwise walking.
+  function folk(g, c, t, run) {
+    const s = Math.sin(t * (run ? 14 : 8)) * .07; disc(g, '#2f4f5a55', 0, .3, .15, .4); for (const e of [-1, 1]) line(g, '#3a2a20', .06, e * .04, .14, e * .04 + s * e, .29);
+    poly(g, c, -.13, .2, .13, .2, .08, -.08, -.08, -.08); disc(g, '#e0b493', .02, -.14, .085); poly(g, '#6d4a37', -.08, -.15, .11, -.15, .02, -.29); if (run) for (const e of [-1, 1]) line(g, c, .05, e * .08, 0, e * .17, -.16 - Math.abs(s));
+  }
+  function raven(g, t) { const w = Math.sin(t * 9) * .16; line(g, '#23222b', .05, -.3, -w, 0, .03, .3, -w); disc(g, '#23222b', 0, .03, .06); }
+
   // Moving light over high-level towers: level 4 and up for the big tower, 5 and up for the rest.
   const lively = (k, lv) => lv > (k === 4 ? 3 : 4);
   function aura(g, f, k, lv, t) {
@@ -155,5 +178,5 @@ const Art = (() => {
     M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); }
-  return { tower, aura, lively, builder, site, hue, TOWN, creep, ground, icon, disc, line, poly, PAL, SIZE };
+  return { tower, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, ground, icon, disc, line, poly, PAL, SIZE };
 })();

@@ -64,7 +64,7 @@ const Net = (() => {
     peer.on('open', () => { link = peer.connect(PREFIX + id, { reliable: true }); link.on('open', () => { clearTimeout(wait); link.seen = Date.now(); ui.changed(); });
       link.on('data', raw => {
         link.seen = Date.now(); const m = JSON.parse(raw);
-        if (m.t === 'lobby') m.v === Sim.V ? ui.lobby(m) : fail('You and your friend have different versions of the game. Both of you should press Ctrl+F5, then use a new link.');
+        if (m.t === 'lobby') m.v === Sim.V ? ui.lobby(m) : fail('You and your friend have different versions of the game. Both of you should reload the page (the menu shows the version), then open the link again.');
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
         else if (m.t === 'chat' && typeof m.x === 'string') ui.heard(Number.isInteger(m.who) ? m.who : -1, m.x.slice(0, 200));
         else if (m.t === 'go') { target = Math.max(target, m.n); orders.push(...m.c); ui.sync(m.p, m.sp); }

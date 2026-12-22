@@ -3,7 +3,8 @@
   let { W, H, SLOTS } = Sim; // these follow the chosen map, see useMap()
   const cv = $('cv'), g = cv.getContext('2d'), DT = 1 / 20;
   const store = { get(k) { try { return localStorage.getItem('rimewall.' + k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('rimewall.' + k) : localStorage.setItem('rimewall.' + k, v); } catch { } } };
-  const opt = Object.assign({ fac: 0, map: 'trio', path: false, team: true, slot: 0, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'));
+  const opt = Object.assign({ fac: 0, map: 'trio', path: false, team: true, slot: 0, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true });
+  const BUILD = +document.documentElement.dataset.build;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
@@ -50,19 +51,19 @@
   }
   function goTo(i, zoom) { const s = SLOTS[i]; cam.x = s.x + (s.w - 1) / 2; cam.y = s.y + (s.h - 1) / 2; if (zoom) cam.z = near(); camera(); }
   // Close enough to build in comfortably, with the neighbours still in view.
-  const near = () => Math.max(fit * 1.25, Math.min(cv.width / 27, cv.height / 14, 46 * dpr));
+  const near = () => Math.max(fit * 1.25, Math.min(cv.width / Math.max(27, SLOTS[Math.min(seat, SLOTS.length - 1)].w + 2), cv.height / 14, 46 * dpr));
   const off = () => Math.abs(cam.x - (W - 1) / 2) > 1 || Math.abs(cam.y - (H - 1) / 2 - .8) > 1;
   function whole() { cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; camera(); }
-  const wide = () => fit >= 15 * dpr;
+  const wide = () => fit >= 26 * dpr;
   function zoomAt(f, px, py) { const x = (px - ox) / c, y = (py - oy) / c, z = Math.max(fit, Math.min(64 * dpr, c * f)); cam.z = z; cam.x = x - (px - cv.width / 2) / z; cam.y = y - (py - cv.height / 2) / z; camera(); }
-  function sprite(f, k, lv, o) {
-    const id = f + '/' + k + '/' + lv + '/' + o; if (sprites[id]) return sprites[id];
-    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, SLOTS[o].col); return sprites[id] = s;
+  function sprite(f, k, lv, o, part = 0) {
+    const id = f + '/' + k + '/' + lv + '/' + o + '/' + part; if (sprites[id]) return sprites[id];
+    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, SLOTS[o].col, part); return sprites[id] = s;
   }
 
   // ---- time of day and weather, by level: [level, tint, darkness, snowfall, aurora] ----
   const SKY = [[0, [255, 255, 255, 0], 0, .25, 0], [5, [255, 240, 215, .05], 0, .3, 0], [8, [255, 140, 60, .2], .1, .3, 0], [11, [40, 60, 140, .07], .42, .3, 1], [15, [40, 60, 140, .07], .42, .5, .8], [18, [255, 150, 170, .15], .1, .4, 0], [21, [225, 238, 245, .22], .04, 1.6, 0], [24, [50, 60, 110, .1], .36, 1.2, .3], [27, [25, 30, 110, .08], .46, .5, 1], [30, [150, 10, 25, .13], .42, 1.1, .2]];
-  let sky = SKY[0].map(v => Array.isArray(v) ? [...v] : v), flakes = null, shade = document.createElement('canvas'), stamp = null; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let sky = SKY[0].map(v => Array.isArray(v) ? [...v] : v), flakes = null, shade = document.createElement('canvas'), stamp = null; let calm = opt.calm ?? matchMedia('(prefers-reduced-motion:reduce)').matches;
   function weather(dt) {
     const L = playing ? S.level + (S.level && S.level < Sim.LEVELS ? 1 - Math.max(0, S.next) / 34 : 0) : 11, i = Math.max(1, SKY.findIndex(k => k[0] >= Math.min(30, L))), a = SKY[i - 1], b = SKY[i], f = (Math.min(30, L) - a[0]) / (b[0] - a[0]), mix = (x, y) => x + (y - x) * f, k = Math.min(1, dt * 1.2);
     for (const j of [2, 3, 4]) sky[j] += (mix(a[j], b[j]) - sky[j]) * k; for (let j = 0; j < 4; j++) sky[1][j] += (mix(a[1][j], b[1][j]) - sky[1][j]) * k;
@@ -94,8 +95,14 @@
 
   // ---- builders: one per player. The rules place a tower at once; here its builder walks over and raises it. ----
   let known = new Map(), rising = new Map(), crew = [], puffs = [];
-  function foremen(fresh) { known = new Map(S.towers.map(t => [t.id, t.lv])); rising = new Map(); puffs = []; crew = S.P.map((p, i) => p.lord != null ? null : { x: SLOTS[i].x + SLOTS[i].w / 2, y: SLOTS[i].y + SLOTS[i].h / 2, q: [], w: 0, f: 1 }); }
+  function foremen(fresh) { known = new Map(S.towers.map(t => [t.id, t.lv])); rising = new Map(); puffs = []; seenHp = new Map(); prints = []; bodies = []; hurtT = 0; crew = S.P.map((p, i) => p.lord != null ? null : { x: SLOTS[i].x + SLOTS[i].w / 2, y: SLOTS[i].y + SLOTS[i].h / 2, q: [], w: 0, f: 1 }); }
   function burst(x, y, col, n = 9) { if (puffs.length < 200) for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = .6 + Math.random() * 1.6; puffs.push({ x, y, u: Math.cos(a) * v, v: Math.sin(a) * v - .8, l: .7, col }); } }
+  // With nothing to raise, a builder walks its rounds: to one of its towers, a few taps with the hammer, on to the next.
+  function stroll(b, i, dt) {
+    b.go = 0; if (calm) return; if (b.rest > 0) { b.rest -= dt; b.w = b.tap && b.rest > .5 ? 1 : 0; return; }
+    if (!b.to) { const mine = S.towers.filter(t => Sim.owner(S, t.o) === i), t = mine[Math.floor(Math.random() * mine.length)], s = SLOTS[i]; b.tap = !!t; b.to = t ? [t.x - .62, t.y + .12] : [s.x + 1 + Math.random() * (s.w - 2), s.y + 1 + Math.random() * (s.h - 2)]; }
+    const dx = b.to[0] - b.x, dy = b.to[1] - b.y, l = Math.hypot(dx, dy), v = 3.2 * dt; b.f = dx < 0 ? -1 : 1; if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; } else { b.to = null; b.f = 1; b.rest = 1 + Math.random() * 1.6; }
+  }
   function labour(dt) {
     const live = new Set();
     for (const t of S.towers) {
@@ -104,7 +111,7 @@
     }
     if (known.size > live.size) for (const id of known.keys()) if (!live.has(id)) { known.delete(id); rising.delete(id); }
     crew.forEach((b, i) => {
-      if (!b) return; if (S.P[i].lord != null) { crew[i] = null; return; } b.w = 0; b.q = b.q.filter(t => rising.has(t.id)); while (b.q.length > 30) rising.delete(b.q.shift().id); const t = b.q[0]; if (!t) return; // never let a builder fall hopelessly behind
+      if (!b) return; if (S.P[i].lord != null) { crew[i] = null; return; } b.w = 0; b.q = b.q.filter(t => rising.has(t.id)); while (b.q.length > 30) rising.delete(b.q.shift().id); const t = b.q[0]; if (!t) { stroll(b, i, dt); return; } b.to = null; // never let a builder fall hopelessly behind
       const dx = t.x - .62 - b.x, dy = t.y + .12 - b.y, l = Math.hypot(dx, dy), v = (7 + b.q.length * 2.5) * dt; if (Math.abs(dx) > .02) b.f = dx < 0 && l > .3 ? -1 : 1;
       if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; return; } b.x += dx; b.y += dy; b.go = 0; b.f = 1; b.w = 1; const r = rising.get(t.id); r.p += dt / (r.up ? .45 : .6) * Math.max(1, b.q.length / 2);
       if (i === seat && playing) beep(1250 + (Math.floor(clock * 4) % 3) * 90, .05, 'square', .012, 700); if (r.p >= 1) { rising.delete(t.id); b.q.shift(); burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : '#fff', r.up ? 14 : 8); }
@@ -113,13 +120,39 @@
     puffs = puffs.filter(p => { p.x += p.u * dt; p.y += p.v * dt; p.v += 2.4 * dt; return (p.l -= dt) > 0; });
   }
 
+  // ---- small life: tracks in the snow, falling creeps, swirling gates, townsfolk, ravens. Drawing only, the rules never see it. ----
+  let hurtT = 0, drawn = 0, seenHp = new Map(), prints = [], bodies = [], printT = 0, shake = 0;
+  function tracks() {
+    if (calm) return; if (Math.abs(clock - printT) > .22) { printT = clock; for (const k of S.creeps) if (!CREEPS[k.k].air && prints.length < 700) prints.push([k.x + Math.sin(k.id * 7 + clock * 8) * .1, k.y + .24, clock, CREEPS[k.k].boss ? 2 : 1]); while (prints.length && clock - prints[0][2] > 5) prints.shift(); }
+    g.fillStyle = '#7f9ba3'; for (const [x, y, t, z] of prints) { const q = P(x, y), a = 1 - (clock - t) / 5; if (a <= 0 || a > 1) continue; g.globalAlpha = a * .5; g.beginPath(); g.ellipse(q[0], q[1], c * .06 * z, c * .035 * z, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
+  }
+  // A creep that is gone but was not at the exit has been killed: it topples and sinks into the snow.
+  function fallen() {
+    for (const [id, v] of seenHp) if (v.n !== drawn) { seenHp.delete(id); if (v.x != null && Math.hypot(v.x - Sim.EXIT[0], v.y - Sim.EXIT[1]) > 1.2 && bodies.length < 60) { bodies.push({ ...v, t: clock }); if (CREEPS[v.k].boss) { burst(v.x, v.y, '#fff', 26); burst(v.x, v.y, '#f3cf73', 26); shake = 1; } } }
+    bodies = bodies.filter(b => clock - b.t < .7 && clock >= b.t); if (calm) return;
+    for (const b of bodies) { const a = (clock - b.t) / .7, q = P(b.x, b.y); g.save(); g.globalAlpha = 1 - a * a; g.translate(q[0], q[1] + c * .1 * a); g.scale(c * .82, c * .82); g.rotate(Math.min(1, a * 2.2) * 1.5); g.scale(1, 1 - a * .4); Art.creep(g, b.k, 0); g.restore(); }
+  }
+  function gates() {
+    Sim.SPAWNS.forEach((s, i) => { const q = P(s.x, s.y), shut_ = S.level < (s.from || 0), busy = !shut_ && S.queue.some(o => o.i === i); g.save(); g.translate(q[0], q[1]); g.scale(c, c);
+      if (shut_) { for (const y of [-.28, 0, .28]) Art.line(g, '#573d27', .2, -.52, y, .52, y); for (const y of [-.28, 0, .28]) Art.line(g, '#8a6239', .13, -.52, y - .02, .52, y - .02); for (const e of [-1, 1]) Art.line(g, '#573d27', .1, e * .3, -.42, e * .3, .42); if (S.level === s.from - 1) { g.globalAlpha = .5 + Math.sin(clock * 6) * .5; Art.disc(g, RED, 0, 0, .16); } }
+      else { const n = busy ? 3 : 2, col = SLOTS[s.s].col; for (let j = 0; j < n; j++) { const a = clock * (busy ? 4 : 1.1) + j * Math.PI * 2 / n; g.strokeStyle = j ? col : '#dff5fc'; g.globalAlpha = busy ? .95 : .55; g.lineWidth = .07; g.beginPath(); g.ellipse(0, .05, .44 - j * .12, (.44 - j * .12) * .72, 0, a, a + 2.2); g.stroke(); } } g.restore(); g.globalAlpha = 1; });
+  }
+  // People in the town: they stroll between the houses, and run about when something gets through.
+  const FOLK = ['#a2413a', '#3f7fa8', '#c8962e', '#5fae4e', '#8a5aa8', '#d98a5a', '#6e7b80'];
+  function town() {
+    if (calm) return; const [ex, ey] = Sim.EXIT, scare = performance.now() - hurtT < 5000 && hurtT > 0;
+    FOLK.forEach((col, i) => { const v = (scare ? 1.5 : .32) * (.8 + i * .07), a = clock * v + i * 1.9, x = ex + Math.sin(a) * (2 + i * .75), y = ey + 2.9 + (i % 4) * .62 + Math.sin(a * 1.7) * .25, q = P(x, y); g.save(); g.translate(q[0], q[1]); g.scale(c * .95 * (Math.cos(a) < 0 ? -1 : 1), c * .95); Art.folk(g, col, clock + i, scare); g.restore(); });
+    for (let i = 0; i < 4; i++) { const a = mod(clock * .022 + i * .27), q = P(-8 + a * (W + 16), H * (.12 + i * .22) + Math.sin(clock * .5 + i) * 2); g.save(); g.translate(q[0], q[1]); g.scale(c * 1.1, c * 1.1); g.globalAlpha = .75; Art.raven(g, clock + i * 2); g.restore(); } g.globalAlpha = 1;
+  }
+
   // ---- drawing ----
   const RED = '#d2323a', elCol = (F, k) => { const e = FACTIONS[F].towers[k].el; return e === 'sharp' ? '#7d8f96' : Sim.EL[e].col; };
   function ring(x, y, r, col, fill) { const p = P(x, y); g.beginPath(); g.arc(p[0], p[1], r * c, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (col) { g.strokeStyle = col; g.lineWidth = Math.max(1.5, c * .05); g.stroke(); } }
   const mineAt = (x, y) => { const r = Sim.room(x, y); return r >= SLOTS.length || r >= 0 && Sim.owner(S, r) === seat; };
   let eye = false, routePts = null, whyKey = '', whyVal = '';
   function draw(al) {
-    g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bg, ox - c / 2 - MX * c, oy - c / 2 - MY * c, (W + MX * 2) * c, (H + MY * 2) * c); smoke();
+    const jolt = shake > 0 && !calm ? [Math.sin(clock * 70) * shake * c * .18, Math.cos(clock * 57) * shake * c * .14] : null; if (shake > 0) shake -= .035; if (jolt) { ox += jolt[0]; oy += jolt[1]; }
+    g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bg, ox - c / 2 - MX * c, oy - c / 2 - MY * c, (W + MX * 2) * c, (H + MY * 2) * c); smoke(); town();
     // Dots along every route, or along the routes a hovered tower would create.
     const gh = playing && pick >= 0 && hover && mineAt(...hover) ? hover : null, key = S.nid + ':' + S.towers.length + ':' + (gh || '');
     if (key !== routeKey) { routeKey = key; routePts = Sim.routes(S.grid, gh ? gh[0] : -1, gh ? gh[1] : -1); }
@@ -127,28 +160,33 @@
     if (playing && pick >= 0) SLOTS.forEach((s, i) => { if (Sim.owner(S, i) === seat) corners(s); });
     const s = S.towers.find(t => t.id === (sel || (hover && !drag ? towerAt(hover) : 0)));
     if (s) { const T = Sim.typ(S, s); ring(s.x, s.y, T.r + (s.lv - 1) * Sim.REACH, RED, '#d2323a1c'); if (eye && s.lv < Sim.MAXLV) { g.setLineDash([c * .3, c * .2]); ring(s.x, s.y, T.r + s.lv * Sim.REACH, '#2f9e4a'); g.setLineDash([]); } if (T.buff) ring(s.x, s.y, 2.01, '#3f8a50'); }
-    const items = [];
+    drawn++; tracks(); const items = [];
     for (const t of S.towers) items.push([P(t.x, t.y)[1], 0, t]);
     for (const k of S.creeps) { const x = k.px + (k.x - k.px) * al, y = k.py + (k.y - k.py) * al, q = P(x, y); items.push([q[1] + (CREEPS[k.k].air ? 1e5 : 0), 1, k, q]); }
     for (const b of crew) if (b) items.push([P(b.x, b.y)[1] + c * .1, 2, b]);
     items.sort((a, b) => a[0] - b[0]);
     for (const [, kind, o, q] of items) {
-      if (kind === 2) { const q = P(o.x, o.y), lift = o.go ? Math.abs(Math.sin(clock * 10)) * .12 : 0; g.save(); g.translate(q[0], q[1] - lift * c); g.scale(c * .9 * o.f, c * .9); Art.builder(g, S.P[crew.indexOf(o)].fac, clock, o.w, SLOTS[crew.indexOf(o)].col); g.restore(); continue; }
+      if (kind === 2) { const q = P(o.x, o.y), lift = o.go ? Math.abs(Math.sin(clock * 10)) * .12 : 0; g.save(); g.translate(q[0], q[1] - lift * c); g.scale(c * 1.3 * o.f, c * 1.3); Art.builder(g, S.P[crew.indexOf(o)].fac, clock, o.w, SLOTS[crew.indexOf(o)].col); g.restore(); continue; }
       if (!kind) {
         const r = rising.get(o.id); if (r && !r.up) {
           const q = P(o.x, o.y), im = sprite(S.P[o.o].fac, o.k, o.lv, o.o); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.site(g, r.p, SLOTS[o.o].col); g.restore();
           if (r.p > 0) { const top = im.height * (.86 - .86 * r.p), hh = im.height * .86 - top; if (hh > 1) g.drawImage(im, 0, top, im.width, hh, q[0] - im.width / 2, q[1] - im.height * .7 + top, im.width, hh); } continue;
         }
-        const q = P(o.x, o.y), im = sprite(S.P[o.o].fac, o.k, o.lv, o.o), T = Sim.typ(S, o), kick = Math.max(0, o.cd / T.cd - .82) * .5; g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7 + kick * c * .4); if (Art.lively(o.k, o.lv)) { g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.aura(g, S.P[o.o].fac, o.k, o.lv, clock + o.id); g.restore(); }
+        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), T = Sim.typ(S, o), kick = o.cd > 0 ? Math.max(0, 1 - (T.cd - o.cd) / .28) : 0, i = o.id;
+        g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
+        if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
+        g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
+        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); g.restore();
       } else {
-        const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const hop = f.air ? 0 : Math.abs(Math.sin(clock * 8 + o.id)) * .06;
+        const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
-        g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if ((o.x - o.px) < -.001) g.scale(-1, 1); Art.creep(g, o.k, clock + o.id * .37); g.restore();
+        g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if ((o.x - o.px) < -.001) g.scale(-1, 1); if (!calm && !f.air) g.rotate(beat * .07); const hit = Math.max(0, 1 - (clock - v.t) / .14); if (hit) g.scale(1 + hit * .12, 1 - hit * .12); Art.creep(g, o.k, clock + o.id * .37); g.restore(); if (hit) { g.globalAlpha = hit * .55; Art.disc(g, '#fff', q[0], q[1] - (lift + hop + .08) * c, c * .26 * z); g.globalAlpha = 1; }
         const top = q[1] - (lift + .48 * z) * c, bw = c * .62 * Math.min(1.5, z);
         if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
         if (o.hp < o.mx) { g.fillStyle = '#16302f'; g.fillRect(q[0] - bw / 2 - 1, top - c * .05 - 1, bw + 2, c * .1 + 2); g.fillStyle = o.hp > o.mx * .4 ? '#6fbf5a' : RED; g.fillRect(q[0] - bw / 2, top - c * .05, bw * Math.max(0, o.hp / o.mx), c * .1); }
       }
     }
+    fallen(); gates();
     for (const h of S.shots) { const q = P(h.x, h.y), F = S.P[h.o].fac, T = FACTIONS[F].towers[h.k]; Art.disc(g, '#ffffffb0', q[0], q[1] - c * .2, c * (T.splash ? .17 : .1)); Art.disc(g, elCol(F, h.k), q[0], q[1] - c * .2, c * (T.splash ? .13 : .075)); }
     for (const f of S.fx) {
       const a = f.l / f.m, q = P(f.x, f.y), col = f.F != null ? elCol(f.F, f.k) : '#fff'; g.globalAlpha = a;
@@ -161,7 +199,7 @@
       g.globalAlpha = 1;
     }
     for (const p of puffs) { const q = P(p.x, p.y); g.globalAlpha = Math.min(1, p.l * 2); Art.disc(g, p.col, q[0], q[1], c * .07); } g.globalAlpha = 1;
-    light(); anchor();
+    light(); if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
     if (gh) {
       const p = me(), T = FACTIONS[p.fac].towers[pick], wk = routeKey + S.creeps.length + Math.floor(clock * 5); if (wk !== whyKey) { whyKey = wk; whyVal = Sim.why(S, me(), ...hover); }
       const e = whyVal, q = P(...hover); g.fillStyle = e ? '#d2323a77' : p.gold < T.cost ? '#d2a23277' : '#3f8a5077'; g.fillRect(q[0] - c / 2, q[1] - c / 2, c, c); if (!e) ring(hover[0], hover[1], T.r, '#16302f66', '#16302f12');
@@ -190,7 +228,7 @@
   const cost = n => `<span class="c">${n}</span>`;
   function panels() {
     const p = me(), F = FACTIONS[p.fac];
-    $('build').querySelector('.row').innerHTML = F.towers.map((t, i) => `<button class="it" data-b="${i}"><kbd>${i + 1}</kbd><span class="el">${gem(t.el)}</span><span class="vs"></span><canvas></canvas><span class="nm">${t.n}</span>${cost(t.cost)}</button>`).join('');
+    $('build').querySelector('.row').innerHTML = '<div class="it purse2"><span class="nm">Gold</span><span class="gold" id="gold2"></span></div>' + F.towers.map((t, i) => `<button class="it" data-b="${i}"><kbd>${i + 1}</kbd><span class="el">${gem(t.el)}</span><span class="vs"></span><canvas></canvas><span class="nm">${t.n}</span>${cost(t.cost)}</button>`).join('');
     $('build').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, p.fac, i, 1)));
     $('wave').querySelector('.row').innerHTML = '<button class="it" id="callW"><span class="nm" id="callN"></span><span class="c" id="callG"></span><span id="callR"></span></button>' + [0, 1, 2, 3, 4].map(() => '<div class="it wv"><canvas></canvas><span class="nm"></span><span class="ch"></span></div>').join('');
     $('callW').onclick = () => { if (playing && !act({ a: 'call' })) { beep(300, .2, 'sawtooth', .03, 180); hud(); } }; waves();
@@ -208,7 +246,7 @@
   }
   function hud() {
     const p = me(); if (wv !== S.level) waves();
-    if (S.level !== told) { if (playing && S.level > told && S.level) banner(); told = S.level; } $('gold').textContent = money(p.gold); const bonus = n => 10 + 2 * n + (seat === Sim.bonus ? Sim.grayBonus(n) : 0); $('inc').textContent = S.level < Sim.LEVELS ? `+${bonus(S.level + 1)} next level` : 'last level';
+    if (S.level !== told) { if (playing && S.level > told && S.level) { banner(); const k = Sim.SPAWNS.filter(s => s.from === S.level + 1); if (k.length) setTimeout(() => toast('Side gates open next level: ' + [...new Set(k.map(s => SLOTS[s.s].n))].join(' and ')), 3200); } told = S.level; } $('gold').textContent = $('gold2').textContent = money(p.gold); const bonus = n => S.P.reduce((a, p) => a + (Sim.owner(S, p.id) === seat ? 10 + 2 * n + Sim.extra(p.id, n) : 0), 0); $('inc').textContent = S.level < Sim.LEVELS ? `+${bonus(S.level + 1)} next level` : 'last level';
     $('score').innerHTML = `<span class="${S.lives <= 10 ? 'low' : ''}">Lives<b>${S.lives}</b></span><span>Level<b>${S.level}/${Sim.LEVELS}</b></span><span>${mmss(S.t)}</span>`;
     document.querySelectorAll('[data-b]').forEach((e, i) => { e.classList.toggle('on', pick === i); e.classList.toggle('no', p.gold < FACTIONS[p.fac].towers[i].cost); });
     $('callN').textContent = S.level >= Sim.LEVELS ? 'Last level' : `Level ${S.level + 1} in ${Math.ceil(Math.max(0, S.next))}s`; const early = S.level ? Math.round(Math.ceil(Math.max(0, S.next)) * (.3 + (S.level + 1) * .04)) : 0; $('callG').textContent = S.level >= Sim.LEVELS ? '0' : early; $('callG').style.visibility = early ? '' : 'hidden'; const stack = S.level && S.level < Sim.LEVELS && S.next > 0 && (S.creeps.length || S.queue.length) ? S.rush + 1 : 0; $('callR').textContent = stack ? `+${Math.round(stack * Sim.RUSH * 100)}% health` : '';
@@ -379,6 +417,7 @@
   addEventListener('pointerdown', e => { if (!Music.state.on && opt.music && !e.target.closest('#bMusic')) music(); });
   addEventListener('click', e => { if (opt.music && Music.state.ctx !== 'running') music(); });
   const toggles = () => { $('bPath').setAttribute('aria-pressed', opt.path); $('bTeam').setAttribute('aria-pressed', opt.team); $('team').hidden = $('meter').hidden = !opt.team; if (opt.team) putMeter(); };
+  const motion = () => $('bCalm').setAttribute('aria-pressed', !calm); $('bCalm').onclick = () => { calm = opt.calm = !calm; motion(); keep(); }; motion();
   $('bPath').onclick = () => { opt.path = !opt.path; toggles(); keep(); }; $('bTeam').onclick = () => { opt.team = !opt.team; toggles(); keep(); hud(); };
   $('bFull').hidden = !document.fullscreenEnabled; $('bFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast('This browser did not allow full screen')); };
   document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
@@ -397,18 +436,21 @@
   });
 
   // ---- menu, saving, ending ----
+  // A clicked button gives the keyboard back, so Enter opens the chat and Space pauses instead of pressing that button again.
+  document.addEventListener('click', e => { if (e.detail && playing) e.target.closest?.('button')?.blur(); });
   const keep = () => store.set('opt4', JSON.stringify(opt));
   // Switching maps redraws the position picker and the demo behind the menu.
   let shown = '';
   function pickMap(id) { opt.map = Object.hasOwn(MAPS, id) ? id : 'trio'; const L = MAPS[opt.map]; if (!L.slots[opt.slot] || shown) opt.slot = L.prefer[0]; menu(); invite(); }
   function opts() {
     const L = MAPS[opt.map] || MAPS[opt.map = 'trio'], SLOTS = L.slots; if (!L.prefer.includes(opt.slot)) opt.slot = L.prefer[0];
-    if (shown !== opt.map) { shown = opt.map; $('slots').className = opt.map; $('slots').innerHTML = L.group ? L.group.map(q => `<button data-p="${q[0]}" style="--s:${SLOTS[q[0]].col}">${q.map(i => SLOTS[i].n).join('<br>')}</button>`).join('') : SLOTS.map((s, i) => `<button data-p="${i}" style="--s:${s.col}">${s.n}</button>`).join(''); }
-    $('maps').innerHTML = Object.entries(MAPS).map(([k, m]) => `<button data-m="${k}" class="${opt.map === k ? 'on2' : ''}">${m.name}</button>`).join(''); $('mapNote').textContent = L.d;
+    if (shown !== opt.map) { shown = opt.map; $('slots').className = L.base || opt.map; $('slots').innerHTML = L.group ? L.group.map(q => `<button data-p="${q[0]}" style="--s:${SLOTS[q[0]].col}">${q.map(i => SLOTS[i].n).join('<br>')}</button>`).join('') : SLOTS.map((s, i) => `<button data-p="${i}" style="--s:${s.col}">${s.n}</button>`).join(''); }
+    $('maps').innerHTML = Object.entries(MAPS).filter(([, m]) => !m.base).map(([k, m]) => `<button data-m="${k}" class="${(L.base || opt.map) === k ? 'on2' : ''}">${m.name}</button>`).join(''); $('mapNote').textContent = L.d; $('bSide').hidden = !L.plus && !L.base; $('bSide').setAttribute('aria-pressed', !!L.base);
     document.querySelectorAll('[data-p]').forEach(e => e.classList.toggle('on2', opt.slot === +e.dataset.p)); $('slotNote').textContent = L.group ? ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'][opt.slot] : SLOTS[opt.slot].d;
     $('diffs').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button data-d="${k}" class="${opt.diff === k ? 'on2' : ''}" title="${d.lives} lives, creeps at ${Math.round(d.hp * 100)}% health">${d.name}</button>`).join('');
     document.querySelectorAll('[data-f]').forEach((e, i) => e.classList.toggle('on2', opt.fac === i)); keep();
   }
+  $('bSide').onclick = e => { e.stopPropagation(); const L = MAPS[opt.map]; pickMap(L.base || L.plus); };
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}"><canvas></canvas><b>${f.name}</b><span>${f.blurb}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.m) { pickMap(d.m); return; } if (d.f) opt.fac = +d.f; if (d.p) opt.slot = +d.p; if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
@@ -416,12 +458,12 @@
   function menu() {
     const was = playing;
     if (playing && !S.over) { autosave(); }
-    const s = store.get('save9'); $('bResume').hidden = !s; opts(); const d = Sim.create({ map: opt.map, diff: 'easy', seed: 5 + Math.floor(Math.random() * 900), demo: 1 });
+    const s = store.get('save' + Sim.V); $('bResume').hidden = !s; opts(); const d = Sim.create({ map: opt.map, diff: 'easy', seed: 5 + Math.floor(Math.random() * 900), demo: 1 });
     for (let i = 0; i < 20 * 150; i++) Sim.step(d, DT); begin(d, false); if (was && Net.role === 'host') Net.lobby(); invite();
   }
-  function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save9', Sim.save(S)); }
-  $('bStart').onclick = () => { if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save9', null); seat = opt.slot; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
-  $('bResume').onclick = () => { let s = null; try { s = Sim.load(store.get('save9')); } catch { } if (s) s.P.forEach(p => { if (p.human && p.id !== s.me) Sim.exec(s, p.id, { a: 'leave' }); }); s ? (begin(s, true), Net.started(), pause(true), toast('Paused. Press Play when ready.', 0)) : toast('That save could not be read'); };
+  function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
+  $('bStart').onclick = () => { if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
+  $('bResume').onclick = () => { let s = null; try { s = Sim.load(store.get('save' + Sim.V)); } catch { } if (s) s.P.forEach(p => { if (p.human && p.id !== s.me) Sim.exec(s, p.id, { a: 'leave' }); }); s ? (begin(s, true), Net.started(), pause(true), toast('Paused. Press Play when ready.', 0)) : toast('That save could not be read'); };
   addEventListener('pagehide', autosave); document.addEventListener('visibilitychange', () => { if (Music.state.ctx) music(); if (document.hidden) { autosave(); if (playing && !S.over && !together()) pause(true); } });
   // What cost the most lives, and what to do about it.
   function report() {
@@ -435,10 +477,16 @@
   $('bScore').onclick = () => { $('end').hidden = false; };
   let seen = false;
   function finish() { $('bScore').hidden = true;
-    const won = S.over.win, e = $('end'); store.set('save9', null); opt.seen++; keep();
+    const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();
     e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.LEVELS} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}.</p>${report()}<table><tr><th>Player</th><th>Kills</th><th>Damage</th><th>Got past</th></tr>${S.P.map(p => `<tr><td>${SLOTS[p.id].n}${p.id === seat ? ' (you)' : ''}</td><td>${money(p.kills)}</td><td>${money(p.dealt)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><div class="go"><button class="prime" id="eA">Play again</button><button id="eC">Copy chat and report</button><button id="eL">Look at the map</button><button id="eM">Menu</button></div></div>`;
     e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; } beep(won ? 440 : 220, .7, 'triangle', .08, won ? 880 : 90);
   }
+
+  // ---- version: the menu names it, and a page that was open or cached during an update finds out ----
+  $('ver').textContent = 'Version ' + BUILD;
+  async function newer() { if (!/^https?:$/.test(location.protocol)) return; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.json()).version : 0; if (v > BUILD) { $('ver').textContent = `Version ${BUILD}. Version ${v} is out.`; $('bNew').hidden = false; $('bNew').textContent = 'Get version ' + v; if (playing) toast(`Version ${v} is out. Reload from the menu after this game.`, 0); return true; } } catch { } }
+  $('bNew').onclick = async () => { try { await fetch(location.pathname, { cache: 'reload' }); } catch { } location.reload(); };
+  newer(); let told_ = setInterval(async () => { if (await newer()) clearInterval(told_); }, 300000);
 
   // ---- playing with a friend ----
   const together = () => Net.role === 'guest' || (Net.role === 'host' && Net.count > 0);
@@ -465,7 +513,7 @@
     heard, lost(m) { room = { lost: m }; if (playing && !S.over) menu(); invite(); }
   });
 
-  let noteT = 0, hurtT = 0, hurtL = 0, hudT = 0, saveT = 0;
+  let noteT = 0, hurtL = 0, hudT = 0, saveT = 0;
   function frame(now, hiddenTick) {
     const real = (now - last) / 1000 || 0, dt = Math.min(together() ? 1.5 : .1, (now - last) / 1000 || 0); last = now; let al = 0;
     if (playing && Net.role === 'guest') { clock += paused ? 0 : dt; if (S.over) Net.follow.acc = 0; else al = Net.follow(S, dt, speed, DT); }
@@ -481,7 +529,7 @@
   setInterval(() => { if (!document.hidden && opt.sound && Music.state.ctx === 'running') breeze(); }, 4000);
   setInterval(() => { if (document.hidden && playing && together()) frame(performance.now(), true); }, 250);
   const ro = new ResizeObserver(() => { layout(); putMeter(); }); $('bSound').setAttribute('aria-pressed', opt.sound); 
-  const boot = d => { menu(); if (d && d.save) { store.set('save9', d.save); $('bResume').hidden = false; $('bResume').click(); } ro.observe($('stage')); document.fonts?.ready.then(() => { bgc = 0; layout(); }); requestAnimationFrame(t => frame(t)); const j = /^#join-([a-z0-9]{6,12})$/.exec(location.hash); if (j) { opt.seen = Math.min(opt.seen, 1); Net.join(j[1]); } invite(); };
+  const boot = d => { menu(); if (d && d.save) { store.set('save' + Sim.V, d.save); $('bResume').hidden = false; $('bResume').click(); } ro.observe($('stage')); document.fonts?.ready.then(() => { bgc = 0; layout(); }); requestAnimationFrame(t => frame(t)); const j = /^#join-([a-z0-9]{6,12})$/.exec(location.hash); if (j) { opt.seen = Math.min(opt.seen, 1); Net.join(j[1]); } invite(); };
   const hot = window.claude?.hot; hot?.snapshot?.(() => playing && !S.over ? { save: Sim.save(S) } : {});
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
   window.__game = { get S() { return S; }, step(n) { for (let i = 0; i < n; i++) Sim.step(S, DT); hud(); }, look, P: (x, y) => { const p = P(x, y), r = cv.getBoundingClientRect(); return [r.left + p[0] / dpr, r.top + p[1] / dpr]; } };

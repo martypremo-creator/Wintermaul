@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-build="6">
 <head>
 <meta charset="utf-8">
 <title>Rimewall maze defense</title>
 <meta name="claude:search" content="An original cooperative tower defense game inspired by the maul maps of Warcraft 3, played with computer teammates. The player picks a two-player, side-by-side or nine-player snowy map and a color, builds a maze of towers and holds thirty levels of creeps with the team. Dark spruce frame with lingonberry red accents. Also known as maul, mazing TD or co-op TD.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
@@ -24,6 +24,7 @@
   </nav>
   <div id="opts" hidden>
     <button id="bPath" title="Always show the creeps' path (P)" aria-pressed="false">Show the path</button>
+    <button id="bCalm" title="Swaying towers, snow, townsfolk and other small movement" aria-pressed="true">Small animations</button>
     <button id="bFull">Full screen</button>
     <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
     <button id="bMusic" title="Music (B)" aria-pressed="true">Music</button>
@@ -53,24 +54,24 @@
     <h2 class="big">Rimewall</h2>
     <p class="lede">The Winter King is coming for the last warm town in the north. Hold the pass for thirty levels: wall the snow with towers, make his creeps walk the long way round, and let as few as possible through.</p>
     <div class="cols">
-      <div><div id="mapBox"><h3>Map</h3><div id="maps" class="opts"></div><p id="mapNote"></p></div><h3>Your position</h3><div id="slots"></div><p id="slotNote"></p>
+      <div><div id="mapBox"><h3>Map</h3><div id="maps" class="opts"></div><p id="mapNote"></p><button id="bSide" hidden aria-pressed="false" title="Two more gates, in the sides of Purple and Orange, open at level 5">Side gates for Purple and Orange</button></div><h3>Your position</h3><div id="slots"></div><p id="slotNote"></p>
         <div id="diffBox"><h3>Difficulty</h3><div id="diffs" class="opts"></div></div></div>
       <div><h3>Builder</h3><div id="facs"></div></div>
     </div>
     <p class="how">Computers play every position a person does not, and you can buy one out: click its name in the score meter. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Every creep is weak to two damage types, shown under the coming levels. Bosses come through every gate at once. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
     <p id="joinNote" hidden></p>
-    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bResume" hidden>Resume saved game</button></div>
+    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bResume" hidden>Resume saved game</button><span id="ver"></span><button id="bNew" class="prime" hidden></button></div>
   </div>
 </div>
 <div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
 <div id="end" hidden></div>
 <div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
-<script src="sim.js"></script>
-<script src="art.js"></script>
+<script src="sim.js?v=6"></script>
+<script src="art.js?v=6"></script>
 <script src="vendor/peerjs.min.js"></script>
-<script src="net.js"></script>
-<script src="music.js"></script>
-<script src="ui.js"></script>
+<script src="net.js?v=6"></script>
+<script src="music.js?v=6"></script>
+<script src="ui.js?v=6"></script>
 </body>
 </html>
