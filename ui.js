@@ -3,7 +3,9 @@
   let { W, H, SLOTS } = Sim; // these follow the chosen map, see useMap()
   const cv = $('cv'), g = cv.getContext('2d'), DT = 1 / 20;
   const store = { get(k) { try { return localStorage.getItem('rimewall.' + k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('rimewall.' + k) : localStorage.setItem('rimewall.' + k, v); } catch { } } };
-  const opt = Object.assign({ fac: 0, map: 'thirds', path: false, team: true, slot: 0, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); if (opt.v !== 7) { opt.v = 7; opt.map = 'thirds'; opt.slot = 1; } // the map to test now
+  const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8;
+  // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
+  if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false; // whether a map was picked by hand since
   const BUILD = +document.documentElement.dataset.build;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -39,7 +41,7 @@
   function layout() {
     const b = $('stage').getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(b.width * dpr), h = Math.round(b.height * dpr); if (!w || !h) return;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    fit = Math.min(w / (W + .4), h / (H + 2.4)); camera();
+    fit = Math.min(w / (W + 7), h / (H + 2.4)); camera();
   }
   function camera() {
     c = Math.max(fit, Math.min(64 * dpr, cam.z || fit)); const w = cv.width, h = cv.height, hx = w / c / 2, hy = h / c / 2;
@@ -52,9 +54,9 @@
     MX = Math.max(10, Math.round((H + 2.4) * 1.05 - W / 2 + 1)); const want = Math.min(c, Math.sqrt(11e6 / ((W + MX * 2) * (H + MY * 2)))); if (!bgc || want > bgc * 1.02 || want < bgc * .5) { bgc = want; Art.ground(bg, bgc, Sim, MX, MY); }
     $('bMap').textContent = c > fit * 1.02 || off() ? 'Whole map' : 'My area';
   }
-  function goTo(i, zoom) { const s = SLOTS[i]; cam.x = s.x + (s.w - 1) / 2; cam.y = s.y + (s.h - 1) / 2; if (zoom) cam.z = near(); camera(); }
+  function goTo(i, zoom) { const s = SLOTS[i]; const b = Sim.BASES[i]; cam.x = s.x + (s.w - 1) / 2 + (b ? b[0] < s.x ? -1.6 : 1.6 : 0); cam.y = s.y + (s.h - 1) / 2; if (zoom) cam.z = near(); camera(); }
   // Close enough to build in comfortably, with the neighbours still in view.
-  const near = () => Math.max(fit * 1.25, Math.min(cv.width / Math.max(27, SLOTS[Math.min(seat, SLOTS.length - 1)].w + 2), cv.height / 14, 46 * dpr));
+  const near = () => Math.max(fit * 1.25, Math.min(cv.width / Math.max(28, SLOTS[Math.min(seat, SLOTS.length - 1)].w + 6), cv.height / 14, 46 * dpr));
   const off = () => Math.abs(cam.x - (W - 1) / 2) > 1 || Math.abs(cam.y - (H - 1) / 2 - .8) > 1;
   function whole() { cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; camera(); }
   const wide = () => fit >= 26 * dpr;
@@ -107,16 +109,15 @@
   function foremen(fresh) { known = new Map(S.towers.map(t => [t.id, t.lv])); rising = new Map(); puffs = []; seenHp = new Map(); shotAt.clear(); prints = []; bodies = []; hurtT = 0; crew = S.P.map((p, i) => p.lord != null ? null : { x: SLOTS[i].x + SLOTS[i].w / 2, y: SLOTS[i].y + SLOTS[i].h / 2, q: [], w: 0, f: 1 }); }
   function burst(x, y, col, n = 9) { if (puffs.length < 200) for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = .6 + Math.random() * 1.6; puffs.push({ x, y, u: Math.cos(a) * v, v: Math.sin(a) * v - .8, l: .7, col }); } }
   // With nothing to raise, a builder goes home to the base and waits by the wood.
-  const rest = i => { const b = Sim.BASES[i]; return b ? [b[0] + (b[0] < SLOTS[i].x + 2 ? 2.7 : -.7), b[1] + 1.9] : [SLOTS[i].x + .6, SLOTS[i].y + SLOTS[i].h - 1]; };
+  const rest = i => { const b = Sim.BASES[i]; return b ? [b[0] + (b[0] < SLOTS[i].x ? 2.9 : -.9), b[1] + 1.9] : [SLOTS[i].x + .6, SLOTS[i].y + SLOTS[i].h - 1]; };
   function stroll(b, i, dt) { b.go = b.w = b.load = 0; const to = rest(i), dx = to[0] - b.x, dy = to[1] - b.y, l = Math.hypot(dx, dy), v = 3.2 * dt; if (l > v) { b.f = dx < 0 ? -1 : 1; b.x += dx / l * v; b.y += dy / l * v; b.go = 1; } }
   // Woodcutters. The rules say how far along its trip each one is (Sim.trip), so what you see is what you are paid for:
-  // out along the cliff to a tree, a few swings, and home with a log. Odd ones work the lower edge of the area, even ones the side.
+  // out to a tree, a good while of swinging, and home with a log.
   function cutters() {
-    const out = []; if (!playing) return out; Sim.BASES.forEach((b, i) => { if (!b) return; const s = SLOTS[i], right = b[0] > s.x + 2, d = right ? -1 : 1, x0 = right ? s.x + s.w - .55 : s.x - .45, y1 = s.y + s.h - .6;
+    const out = []; if (!playing) return out; Sim.BASES.forEach((b, i) => {
       for (let j = Sim.cutters(S, i); j--;) {
-        const a = Sim.trip(S, i, j), far = j % 2 ? 1.8 + (j >> 1) : 2.6 + (j >> 1) * 1.7 + (i % 3) * .4, home = j % 2 ? [right ? b[0] - .7 : b[0] + 2.7, y1] : [x0, b[1] - .5], tree = j % 2 ? [home[0] + d * far, y1 + .15] : [x0 - d * .1, home[1] - far];
-        const k = a < .32 ? a / .32 : a < .62 ? 1 : 1 - (a - .62) / .38, chop = a >= .32 && a < .62, load = a >= .62;
-        out.push({ i, x: home[0] + (tree[0] - home[0]) * k, y: home[1] + (tree[1] - home[1]) * k, go: !chop && k > .02, load, w: chop, f: chop ? j % 2 ? d : -d : j % 2 ? load ? -d : d : -d });
+        const a = Sim.trip(S, i, j), side = j % 2 ? 1 : -1, t = Art.tree(b, j), hx = b[0] + 1 + side * .45, hy = b[1] + 2.5, k = a < .18 ? a / .18 : a < .76 ? 1 : 1 - (a - .76) / .24, chop = a >= .18 && a < .76, load = a >= .76;
+        out.push({ i, x: hx + (t[0] - side * .75 - hx) * k, y: hy + (t[1] - hy) * k, go: !chop && k > .02, load, w: chop, f: load ? -side : side });
       } }); return out;
   }
   function labour(dt) {
@@ -193,7 +194,7 @@
     items.sort((a, b) => a[0] - b[0]);
     for (const [, kind, o, q] of items) {
       if (kind === 2) { const q = P(o.x, o.y), lift = o.go ? Math.abs(Math.sin(clock * 10 + o.x)) * .12 : 0; g.save(); g.translate(q[0], q[1] - lift * c); g.scale(c * 1.3 * o.f, c * 1.3); Art.builder(g, S.P[o.i].fac, clock + o.i, o.w, tint(o.i), o.go, o.load); g.restore(); if (o.w && !calm && Math.random() < .06) burst(o.x + .5 * o.f, o.y, '#b98a5e', 2); continue; }
-      if (kind === 3) { const lv = S.P[o].base, im = manor(lv, tint(o)); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .74); if (playing && !drag && hover && baseAt(hover) === o) label(`${Sim.owner(S, o) === seat ? 'Your' : SLOTS[o].n + '’s'} base: ${Sim.BASE[lv].n}`, q[0], q[1] + c * 1.75, '#16302f', .5); continue; }
+      if (kind === 3) { const lv = S.P[o].base, im = manor(lv, tint(o)); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .74); if (playing && !drag && over && baseAt(over) === o) label(`${Sim.owner(S, o) === seat ? 'Your' : SLOTS[o].n + '’s'} base: ${Sim.BASE[lv].n}`, q[0], q[1] + c * 1.75, '#16302f', .5); continue; }
       if (!kind) {
         const r = rising.get(o.id); if (r && !r.up) {
           const q = P(o.x, o.y), im = sprite(S.P[o.o].fac, o.k, o.lv, o.o); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.site(g, r.p, tint(o.o)); g.restore();
@@ -272,9 +273,10 @@
   function corners(s) { const l = c * .8; for (const [x, y, a, b] of [[0, 0, 1, 1], [s.w, 0, -1, 1], [0, s.h, 1, -1], [s.w, s.h, -1, -1]]) { const q = P(s.x + x - .5, s.y + y - .5); Art.line(g, SLOTS[seat].col, c * .14, q[0] + a * l, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * l); } }
   const ring2 = (q, r, col, lift) => { g.strokeStyle = col; g.lineWidth = c * .07; g.beginPath(); g.ellipse(q[0], q[1] + (.24 - lift) * c, r * c, r * c * .4, 0, 0, 7); g.stroke(); };
   function label(t, x, y, col, z) { g.font = `800 ${c * z}px "Alegreya Sans",sans-serif`; g.textAlign = 'center'; g.lineWidth = c * .1; g.strokeStyle = '#ffffffdd'; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
+  const SIDE = 4; // tiles of woods the small map shows left and right, where the outer bases are
   function mini(m) {
-    const q = m.getContext('2d'), z = 8; if (m.width !== W * z) { m.width = W * z; m.height = H * z; }
-    q.fillStyle = '#5d7d80'; q.fillRect(0, 0, W * z, H * z);
+    const q = m.getContext('2d'), z = 8, w = (W + SIDE * 2) * z; if (m.width !== w) { m.width = w; m.height = H * z; }
+    q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#5d7d80'; q.fillRect(0, 0, w, H * z); q.translate(SIDE * z, 0);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Sim.ROCK[y * W + x] !== 1) { q.fillStyle = '#eef3f1'; q.fillRect(x * z, y * z, z, z); }
     Sim.BASES.forEach((b, i) => { if (!b) return; const x = b[0] * z, y = b[1] * z; q.fillStyle = tint(i); q.beginPath(); q.moveTo(x, y + 10); q.lineTo(x + 12, y - 2); q.lineTo(x + 24, y + 10); q.lineTo(x + 24, y + 23); q.lineTo(x, y + 23); q.fill(); q.strokeStyle = '#16302f'; q.lineWidth = 2; q.stroke(); });
     for (const t of S.towers) { q.fillStyle = tint(t.o); q.fillRect(t.x * z + 1, t.y * z + 1, z - 2, z - 2); }
@@ -300,11 +302,11 @@
     $('wave').querySelector('.row').innerHTML = '<button id="callW"><span id="callN"></span><b id="callT"></b><span id="callB">Start now <span class="c" id="callG"></span></span><span id="callR"></span></button>' + [0, 1, 2, 3, 4].map(() => '<div class="wv"><canvas></canvas><span class="nm"></span><span class="ch"></span></div>').join('');
     $('callW').onclick = () => { if (playing && !act({ a: 'call' })) { beep(300, .2, 'sawtooth', .03, 180); hud(); } }; waves();
     $('rows').innerHTML = S.P.map((q, i) => `<button class="p" data-l="${i}" style="--s:${SLOTS[i].col}" title="${SLOTS[i].d} The number after the name is how many creeps are there."><b></b><em></em></button>`).join(''); dps = [];
-    $('mini').onpointerdown = e => { const r = $('mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (aim || e.altKey) { e.preventDefault(); ping(x - .5, y - .5); return; } if (c <= fit * 1.02) cam.z = near(); cam.x = x; cam.y = y; camera(); };
+    $('mini').onpointerdown = e => { const r = $('mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * (W + SIDE * 2) - SIDE, y = (e.clientY - r.top) / r.height * H; if (aim || e.altKey) { e.preventDefault(); ping(x - .5, y - .5); return; } if (c <= fit * 1.02) cam.z = near(); cam.x = x; cam.y = y; camera(); };
   }
   const gatesOf = o => { const l = Sim.SPAWNS.filter(s => s.from > S.level && Sim.owner(S, s.s) === o); return l.length ? ` <b>${l.map(s => `${SLOTS[s.s].n} gets its own gate at level ${s.from}`).join(', ')}.</b>` : ''; };
   // Said once, large, at the start and on joining: which colour you are and what you run.
-  function welcome() { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n), b = $('banner'); b.innerHTML = `<small>You are</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${SLOTS[seat].n}</strong><span>${l.length > 1 ? `You build in ${l.length} areas: ${l.join(', ')}. They are marked “Yours” and glow now.` : 'Build in the area marked “Yours”.'} Computers never build there. Your base is in the corner: every log your woodcutters bring home is gold.${gatesOf(seat)}</span>`; markT = clock; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 8000); }
+  function welcome() { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n), b = $('banner'); b.innerHTML = `<small>You are</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${SLOTS[seat].n}</strong><span>${l.length > 1 ? `You build in ${l.length} areas: ${l.join(', ')}. They are marked “Yours” and glow now.` : 'Build in the area marked “Yours”.'} Computers never build there, and they give you a head start. Your base is in the trees beside it: every log your woodcutters bring home is gold.${gatesOf(seat)}</span>`; markT = clock; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 8000); }
   let wv = -1; function waves() { wv = S.level;
     // On the build buttons: how each tower does against the next level.
     const nx = S.level < Sim.LEVELS ? Sim.levelInfo(S, S.level + 1).k : -1; document.querySelectorAll('[data-b] .vs').forEach((e, i) => { const T = FACTIONS[me().fac].towers[i], q = CREEPS[nx], v = !q ? 1 : q.air && !T.air ? 0 : Sim.versus(T, nx); e.textContent = v > 1 ? 'Strong' : v === 0 ? 'Useless' : v < 1 ? 'Weak' : ''; e.title = 'Against the next level'; e.className = 'vs' + (v > 1 ? ' up' : v < 1 ? ' dn' : ''); });
@@ -471,7 +473,7 @@
   // ---- input: with a tower picked, dragging builds; otherwise dragging moves the map. Two fingers always move and zoom. ----
   const pix = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
   const at = e => { const [x, y] = pix(e); return [Math.round((x - ox) / c), Math.round((y - oy) / c)]; };
-  const inside = h => h[0] >= 0 && h[1] >= 0 && h[0] < W && h[1] < H, ptr = new Map(); let pan = null, pinch = 0;
+  const inside = h => h[0] >= 0 && h[1] >= 0 && h[0] < W && h[1] < H, ptr = new Map(); let over = null, pan = null, pinch = 0; // over: the tile under the mouse, on the map or beside it
   function place(h, quiet) { if (S.over) return; const e = act({ a: 'build', k: pick, x: h[0], y: h[1] }); if (e) { if (!quiet) toast(e); } else beep(230, .09, 'square', .04, 170); hud(); }
   cv.addEventListener('pointerdown', e => {
     if (playing && !e.button && (aim || e.altKey)) { const [x, y] = pix(e); e.preventDefault(); ping((x - ox) / c, (y - oy) / c); return; }
@@ -486,7 +488,7 @@
     if (e.pointerType === 'mouse') { drag = h; hover = h; place(h); } else { drag = h; hover = h; pan = { p: pix(e), tap: h }; }
   });
   cv.addEventListener('pointermove', e => {
-    const q = pix(e), h = at(e);
+    const q = pix(e), h = at(e); over = e.pointerType === 'mouse' ? h : null;
     if (ptr.size === 2 && ptr.has(e.pointerId)) { const o = ptr.get(e.pointerId); ptr.set(e.pointerId, q); const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); cam.x -= (q[0] - o[0]) / 2 / c; cam.y -= (q[1] - o[1]) / 2 / c; if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; return; }
     if (drag) { hover = inside(h) ? h : null; if (hover && (h[0] !== drag[0] || h[1] !== drag[1])) { if (pan && pan.tap) { place(pan.tap, 1); pan = null; } drag = h; if (!S.grid[h[1] * W + h[0]]) place(h, 1); } return; }
     if (pan) { cam.x -= (q[0] - pan.p[0]) / c; cam.y -= (q[1] - pan.p[1]) / c; if (Math.hypot(q[0] - pan.p[0], q[1] - pan.p[1]) > 3) pan.moved = 1; pan.p = q; camera(); return; }
@@ -503,7 +505,7 @@
   $('bMap').onclick = () => { if (c > fit * 1.02 || off()) whole(); else goTo(seat, true); };
   const setSpeed = v => { speed = v; $('bSpeed').textContent = v + '×'; };
   const pause = v => { paused = v; $('bPause').textContent = v ? 'Play' : 'Pause'; };
-  $('bPause').onclick = () => { if (!playing || S.over) return; if (Net.role === 'guest') Net.ask({ p: !paused }); else { pause(!paused); Net.flush(true); } };
+  $('bPause').onclick = () => { if (!playing || S.over) return; if (Net.role === 'guest') Net.ask({ p: !paused }); else { if (hold) { hold = false; waived = true; } pause(!paused); Net.flush(true); } };
   $('bSpeed').onclick = () => { const v = speed === 3 ? 1 : speed + 1; if (Net.role === 'guest') Net.ask({ sp: v }); else setSpeed(v); };
   $('bOpt').onclick = e => { e.stopPropagation(); sendable(); $('opts').hidden = !$('opts').hidden; $('bOpt').setAttribute('aria-expanded', !$('opts').hidden); };
   addEventListener('pointerdown', e => { if (!e.target.closest('#opts,#bOpt')) { $('opts').hidden = true; $('bOpt').setAttribute('aria-expanded', false); } });
@@ -538,7 +540,7 @@
   // A clicked button gives the keyboard back, so Enter opens the chat and Space pauses instead of pressing that button again.
   document.addEventListener('click', e => { if (e.detail && playing) e.target.closest?.('button')?.blur(); });
   const keep = () => store.set('opt4', JSON.stringify(opt));
-  // Switching maps redraws the position picker and the demo behind the menu.
+  // Switching maps redraws the position picker and the empty map behind the menu.
   let shown = '';
   function pickMap(id) { opt.map = Object.hasOwn(MAPS, id) ? id : 'thirds'; const L = MAPS[opt.map]; if (!L.slots[opt.slot] || shown) opt.slot = L.prefer[0]; menu(); invite(); }
   function opts() {
@@ -551,16 +553,23 @@
   }
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}"><canvas></canvas><b>${f.name}</b><span>${f.blurb}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
-  $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.m) { pickMap(d.m); return; } if (d.f) opt.fac = +d.f; if (d.p) opt.slot = +d.p; if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
+  $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.m) { if (b.closest('#maps')) chose = true; pickMap(d.m); return; } if (d.f) opt.fac = +d.f; if (d.p) opt.slot = +d.p; if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
   function begin(s, play, as) { no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) log = log.filter(l => !l[1]); S = s; told = s.level; met = new Set(); foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); $('chat').hidden = !play && !together(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
+  // A match does not begin while a friend is still choosing. The host can press Play to go ahead anyway.
+  let hold = false, waived = false;
+  function holding() {
+    if (Net.role !== 'host' || !playing || S.over) return; const choosing = Net.waiting > Net.count;
+    if (choosing && !hold && !waived && !S.level) { hold = true; pause(true); toast('Your friend is choosing a color. The match starts when they are in, or press Play to go ahead', 0); }
+    else if (hold && !choosing) { hold = false; pause(false); Net.flush(true); toast('Everyone is in. Build!', 0); }
+  }
   function menu() {
     const was = playing; if (playing) stash(); sendable();
     if (playing && !S.over) { autosave(); }
-    const s = store.get('save' + Sim.V); $('bResume').hidden = !s; opts(); const d = Sim.create({ map: opt.map, diff: 'easy', seed: 5 + Math.floor(Math.random() * 900), demo: 1 });
-    for (let i = 0; i < 20 * 150; i++) Sim.step(d, DT); begin(d, false); if (was && Net.role === 'host') Net.lobby(); invite();
+    const s = store.get('save' + Sim.V); $('bResume').hidden = !s; opts(); hold = waived = false;
+    begin(Sim.create({ map: opt.map, diff: 'easy', demo: 1 }), false); // the empty map: nothing is built or moves until a match starts if (was && Net.role === 'host') Net.lobby(); invite();
   }
   function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
-  $('bStart').onclick = () => { if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
+  $('bStart').onclick = () => { if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
   $('bResume').onclick = () => { let s = null; try { s = Sim.load(store.get('save' + Sim.V)); } catch { } if (s) s.P.forEach(p => { if (p.human && p.id !== s.me) Sim.exec(s, p.id, { a: 'leave' }); }); s ? (begin(s, true), Net.started(), pause(true), toast('Paused. Press Play when ready.', 0)) : toast('That save could not be read'); };
   addEventListener('pagehide', autosave); document.addEventListener('visibilitychange', () => { if (Music.state.ctx) music(); if (document.hidden) { autosave(); if (playing && !S.over && !together()) pause(true); } });
   // What cost the most lives, and what to do about it.
@@ -611,7 +620,7 @@
   // ---- playing with a friend ----
   const together = () => Net.role === 'guest' || (Net.role === 'host' && Net.count > 0);
   function invite() {
-    $('chat').hidden = !together() && !playing;
+    $('chat').hidden = !together() && !playing; holding();
     const guest = Net.role === 'guest', b = $('bStart'); $('bFriend').hidden = guest || !Net.able(); $('bInvite').hidden = guest || !playing || !Net.able(); $('diffBox').hidden = guest; $('mapBox').hidden = guest;
     if (guest) { const m = room || {}; $('bResume').hidden = true; $('bStart').textContent = m.lost ? 'Try again' : m.asked && !m.on ? 'Waiting for your friend to start' : m.on ? 'Join the game now' : 'Ready'; b.disabled = !m.lost && !Net.linked || !!(m.asked && !m.on);
       $('joinNote').hidden = false; $('joinNote').textContent = m.lost || (!Net.linked ? 'Connecting to your friend…' : m.on ? m.lv <= Sim.FRESH ? 'The game has just started. Pick a color and a builder. What the computer built there turns back into gold for you.' : 'The game is already running. Pick a color and a builder. You can keep what the computer built there, or clear it for all the gold it cost.' : 'Connected. Pick a color and a builder, then press Ready.'); }
@@ -620,7 +629,7 @@
     if (used.includes(opt.slot) && !(room && room.asked)) { opt.slot = (MAPS[opt.map].prefer.find(i => !used.includes(i)) ?? opt.slot); opts(); }
     if (Net.role === 'host') { $('invUrl').value = Net.ready ? Net.url : 'Getting a link…'; const s = Net.seats(); $('invState').textContent = s.length ? `Connected: ${s.map(i => SLOTS[i].n).join(', ')}.` : Net.waiting ? 'Your friend has opened the link and is choosing a color.' : 'Nobody has opened it yet. The link works while this page stays open.'; }
   }
-  $('bFriend').onclick = () => { Net.host(); $('inv').hidden = false; invite(); };
+  $('bFriend').onclick = () => { if (!chose && Net.role !== 'host') pickMap('thirds' + opt.map.slice(4)); Net.host(); $('inv').hidden = false; invite(); };
   $('bInvite').onclick = () => { Net.host(); $('inv').hidden = false; invite(); };
   $('invClose').onclick = () => { $('inv').hidden = true; };
   $('invCopy').onclick = async () => { $('invUrl').select(); try { await navigator.clipboard.writeText($('invUrl').value); $('invCopy').textContent = 'Copied'; } catch { $('invCopy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('invCopy').textContent = 'Copy link'; }, 1500); };
@@ -637,7 +646,7 @@
   function frame(now, hiddenTick) {
     const real = (now - last) / 1000 || 0, dt = Math.min(together() ? 1.5 : .1, (now - last) / 1000 || 0); last = now; let al = 0;
     if (playing && Net.role === 'guest') { clock += paused ? 0 : dt; if (S.over) Net.follow.acc = 0; else al = Net.follow(S, dt, speed, DT); }
-    else { if (!paused && !S.over) { clock += dt; acc += dt * (playing ? speed : 1); while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
+    else { if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : 0; while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
     if (hiddenTick) return;
     slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al);
     if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } if (now - noteT > 4000) { noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} lives left`); } $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(`${CREEPS[S.last].n} got through: −${hurtL - S.lives} ${hurtL - S.lives === 1 ? 'life' : 'lives'}`); } lives = S.lives; if (S.over && $('end').hidden && !seen) finish(); }

@@ -197,6 +197,8 @@ const Art = (() => {
   }
   function rock_(g, x, y, s) { g.save(); g.translate(x, y); g.scale(s, s); disc(g, '#55788444', .06, .1, .36, .4); poly(g, '#7f9197', -.3, .12, -.24, -.12, -.02, -.24, .22, -.1, .3, .12); poly(g, '#61737a', .04, .12, .06, -.14, .22, -.1, .3, .12); poly(g, '#fff', -.24, -.12, -.02, -.24, .22, -.1, .02, -.08); g.restore(); }
 
+  // Where tree j of a base stands, the nearest pair last.
+  const tree = (b, j) => [b[0] + 1 + (j % 2 ? 1.95 : -1.95), b[1] + 4 + ((5 - j) >> 1) * 1.15];
   // The whole map at tile size c, with mx by m tiles of country around it: snow rooms, cliffs with pines, gates, and the town below the exit.
   function ground(cv, c, M, mx, m) {
     const g = cv.getContext('2d'), w = cv.width = Math.ceil((M.W + mx * 2) * c), h = cv.height = Math.ceil((M.H + m * 2) * c); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -204,7 +206,7 @@ const Art = (() => {
     g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, w, h); g.translate(mx * c, m * c);
     for (let i = 0; i < 260; i++) disc(g, i % 2 ? '#b6cacd' : '#9db6bb', (R() * (M.W + mx * 2) - mx) * c, (R() * (M.H + m * 2) - m) * c, c * (.5 + R() * 1.6), .4);
     // A frozen lake to the east, and mountains behind the gates.
-    const lk = at(M.W + m * .55, M.H * .55); disc(g, '#8fb4c2', lk[0], lk[1], c * m * .42, 1.9); disc(g, '#b9dbe6', lk[0], lk[1], c * m * .38, 1.95); for (let i = 0; i < 9; i++) line(g, '#dff2f8', c * .05, lk[0] + (R() - .5) * c * m * .5, lk[1] + (R() - .5) * c * m, lk[0] + (R() - .5) * c * m * .5, lk[1] + (R() - .5) * c * m);
+    const lk = at(M.W + m, M.H * .55); disc(g, '#8fb4c2', lk[0], lk[1], c * m * .42, 1.9); disc(g, '#b9dbe6', lk[0], lk[1], c * m * .38, 1.95); for (let i = 0; i < 9; i++) line(g, '#dff2f8', c * .05, lk[0] + (R() - .5) * c * m * .5, lk[1] + (R() - .5) * c * m, lk[0] + (R() - .5) * c * m * .5, lk[1] + (R() - .5) * c * m);
     for (let i = 0, x = -mx; x < M.W + mx; i++, x += 2.2 + R() * 1.8) { const p = at(x, -1.7), z = c * (2.4 + R() * 1.8); poly(g, '#7f98a3', p[0] - z, p[1], p[0], p[1] - z * 1.35, p[0] + z, p[1]); poly(g, '#667f8b', p[0], p[1] - z * 1.35, p[0] + z, p[1], p[0] + z * .15, p[1]); poly(g, '#f8fcfc', p[0] - z * .34, p[1] - z * .9, p[0], p[1] - z * 1.35, p[0] + z * .34, p[1] - z * .9, p[0] + z * .12, p[1] - z * .98, p[0] - z * .08, p[1] - z * .82); }
     // The road from the exit gate into town.
     { const p = at(ex, ey); g.strokeStyle = '#dbe4e3'; g.lineCap = 'round'; g.lineWidth = c * 1.1; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[0] + c * .6, p[1] + c * 2.4, p[0] - c * .2, p[1] + c * 5); g.stroke(); g.lineWidth = c * .6; g.beginPath(); g.moveTo(p[0] - c * 6, p[1] + c * 3.2); g.quadraticCurveTo(p[0], p[1] + c * 2.6, p[0] + c * 6.5, p[1] + c * 3.4); g.stroke(); }
@@ -231,11 +233,14 @@ const Art = (() => {
     const gate = (x, y, col, hole) => { const p = at(x, y); g.save(); g.translate(p[0], p[1]); g.scale(c, c); disc(g, '#28474a', 0, .05, .78, .72); disc(g, hole, 0, .05, .6, .72);
       for (const s of [-1, 1]) { poly(g, '#7f9197', s * .8 - .15, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 - .11, -.75); poly(g, '#61737a', s * .8 + .02, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 + .02, -.75); poly(g, '#fff', s * .8 - .14, -.72, s * .8, -.88, s * .8 + .14, -.72); poly(g, col, s * .8 - .09, -.55, s * .8 + .09, -.55, s * .8 + .09, -.05, s * .8, -.17, s * .8 - .09, -.05); } g.restore(); };
     const busy = [...M.DOORS, M.EXIT, ...M.SPAWNS.map(s => [s.x, s.y])];
+    // Bases stand in clearings, each with six trees below it for its woodcutters.
+    const yard = (x, y) => M.BASES.some(b => b && Math.abs(x - b[0] - 1) < 2.4 && y > b[1] - 1.5 && y < b[1] + 7);
     const town = (x, y) => y >= M.H - .5 && Math.abs(x - ex) < 8.5 && y < ey + 6.2;
-    for (let y = -Math.floor(m); y < M.H + m - 1; y++) for (let x = -Math.floor(mx); x < M.W + mx; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2) && !town(x, y)) {
-      const r = R(), p = at(x + (R() - .5) * .3, y + .28), out = x < 0 || y < 0 || x >= M.W || y >= M.H; if (out && (y < -1 || (x > M.W + m * .14 && Math.abs(y - M.H * .55) < m * .85))) continue;
+    for (let y = -Math.floor(m); y < M.H + m - 1; y++) for (let x = -Math.floor(mx); x < M.W + mx; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2) && !town(x, y) && !yard(x, y)) {
+      const r = R(), p = at(x + (R() - .5) * .3, y + .28), out = x < 0 || y < 0 || x >= M.W || y >= M.H; if (out && (y < -1 || (x > M.W + m * .45 && Math.abs(y - M.H * .55) < m * .85))) continue;
       if (r < .1) rock_(g, p[0], p[1] - c * .1, c * .95); else if (r < (out ? .72 : .82)) pine(g, p[0], p[1], c * (.6 + R() * (out ? .6 : .28)));
     }
+    for (const b of M.BASES) if (b) { const p = at(b[0] + 1, b[1] + 3.6); disc(g, '#dbe4e3', p[0], p[1], c * 1.5, 1.5); for (let j = 6; j--;) { const q = at(...tree(b, j)); pine(g, q[0], q[1], c * .8); } }
     TOWN.slice().sort((a, b) => a[1] - b[1]).forEach(t => { const p = at(ex + t[0], ey + t[1]); t === TOWN[0] ? church(g, p[0], p[1], c * t[2]) : house(g, p[0], p[1], c * t[2], t[3]); });
     { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .07; g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(noise(), 'repeat'); g.fillRect(0, 0, w, h); g.restore(); }
     M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
@@ -254,5 +259,5 @@ const Art = (() => {
     g.restore(); return cv;
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); relief(cv, 0); }
-  return { hall, crowned, crown, tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
+  return { hall, tree, crowned, crown, tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
 })();

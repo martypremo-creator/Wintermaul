@@ -37,7 +37,8 @@ You build only in your own area, and computers play every position a person does
 
 ## Bases, pings and joining late
 
-- **Bases:** every player has a base in a corner of their area. Woodcutters carry logs home to it and each load is gold. Upgrading the base (click it, or press G) adds a woodcutter, makes loads worth more and raises the damage of all your towers. Prices and effects are in `BASE` in `sim.js`. The walk you see is the one the rules pay for (`trip`).
+- **Pace:** nothing runs behind the menu. Level 1 comes 45 seconds after the start, computers wait about 20 seconds before their first tower, then do one thing at a time. With a friend, the match holds until they have picked a color.
+- **Bases:** every player has a base in the trees beside their area. Woodcutters carry logs home to it and each load is gold. Upgrading the base (click it, or press G) adds a woodcutter, makes loads worth more and raises the damage of all your towers. Prices and effects are in `BASE` in `sim.js`. The walk you see is the one the rules pay for (`trip`).
 - **Pings:** press Q and click the map or the minimap, or Alt+click.
 - **Joining late:** up to level 4 a new player starts clean. After that they can keep what the computer built or clear it for all the gold it cost.
 - **Saves:** a save is a kill on a creep that another player let through. The end screen gives the player with the most saves the Goalie badge.

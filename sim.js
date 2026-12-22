@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, thirty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 16, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 17, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -52,8 +52,9 @@ const Sim = (() => {
   // slots: one per player, each a room only that player builds in. shared: a room everybody builds in.
   // spawns: s is the slot that owns the gate. doors: gaps in the cliffs, never built on.
   // paths: [spawn, side]. A map can split a stream in two by shutting different doors for each side.
-  const grid9 = (n, x, y, col, d) => ({ n, col, d, x: 1 + x * 18, y: 1 + y * 12, w: 17, h: 11 });
+  const grid9 = (n, x, y, col, d) => ({ n, col, d, x: 1 + x * 22, y: 1 + y * 12, w: 17, h: 11 }); // columns stand five tiles of woods apart, room for a base
   const span = (n, a, b) => Array.from({ length: b - a + 1 }, (_, i) => typeof n === 'string' ? [+n, a + i] : [a + i, n]); // a door: '18' is a column, 12 is a row
+  const path = (x, y) => [0, 1, 2, 3, 4].flatMap(i => span(String(x + i), y, y + 2)); // a way through the woods between two columns
   const MAPS = {
     trio: {
       name: 'Three rows', d: 'The big map in three rows. You and a friend take the top and bottom, and a computer holds the middle.',
@@ -69,7 +70,7 @@ const Sim = (() => {
     },
     duo: {
       name: 'Side by side', d: 'Two lanes next to each other, two areas deep. Both meet in the Crossing at the bottom, where you and your friend build together.',
-      W: 33, H: 31, exit: [16, 30], hp: 590, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep, and half of the Crossing.', 'The right lane, two areas deep, and half of the Crossing.'],
+      W: 33, H: 31, exit: [16, 30], hp: 570, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep, and half of the Crossing.', 'The right lane, two areas deep, and half of the Crossing.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
         { n: 'Orange', col: '#ee7f1d', d: 'Left lane, back. A side gate opens here at level 6.', x: 1, y: 13, w: 15, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'Right lane, back. A side gate opens here at level 6.', x: 17, y: 13, w: 15, h: 9 }],
@@ -79,7 +80,7 @@ const Sim = (() => {
     },
     nine: {
       name: 'Nine players', d: 'The big map. Three gates at the top, three rows deep, and Gray as the last line.',
-      W: 55, H: 37, exit: [27, 36], hp: 1000, soft: .7, late: .15, packs: 1, start: 100, pay: { 7: 1 }, prefer: [7, 6, 8, 4, 3, 5, 1, 0, 2],
+      W: 63, H: 37, exit: [31, 36], hp: 1000, soft: .7, late: .15, packs: 1, start: 100, pay: { 7: 1 }, prefer: [1, 0, 2, 4, 3, 5, 7, 6, 8],
       slots: [
         grid9('Red', 0, 0, '#e0342f', 'Front line, left. Its own gate, first contact.'),
         grid9('Blue', 1, 0, '#2f62d9', 'Front line, middle. Its own gate, first contact.'),
@@ -90,19 +91,19 @@ const Sim = (() => {
         grid9('Green', 0, 2, '#33a043', 'Bottom left corner. Catches what Purple misses.'),
         grid9('Gray', 1, 2, '#8b9499', 'Last line of defense. No spawn and few kills, so it is paid a bonus every level.'),
         grid9('Pink', 2, 2, '#e46bb0', 'Bottom right corner. Catches what Orange misses.')],
-      spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 27, y: 0 }, { s: 2, x: 45, y: 0 }],
-      doors: [...span(12, 8, 10), ...span(12, 26, 28), ...span(12, 44, 46), ...span('18', 17, 19), ...span('36', 17, 19), ...span(24, 8, 10), ...span(24, 44, 46), ...span('18', 29, 31), ...span('36', 29, 31)],
+      spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 31, y: 0 }, { s: 2, x: 53, y: 0 }],
+      doors: [...span(12, 8, 10), ...span(12, 30, 32), ...span(12, 52, 54), ...path(18, 17), ...path(40, 17), ...span(24, 8, 10), ...span(24, 52, 54), ...path(18, 29), ...path(40, 29)],
       // Yellow splits: side 0 leaves through Purple, side 1 through Orange.
-      shut: [span('36', 17, 19), span('18', 17, 19)], paths: [[0, 0], [1, 0], [1, 1], [2, 1]]
+      shut: [path(40, 17), path(18, 17)], paths: [[0, 0], [1, 0], [1, 1], [2, 1]]
     }
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, nine } = MAPS; delete MAPS.duo; delete MAPS.nine;
-  MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. For one to three players.', prefer: [1, 0, 2], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
-  MAPS.nine = nine; MAPS.duo = duo; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
+  MAPS.nine = nine; MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. For one to three players.', prefer: [1, 0, 2], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.duo = duo; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds']) {
-    const m = MAPS[id], side = [{ s: 3, x: 0, y: 18, from: 5, pack: .7 }, { s: 5, x: 54, y: 18, from: 5, pack: .7 }], low = [{ s: 6, x: 0, y: 30, from: 7, pack: .4 }, { s: 8, x: 54, y: 30, from: 7, pack: .4 }];
+    const m = MAPS[id], side = [{ s: 3, x: 0, y: 18, from: 5, pack: .7 }, { s: 5, x: 62, y: 18, from: 5, pack: .7 }], low = [{ s: 6, x: 0, y: 30, from: 7, pack: .4 }, { s: 8, x: 62, y: 30, from: 7, pack: .4 }];
     m.plus = id + 'Plus'; m.plus2 = id + 'All'; MAPS[m.plus] = { ...m, base: id, hp: Math.round(m.hp * 1.3), spawns: [...m.spawns, ...side], paths: [...m.paths, [3, 0], [4, 1]] };
     MAPS[m.plus2] = { ...m, base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
   }
@@ -114,20 +115,22 @@ const Sim = (() => {
     W = M.W; H = M.H; EXIT = M.exit; SLOTS = M.slots; ROOMS = M.shared ? [...SLOTS, M.shared] : SLOTS; SPAWNS = M.spawns; DOORS = M.doors; ROCK = new Array(W * H).fill(1);
     for (const s of ROOMS) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
     for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
-    // Bases stand in a bottom corner, against the trees, three tiles by three: solid ground that nobody builds on or walks through.
-    BASES = SLOTS.map((s, i) => M.group && !M.group.some(q => q[0] === i) ? null : [s.x + (s.x + s.w / 2 > W * .6 ? s.w - 3 : 0), s.y + s.h - 3]);
-    for (const b of BASES) if (b) for (let i = 0; i < 9; i++) ROCK[(b[1] + (i / 3 | 0)) * W + b[0] + i % 3] = 3;
+    // Bases stand in the trees beside their area, off the building ground: [x, y] is the corner of a clearing three tiles by three.
+    // They keep clear of the side gates and of the ways between columns, with room below for the woodcutters.
+    BASES = SLOTS.map((s, i) => M.group && !M.group.some(q => q[0] === i) ? null : [s.x + s.w / 2 > W * .6 ? s.x + s.w + 1 : s.x - 4, s.y + (s.y === 1 ? 4 : 8)]);
+    // Every opening once, as a middle point: tiles that touch belong together.
+    const left = DOORS.map(d => [...d]), gaps = []; while (left.length) { const q = [left.pop()]; for (const [x, y] of q) for (let i = left.length; i--;) if (Math.abs(left[i][0] - x) + Math.abs(left[i][1] - y) < 2) q.push(...left.splice(i, 1)); gaps.push({ q, c: [0, 1].map(k => q.reduce((a, d) => a + d[k], 0) / q.length) }); }
     // Fliers cross walls but keep to their lane, one per path: gate to door to door to exit, in straight lines with square corners.
     // They leave a door in the wall above or below going up or down, and one in a side wall going sideways, and turn once in between.
     LANES = M.lanes ||= routes(new Array(W * H).fill(0)).map(([start, ...r]) => {
-      const stops = [start]; for (const [x, y] of r) { if (!DOORS.some(q => q[0] === x && q[1] === y)) continue; const d = DOORS.filter(q => Math.abs(q[0] - x) + Math.abs(q[1] - y) < 3), c = [d.reduce((a, q) => a + q[0], 0) / d.length, d.reduce((a, q) => a + q[1], 0) / d.length], near = stops.at(-1); if (Math.hypot(near[0] - c[0], near[1] - c[1]) > 4) stops.push(c); }
+      const stops = [start]; for (const [x, y] of r) { const p = gaps.find(p => p.q.some(d => d[0] === x && d[1] === y)); if (p && stops.at(-1) !== p.c) stops.push(p.c); }
       stops.push(EXIT); const side = ([x, y]) => room(Math.round(x), Math.round(y) - 1) < 0 && room(Math.round(x), Math.round(y) + 1) < 0, l = [];
       for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i], sa = side(a), sb = side(b); if (a[0] !== b[0] && a[1] !== b[1]) { if (sa && !sb) l.push([b[0], a[1]]); else if (!sa && sb) l.push([a[0], b[1]]); else if (sa) { const x = Math.round((a[0] + b[0]) / 2); l.push([x, a[1]], [x, b[1]]); } else { const y = Math.round((a[1] + b[1]) / 2); l.push([a[0], y], [b[0], y]); } } l.push(b); }
       return l; });
-    PLANS = M.plans ||= SLOTS.map((s, i) => [...planFor(s, i), ...(M.halves?.[i] ? planFor(M.halves[i], i + SLOTS.length) : [])].filter(([x, y]) => !ROCK[y * W + x]));
+    PLANS = M.plans ||= SLOTS.map((s, i) => [...planFor(s, i), ...(M.halves?.[i] ? planFor(M.halves[i], i + SLOTS.length) : [])]);
   }
 
-  // Every player has a base in a corner of their area. Woodcutters carry logs home to it, and each load that arrives pays its owner.
+  // Every player has a base in the trees beside their area. Woodcutters carry logs home to it, and each load that arrives pays its owner.
   // One upgrade raises everything: another woodcutter, more gold a load, and more damage for every tower its owner has. That last part
   // costs more for a player who runs more areas (each). load: gold a trip. dmg: share on top. A trip takes TRIP steps.
   const TRIP = 340, BASE = [
@@ -150,7 +153,7 @@ const Sim = (() => {
   const rnd = S => { let t = S.seed = (S.seed + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const typ = (S, t) => FACTIONS[S.P[t.o].fac].towers[t.k];
   const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-  const shut = (grid, x, y) => x < 0 || y < 0 || x >= W || y >= H || (ROCK[y * W + x] & 1) || grid[y * W + x] !== 0;
+  const shut = (grid, x, y) => x < 0 || y < 0 || x >= W || y >= H || ROCK[y * W + x] === 1 || grid[y * W + x] !== 0;
 
   // Walking distance to the exit from every tile.
   function flow(grid, side, bx = -1, by = -1) {
@@ -252,7 +255,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const spare = [0, 1, 2, 3]; let n = 0; for (let i = 3; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [spare[i], spare[j]] = [spare[j], spare[i]]; } // a sort with a random order differs between browsers
     SLOTS.forEach((s, i) => {
       const mate = (o.guests || []).find(m => m.slot === i), human = (i === slot || !!mate) && !o.demo;
-      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, saves: 0, dealt: 0, passed: 0, worth: 0, was: human ? 1 : 0, left: 0, lord: null, may: null, base: 0, wood: 0, ai: !human ? { cd: rnd(S) * 2 } : null });
+      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, saves: 0, dealt: 0, passed: 0, worth: 0, was: human ? 1 : 0, left: 0, lord: null, may: null, base: 0, wood: 0, ai: !human ? { cd: HEAD + rnd(S) * 5 } : null });
     });
     S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); return S;
   }
@@ -265,7 +268,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // Returns '' when this player may build on the tile, or the reason they may not.
   function why(S, p, x, y) {
     if (x < 0 || y < 0 || x >= W || y >= H || ROCK[y * W + x] === 1) return 'Cannot build on cliffs';
-    if (ROCK[y * W + x] === 2) return 'Gates must stay clear'; if (ROCK[y * W + x] === 3) return 'A base stands here';
+    if (ROCK[y * W + x] === 2) return 'Gates must stay clear';
     const at = room(x, y); if (at < SLOTS.length && owner(S, at) !== p.id) return `This is ${SLOTS[at].n}'s area`;
     if (S.grid[y * W + x]) return 'Tile is taken';
     for (const c of S.creeps) if (!CREEPS[c.k].air && ((c.cx === x && c.cy === y) || (c.nx === x && c.ny === y))) return 'A creep is in the way';
@@ -373,21 +376,20 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (bc && (wood(S, p.id, p.base + 1) - wood(S, p.id)) * (LEVELS - L) * .6 + p.worth * .1 / (1 + BASE[p.base].dmg) > bc && p.worth > bc * 2) {
       if (p.gold >= bc) improve(S, p); else if (L % 2) return; // saves up on odd levels, spends on towers on even ones
     }
-    for (let i = 0; i < 5; i++) {
-      const open = plan.filter(([x, y]) => !S.grid[y * W + x]), n = plan.length - open.length;
-      // Swap a cheap tower in a busy spot for a specialist. Flier defense comes first, the rest once a second wall is on its way.
-      const q = Math.max(0, n - 8), want = [0, q / 8, q / 6, n / 11 + (L > 1 ? 1 : 0), L > 7 ? q / 7 : 0];
-      let k = 0; if (n >= 8) for (const i of [3, ...[4, 2, 1].sort((a, b) => fits(tw[b]) - fits(tw[a]))]) if (cnt[i] < Math.floor(want[i])) { k = i; break; }
-      if (k) {
-        if (p.gold < tw[k].cost) return;
-        const c = S.towers.filter(t => t.o === p.id && t.k === 0 && t.lv < 3).map(t => [seen(t), t]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map(a => a[1]);
-        if (c.length) { const t = c[Math.floor(rnd(S) * Math.min(3, c.length))]; sell(S, t); if (build(S, p, k, t.x, t.y)) build(S, p, 0, t.x, t.y); else cnt[k]++; continue; }
-      }
-      if (open.length && (n < 18 || p.worth / n > 18 + (n - 18) * .8)) { if (p.gold < 10) return; if (open.slice(0, 6).some(([x, y]) => !build(S, p, 0, x, y))) continue; }
-      let best = null, bv = 0;
-      for (const t of S.towers) { if (t.o !== p.id) continue; const c = upCost(S, t); if (!c) continue; const u = seen(t); if (!u && !typ(S, t).am) continue; const v = (.2 + u * .06) * fits(typ(S, t)) * (t.k ? 1.5 : 1) / Math.pow(c, .6); if (v > bv) { bv = v; best = t; } }
-      if (!best || upgrade(S, p, best)) return;
+    // One thing at a time, at the pace of a person clicking: a tower, a swap or an upgrade.
+    const open = plan.filter(([x, y]) => !S.grid[y * W + x]), up = plan.length - open.length;
+    // Swap a cheap tower in a busy spot for a specialist. Flier defense comes first, the rest once a second wall is on its way.
+    const q = Math.max(0, up - 8), want = [0, q / 8, q / 6, up / 11 + (L > 1 ? 1 : 0), L > 7 ? q / 7 : 0];
+    let k = 0; if (up >= 8) for (const i of [3, ...[4, 2, 1].sort((a, b) => fits(tw[b]) - fits(tw[a]))]) if (cnt[i] < Math.floor(want[i])) { k = i; break; }
+    if (k) {
+      if (p.gold < tw[k].cost) return;
+      const c = S.towers.filter(t => t.o === p.id && t.k === 0 && t.lv < 3).map(t => [seen(t), t]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map(a => a[1]);
+      if (c.length) { const t = c[Math.floor(rnd(S) * Math.min(3, c.length))]; sell(S, t); if (build(S, p, k, t.x, t.y)) build(S, p, 0, t.x, t.y); return; }
     }
+    if (open.length && (up < 18 || p.worth / up > 18 + (up - 18) * .8)) { if (p.gold < 10) return; if (open.slice(0, 6).some(([x, y]) => !build(S, p, 0, x, y))) return; }
+    let best = null, bv = 0;
+    for (const t of S.towers) { if (t.o !== p.id) continue; const c = upCost(S, t); if (!c) continue; const u = seen(t); if (!u && !typ(S, t).am) continue; const v = (.2 + u * .06) * fits(typ(S, t)) * (t.k ? 1.5 : 1) / Math.pow(c, .6); if (v > bv) { bv = v; best = t; } }
+    if (best) upgrade(S, p, best);
   }
 
   function step(S, dt) {
@@ -396,7 +398,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (S.queue.length) S.queue = S.queue.filter(q => q.t > S.t || (spawn(S, q), false));
     if (S.rush && !S.creeps.length && !S.queue.length) S.rush = 0;
     for (const p of S.P) for (let j = cutters(S, p.id); j--;) if (!trip(S, p.id, j)) { const n = BASE[p.base].load; p.wood += n; purse(S, p.id).gold += n; fx(S, { f: 'wood', x: BASES[p.id][0] + 1, y: BASES[p.id][1], o: owner(S, p.id), g: n, l: 1.1, m: 1.1 }); }
-    for (const p of S.P) if (p.ai) { p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = 1.5 + rnd(S); think(S, p); } }
+    for (const p of S.P) if (p.ai) { p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = .8 + rnd(S) * .8; think(S, p); } }
     const byId = new Map();
     for (const c of S.creeps) {
       const s = CREEPS[c.k]; byId.set(c.id, c); c.px = c.x; c.py = c.y;
