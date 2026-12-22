@@ -3,11 +3,12 @@
   let { W, H, SLOTS } = Sim; // these follow the chosen map, see useMap()
   const cv = $('cv'), g = cv.getContext('2d'), DT = 1 / 20;
   const store = { get(k) { try { return localStorage.getItem('rimewall.' + k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('rimewall.' + k) : localStorage.setItem('rimewall.' + k, v); } catch { } } };
-  const opt = Object.assign({ fac: 0, map: 'trio', path: false, team: true, slot: 0, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true });
+  const opt = Object.assign({ fac: 0, map: 'thirds', path: false, team: true, slot: 0, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); if (opt.v !== 7) { opt.v = 7; opt.map = 'thirds'; opt.slot = 1; } // the map to test now
   const BUILD = +document.documentElement.dataset.build;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
+  const tint = o => SLOTS[Sim.owner(S, o)].col; // one colour per player, over everything they run
   const ours = t => Sim.owner(S, t.o) === seat; // built by you, or in an area you bought
   // Every order goes through act(). Alone or as host it runs now; a guest checks it, then sends it to the host.
   function act(o) {
@@ -57,9 +58,12 @@
   const wide = () => fit >= 26 * dpr;
   function zoomAt(f, px, py) { const x = (px - ox) / c, y = (py - oy) / c, z = Math.max(fit, Math.min(64 * dpr, c * f)); cam.z = z; cam.x = x - (px - cv.width / 2) / z; cam.y = y - (py - cv.height / 2) / z; camera(); }
   function sprite(f, k, lv, o, part = 0) {
-    const id = f + '/' + k + '/' + lv + '/' + o + '/' + part; if (sprites[id]) return sprites[id];
-    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, SLOTS[o].col, part); return sprites[id] = s;
+    const id = f + '/' + k + '/' + lv + '/' + tint(o) + '/' + part; if (sprites[id]) return sprites[id];
+    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, tint(o), part); return sprites[id] = Art.relief(s);
   }
+
+  // Creeps are drawn once per step of their walk and kept, which leaves time for the shading. A cycle is 24 pictures.
+  function walker(k, t) { const i = Math.floor(mod(t / 2.094) * 24), id = 'c' + k + '/' + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'), z = Math.ceil(c * 2.4 * Math.max(1, Art.SIZE[k] * .8)); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .6); q.scale(c * .82, c * .82); Art.creep(q, k, i / 24 * 2.094); return sprites[id] = Art.relief(s); }
 
   // ---- time of day and weather, by level: [level, tint, darkness, snowfall, aurora] ----
   const SKY = [[0, [255, 255, 255, 0], 0, .25, 0], [5, [255, 240, 215, .05], 0, .3, 0], [8, [255, 140, 60, .2], .1, .3, 0], [11, [40, 60, 140, .07], .42, .3, 1], [15, [40, 60, 140, .07], .42, .5, .8], [18, [255, 150, 170, .15], .1, .4, 0], [21, [225, 238, 245, .22], .04, 1.6, 0], [24, [50, 60, 110, .1], .36, 1.2, .3], [27, [25, 30, 110, .08], .46, .5, 1], [30, [150, 10, 25, .13], .42, 1.1, .2]];
@@ -95,12 +99,12 @@
 
   // ---- builders: one per player. The rules place a tower at once; here its builder walks over and raises it. ----
   let known = new Map(), rising = new Map(), crew = [], puffs = [];
-  function foremen(fresh) { known = new Map(S.towers.map(t => [t.id, t.lv])); rising = new Map(); puffs = []; seenHp = new Map(); prints = []; bodies = []; hurtT = 0; crew = S.P.map((p, i) => p.lord != null ? null : { x: SLOTS[i].x + SLOTS[i].w / 2, y: SLOTS[i].y + SLOTS[i].h / 2, q: [], w: 0, f: 1 }); }
+  function foremen(fresh) { known = new Map(S.towers.map(t => [t.id, t.lv])); rising = new Map(); puffs = []; seenHp = new Map(); shotAt.clear(); prints = []; bodies = []; hurtT = 0; crew = S.P.map((p, i) => p.lord != null ? null : { x: SLOTS[i].x + SLOTS[i].w / 2, y: SLOTS[i].y + SLOTS[i].h / 2, q: [], w: 0, f: 1 }); }
   function burst(x, y, col, n = 9) { if (puffs.length < 200) for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = .6 + Math.random() * 1.6; puffs.push({ x, y, u: Math.cos(a) * v, v: Math.sin(a) * v - .8, l: .7, col }); } }
-  // With nothing to raise, a builder walks its rounds: to one of its towers, a few taps with the hammer, on to the next.
+  // With nothing to raise, a builder walks its rounds: to one of its towers, a pause to look at it, on to the next. The hammer only swings when something is really being built.
   function stroll(b, i, dt) {
-    b.go = 0; if (calm) return; if (b.rest > 0) { b.rest -= dt; b.w = b.tap && b.rest > .5 ? 1 : 0; return; }
-    if (!b.to) { const mine = S.towers.filter(t => Sim.owner(S, t.o) === i), t = mine[Math.floor(Math.random() * mine.length)], s = SLOTS[i]; b.tap = !!t; b.to = t ? [t.x - .62, t.y + .12] : [s.x + 1 + Math.random() * (s.w - 2), s.y + 1 + Math.random() * (s.h - 2)]; }
+    b.go = 0; if (calm) return; if (b.rest > 0) { b.rest -= dt; return; }
+    if (!b.to) { const mine = S.towers.filter(t => Sim.owner(S, t.o) === i), t = mine[Math.floor(Math.random() * mine.length)], s = SLOTS[i]; b.to = t ? [t.x - .62, t.y + .12] : [s.x + 1 + Math.random() * (s.w - 2), s.y + 1 + Math.random() * (s.h - 2)]; }
     const dx = b.to[0] - b.x, dy = b.to[1] - b.y, l = Math.hypot(dx, dy), v = 3.2 * dt; b.f = dx < 0 ? -1 : 1; if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; } else { b.to = null; b.f = 1; b.rest = 1 + Math.random() * 1.6; }
   }
   function labour(dt) {
@@ -121,6 +125,8 @@
   }
 
   // ---- small life: tracks in the snow, falling creeps, swirling gates, townsfolk, ravens. Drawing only, the rules never see it. ----
+  // A tower has just fired when its reload time jumps up. The rules stop that clock between levels, so it is timed here.
+  const shotAt = new Map(); function recoil(o) { let s = shotAt.get(o.id); if (!s) shotAt.set(o.id, s = { cd: o.cd, t: -9 }); if (o.cd > s.cd + .2 && S.creeps.length) s.t = clock; s.cd = o.cd; return Math.max(0, 1 - Math.max(0, clock - s.t) / .25); }
   let hurtT = 0, drawn = 0, seenHp = new Map(), prints = [], bodies = [], printT = 0, shake = 0;
   function tracks() {
     if (calm) return; if (Math.abs(clock - printT) > .22) { printT = clock; for (const k of S.creeps) if (!CREEPS[k.k].air && prints.length < 700) prints.push([k.x + Math.sin(k.id * 7 + clock * 8) * .1, k.y + .24, clock, CREEPS[k.k].boss ? 2 : 1]); while (prints.length && clock - prints[0][2] > 5) prints.shift(); }
@@ -157,7 +163,8 @@
     const gh = playing && pick >= 0 && hover && mineAt(...hover) ? hover : null, key = S.nid + ':' + S.towers.length + ':' + (gh || '');
     if (key !== routeKey) { routeKey = key; routePts = Sim.routes(S.grid, gh ? gh[0] : -1, gh ? gh[1] : -1); }
     if (routePts && (gh || opt.path || !playing)) { const off = (clock * 1.4) % 1, seen = new Set(); routePts.forEach((r, n) => { g.fillStyle = gh ? '#d2323a4d' : '#4f757e38'; for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1], k = a + '>' + b; if (seen.has(k)) continue; seen.add(k); const q = P(a[0] + (b[0] - a[0]) * off, a[1] + (b[1] - a[1]) * off); g.beginPath(); g.arc(q[0], q[1], c * .08, 0, 7); g.fill(); } }); }
-    if (playing && pick >= 0) SLOTS.forEach((s, i) => { if (Sim.owner(S, i) === seat) corners(s); });
+    if (gh && Sim.typ(S, { o: seat, k: pick }).air) flyLanes(); // where fliers will pass
+    if (playing) SLOTS.forEach((s, i) => { const o = Sim.owner(S, i); if (o === seat) corners(s); if (S.P[o].human) sign(s, o === seat ? 'Yours' : SLOTS[o].n, SLOTS[o].col); });
     const s = S.towers.find(t => t.id === (sel || (hover && !drag ? towerAt(hover) : 0)));
     if (s) { const T = Sim.typ(S, s); ring(s.x, s.y, T.r + (s.lv - 1) * Sim.REACH, RED, '#d2323a1c'); if (eye && s.lv < Sim.MAXLV) { g.setLineDash([c * .3, c * .2]); ring(s.x, s.y, T.r + s.lv * Sim.REACH, '#2f9e4a'); g.setLineDash([]); } if (T.buff) ring(s.x, s.y, 2.01, '#3f8a50'); }
     drawn++; tracks(); const items = [];
@@ -169,10 +176,10 @@
       if (kind === 2) { const q = P(o.x, o.y), lift = o.go ? Math.abs(Math.sin(clock * 10)) * .12 : 0; g.save(); g.translate(q[0], q[1] - lift * c); g.scale(c * 1.3 * o.f, c * 1.3); Art.builder(g, S.P[crew.indexOf(o)].fac, clock, o.w, SLOTS[crew.indexOf(o)].col); g.restore(); continue; }
       if (!kind) {
         const r = rising.get(o.id); if (r && !r.up) {
-          const q = P(o.x, o.y), im = sprite(S.P[o.o].fac, o.k, o.lv, o.o); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.site(g, r.p, SLOTS[o.o].col); g.restore();
+          const q = P(o.x, o.y), im = sprite(S.P[o.o].fac, o.k, o.lv, o.o); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.site(g, r.p, tint(o.o)); g.restore();
           if (r.p > 0) { const top = im.height * (.86 - .86 * r.p), hh = im.height * .86 - top; if (hh > 1) g.drawImage(im, 0, top, im.width, hh, q[0] - im.width / 2, q[1] - im.height * .7 + top, im.width, hh); } continue;
         }
-        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), T = Sim.typ(S, o), kick = o.cd > 0 ? Math.max(0, 1 - (T.cd - o.cd) / .28) : 0, i = o.id;
+        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id;
         g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
         g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
@@ -180,7 +187,7 @@
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
-        g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if ((o.x - o.px) < -.001) g.scale(-1, 1); if (!calm && !f.air) g.rotate(beat * .07); const hit = Math.max(0, 1 - (clock - v.t) / .14); if (hit) g.scale(1 + hit * .12, 1 - hit * .12); Art.creep(g, o.k, clock + o.id * .37); g.restore(); if (hit) { g.globalAlpha = hit * .55; Art.disc(g, '#fff', q[0], q[1] - (lift + hop + .08) * c, c * .26 * z); g.globalAlpha = 1; }
+        g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if ((o.x - o.px) < -.001) g.scale(-1, 1); if (!calm && !f.air) g.rotate(beat * .07); const hit = Math.max(0, 1 - (clock - v.t) / .14); if (hit) g.scale(1 + hit * .12, 1 - hit * .12); { const im = walker(o.k, clock + o.id * .37), z = 1 / (c * .82); g.scale(z, z); g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit) { g.globalAlpha = hit * .55; Art.disc(g, '#fff', q[0], q[1] - (lift + hop + .08) * c, c * .26 * z); g.globalAlpha = 1; }
         const top = q[1] - (lift + .48 * z) * c, bw = c * .62 * Math.min(1.5, z);
         if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
         if (o.hp < o.mx) { g.fillStyle = '#16302f'; g.fillRect(q[0] - bw / 2 - 1, top - c * .05 - 1, bw + 2, c * .1 + 2); g.fillStyle = o.hp > o.mx * .4 ? '#6fbf5a' : RED; g.fillRect(q[0] - bw / 2, top - c * .05, bw * Math.max(0, o.hp / o.mx), c * .1); }
@@ -206,15 +213,17 @@
       g.globalAlpha = .75; const im = sprite(p.fac, pick, 1, seat); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1;
     }
   }
+  function flyLanes() { const soon = [1, 2].some(i => S.level + i <= Sim.LEVELS && CREEPS[Sim.levelInfo(S, S.level + i).k].air), big = FACTIONS[me().fac].towers[pick].am; if (!soon && !big) return; g.save(); g.setLineDash([c * .5, c * .35]); g.lineDashOffset = -clock * c; Sim.LANES.forEach((l, i) => { const s = Sim.SPAWNS[MAPS[S.map].paths[i][0]]; if (S.level + 2 < (s.from || 0)) return; Art.line(g, '#2f7de066', c * .14, ...[[s.x, s.y], ...l].flatMap(p => P(...p))); }); g.restore(); }
   // Four small marks around the area you may build in.
-  function corners(s) { const l = c * .8; for (const [x, y, a, b] of [[0, 0, 1, 1], [s.w, 0, -1, 1], [0, s.h, 1, -1], [s.w, s.h, -1, -1]]) { const q = P(s.x + x - .5, s.y + y - .5); Art.line(g, s.col, c * .12, q[0] + a * l, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * l); } }
+  function sign(s, t, col) { const q = P(s.x + s.w - .75, s.y - .1), h = Math.max(11 * dpr, c * .5); g.font = `800 ${h}px "Alegreya Sans",sans-serif`; g.textAlign = 'right'; const w = g.measureText(t).width + h * .9; g.fillStyle = col; g.fillRect(q[0] - w, q[1] - h * .72, w, h * 1.4); g.fillStyle = '#fff'; g.strokeStyle = '#0008'; g.lineWidth = h * .16; g.strokeText(t, q[0] - h * .45, q[1] + h * .33); g.fillText(t, q[0] - h * .45, q[1] + h * .33); }
+  function corners(s) { const l = c * .8; for (const [x, y, a, b] of [[0, 0, 1, 1], [s.w, 0, -1, 1], [0, s.h, 1, -1], [s.w, s.h, -1, -1]]) { const q = P(s.x + x - .5, s.y + y - .5); Art.line(g, SLOTS[seat].col, c * .14, q[0] + a * l, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * c * .1, q[0] + a * c * .1, q[1] + b * l); } }
   const ring2 = (q, r, col, lift) => { g.strokeStyle = col; g.lineWidth = c * .07; g.beginPath(); g.ellipse(q[0], q[1] + (.24 - lift) * c, r * c, r * c * .4, 0, 0, 7); g.stroke(); };
   function label(t, x, y, col, z) { g.font = `800 ${c * z}px "Alegreya Sans",sans-serif`; g.textAlign = 'center'; g.lineWidth = c * .1; g.strokeStyle = '#ffffffdd'; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
   function mini(m) {
     const q = m.getContext('2d'), z = 8; if (m.width !== W * z) { m.width = W * z; m.height = H * z; }
     q.fillStyle = '#5d7d80'; q.fillRect(0, 0, W * z, H * z);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (Sim.ROCK[y * W + x] !== 1) { q.fillStyle = '#eef3f1'; q.fillRect(x * z, y * z, z, z); }
-    for (const t of S.towers) { q.fillStyle = SLOTS[t.o].col; q.fillRect(t.x * z + 1, t.y * z + 1, z - 2, z - 2); }
+    for (const t of S.towers) { q.fillStyle = tint(t.o); q.fillRect(t.x * z + 1, t.y * z + 1, z - 2, z - 2); }
     q.fillStyle = '#16302f'; for (const k of S.creeps) { q.beginPath(); q.arc(k.x * z + 4, k.y * z + 4, CREEPS[k.k].boss ? 7 : 4, 0, 7); q.fill(); }
     q.strokeStyle = RED; q.lineWidth = 3; q.strokeRect((-ox / c + .5) * z, (-oy / c + .5) * z, cv.width / c * z, cv.height / c * z);
   }
@@ -235,27 +244,29 @@
     $('rows').innerHTML = S.P.map((q, i) => `<button class="p" data-l="${i}" style="--s:${SLOTS[i].col}" title="${SLOTS[i].d} The number after the name is how many creeps are there."><b></b><em></em></button>`).join(''); dps = [];
     $('mini').onpointerdown = e => { const r = $('mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (c <= fit * 1.02) cam.z = near(); cam.x = x; cam.y = y; camera(); };
   }
+  // Said once, large, at the start and on joining: which colour you are and what you run.
+  function welcome() { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n), b = $('banner'); b.innerHTML = `<small>You are</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${SLOTS[seat].n}</strong><span>${l.length > 1 ? `You build in ${l.length} areas: ${l.join(', ')}. They are marked “Yours”.` : 'Build in the area marked “Yours”.'} Computers never build there.</span>`; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 6500); }
   let wv = -1; function waves() { wv = S.level;
     // On the build buttons: how each tower does against the next level.
     const nx = S.level < Sim.LEVELS ? Sim.levelInfo(S, S.level + 1).k : -1; document.querySelectorAll('[data-b] .vs').forEach((e, i) => { const T = FACTIONS[me().fac].towers[i], q = CREEPS[nx], v = !q ? 1 : q.air && !T.air ? 0 : Sim.versus(T, nx); e.textContent = v > 1 ? '▲' : v === 0 ? '✕' : v < 1 ? '▼' : ''; e.className = 'vs' + (v > 1 ? ' up' : v < 1 ? ' dn' : ''); });
     document.querySelectorAll('.wv').forEach((e, i) => { const n = S.level + 1 + i, on = n <= Sim.LEVELS; e.style.visibility = on ? '' : 'hidden'; if (!on) return; const k = Sim.levelInfo(S, n).k; Art.icon(e.firstChild, q => { q.translate(0, -.08); Art.creep(q, k, 0); }, 1.45 / Art.SIZE[k] * (k ? 1 : 1.25)); const q = CREEPS[k]; e.children[1].textContent = `${n}: ${q.n}`; e.dataset.w = n; e.lastChild.innerHTML = (q.air ? '<i>Flies</i>' : q.boss ? '<i class="bo">Boss</i>' : '') + q.weak.map(e => gem(e)).join('') + q.res.map(e => gem(e, 1)).join(''); }); }
   // ---- level banner ----
-  let told = 0, bannerT; function banner() {
+  let met = new Set(), told = 0, bannerT; function banner() {
     const k = CREEPS[Sim.levelInfo(S, S.level).k], b = $('banner'); b.innerHTML = `<small>${S.level === Sim.LEVELS ? 'The last level' : 'Level ' + S.level}</small><strong>${k.n}</strong><span>${k.weak.length ? 'Weak to ' + names(k.weak) : ''}${k.res.length ? ' · Resists ' + names(k.res) : ''}</span>`;
     b.className = 'on' + (k.boss ? ' boss' : ''); clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, k.boss ? 4600 : 3000); if (k.boss) { beep(70, 1.6, 'sawtooth', .07, 42); setTimeout(() => beep(98, 1.4, 'sawtooth', .05, 55), 260); } else beep(196, .5, 'triangle', .05, 147);
   }
   function hud() {
     const p = me(); if (wv !== S.level) waves();
     if (S.level !== told) { if (playing && S.level > told && S.level) { banner(); const k = Sim.SPAWNS.filter(s => s.from === S.level + 1); if (k.length) setTimeout(() => toast('Side gates open next level: ' + [...new Set(k.map(s => SLOTS[s.s].n))].join(' and ')), 3200); } told = S.level; } $('gold').textContent = $('gold2').textContent = money(p.gold); const bonus = n => S.P.reduce((a, p) => a + (Sim.owner(S, p.id) === seat ? 10 + 2 * n + Sim.extra(p.id, n) : 0), 0); $('inc').textContent = S.level < Sim.LEVELS ? `+${bonus(S.level + 1)} next level` : 'last level';
-    $('score').innerHTML = `<span class="${S.lives <= 10 ? 'low' : ''}">Lives<b>${S.lives}</b></span><span>Level<b>${S.level}/${Sim.LEVELS}</b></span><span>${mmss(S.t)}</span>`;
+    $('score').innerHTML = `${playing ? `<span id="who" style="--s:${SLOTS[seat].col}">You are ${SLOTS[seat].n}</span>` : ''}<span class="${S.lives <= 10 ? 'low' : ''}">Lives<b>${S.lives}</b></span><span>Level<b>${S.level}/${Sim.LEVELS}</b></span><span>${mmss(S.t)}</span>`;
     document.querySelectorAll('[data-b]').forEach((e, i) => { e.classList.toggle('on', pick === i); e.classList.toggle('no', p.gold < FACTIONS[p.fac].towers[i].cost); });
     $('callN').textContent = S.level >= Sim.LEVELS ? 'Last level' : `Level ${S.level + 1} in ${Math.ceil(Math.max(0, S.next))}s`; const early = S.level ? Math.round(Math.ceil(Math.max(0, S.next)) * (.3 + (S.level + 1) * .04)) : 0; $('callG').textContent = S.level >= Sim.LEVELS ? '0' : early; $('callG').style.visibility = early ? '' : 'hidden'; const stack = S.level && S.level < Sim.LEVELS && S.next > 0 && (S.creeps.length || S.queue.length) ? S.rush + 1 : 0; $('callR').textContent = stack ? `+${Math.round(stack * Sim.RUSH * 100)}% health` : '';
     const inRoom = new Array(Sim.ROOMS.length).fill(0); for (const k of S.creeps) inRoom[k.at]++;
-    meter(inRoom);
+    meter(inRoom); if (playing) inRoom.forEach((n, i) => { if (n && !met.has(i) && i < SLOTS.length && Sim.owner(S, i) === seat && !Sim.SPAWNS.some(s => s.s === i && !s.from)) { met.add(i); toast(`Creeps have reached your ${SLOTS[i].n} area`); } });
     if ($('mini').offsetParent) mini($('mini'));
     const v = view >= 0 && Sim.owner(S, view) !== seat ? view : -1, sale = v >= 0 && Sim.buyable(S, seat, v), tk = playing ? 'v' + v + sale : 'demo';
     if ($('tag').dataset.k !== tk) { $('tag').dataset.k = tk; $('tag').hidden = playing && v < 0; $('tag').innerHTML = !playing ? 'Computer team' : v < 0 ? '' : `${SLOTS[v].n}, ${FACTIONS[S.P[v].fac].name} <button id="give">Give 50 gold</button>${sale ? '<button id="buy"></button>' : ''}`; if ($('buy')) $('buy').onclick = () => { const e = act({ a: 'buy', to: v }); toast(e || `${SLOTS[v].n}’s area, towers and income are yours`, e ? 1 : 0); routeKey = ''; hud(); }; if ($('give')) $('give').onclick = () => { const n = Math.min(50, Math.floor(me().gold)), e = act({ a: 'give', to: v }); toast(e || `Gave ${SLOTS[v].n} ${n} gold`, e ? 1 : 0); hud(); }; }
-    if ($('buy') && sale) { const n = Sim.price(S, v); $('buy').textContent = `Buy out for ${money(n)}`; $('buy').disabled = p.gold < n; }
+    if ($('buy') && sale) { const n = Sim.price(S, v); $('buy').textContent = n ? `Take over for ${money(n)} gold` : 'Take over, free'; $('buy').disabled = p.gold < n; }
     info(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
   }
   // ---- tower details: a tip that follows the pointer, and a small card beside the tower you clicked ----
@@ -300,11 +311,11 @@
   const rate = i => { const a = dps[0], t = a ? S.t - a[0] : 0; return t > .5 ? Math.max(0, S.P[i].dealt - a[1][i]) / t : 0; };
   function meter(inRoom) {
     if (dps.length && dps[dps.length - 1][0] > S.t) dps = []; if (!dps.length || S.t - dps[dps.length - 1][0] >= .5) dps.push([S.t, S.P.map(p => p.dealt)]); while (dps.length > 1 && S.t - dps[1][0] >= 10) dps.shift();
-    const [name, f] = MODES[opt.mode] || MODES[0], v = S.P.map(f), top = Math.max(...v, 1), sum = v.reduce((a, b) => a + b, 0) || 1, rank = v.map((n, i) => [n, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => a[1]);
-    $('mode').textContent = name; $('sum').textContent = short(v.reduce((a, b) => a + b, 0));
+    const [name, f] = MODES[opt.mode] || MODES[0], own = i => playing ? Sim.owner(S, i) : i, v = S.P.map(() => 0); S.P.forEach((p, i) => { v[own(i)] += f(p, i); }); const top = Math.max(...v, 1), sum = v.reduce((a, b) => a + b, 0) || 1, heads = new Array(S.P.length).fill(0), rank = v.map((n, i) => [n, i]).filter(([, i]) => own(i) === i).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => a[1]);
+    inRoom.forEach((n, i) => { if (i < S.P.length) heads[own(i)] += n; }); $('mode').textContent = name; $('sum').textContent = short(v.reduce((a, b) => a + b, 0));
     document.querySelectorAll('[data-l]').forEach((e, i) => {
-      const q = S.P[i], lord = q.lord, at = rank.indexOf(i); e.className = 'p' + (playing && i === seat ? ' me' : '') + (inRoom[i] ? ' hot' : '') + (view === i ? ' look' : ''); e.style.order = at; e.style.setProperty('--w', Math.round(v[i] / top * 100) + '%');
-      e.children[0].textContent = `${at + 1}. ${SLOTS[i].n}` + (!playing ? '' : i === seat ? ' (you)' : lord === seat ? ' (yours)' : lord != null ? ` (${SLOTS[lord].n}’s)` : q.human ? ' (friend)' : '') + (inRoom[i] ? ` · ${inRoom[i]}` : '');
+      const q = S.P[i], at = rank.indexOf(i); e.hidden = at < 0; if (at < 0) return; e.className = 'p' + (playing && i === seat ? ' me' : '') + (heads[i] ? ' hot' : '') + (view === i ? ' look' : ''); e.style.order = at; e.style.setProperty('--w', Math.round(v[i] / top * 100) + '%');
+      e.children[0].textContent = `${at + 1}. ${SLOTS[i].n}` + (!playing ? '' : i === seat ? ' (you)' : q.human ? ' (friend)' : ' (computer)') + (heads[i] ? ` · ${heads[i]}` : '');
       e.children[1].textContent = `${short(v[i])}  ${Math.round(v[i] / sum * 100)}%`;
     });
   }
@@ -341,24 +352,27 @@
     const own = ours(t), T = Sim.typ(S, t), up = Sim.upCost(S, t), key = [t.id, t.lv, t.md, t.b, me().gold >= up].join();
     if (key !== infoKey) {
       infoKey = key; b.hidden = false;
-      b.innerHTML = `<h3>${T.n}, level ${t.lv}</h3>${own ? '' : `<p>${SLOTS[t.o].n}’s tower</p>`}${own && up ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, t.b, own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p>` +
-        (own ? `<div class="btns"><button id="iU" ${up && me().gold >= up ? '' : 'disabled'}>${up ? 'Upgrade ' + money(up) + ' (U)' : 'Fully upgraded'}</button><button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS">Sell ${money(Sim.refund(t))} (X)</button></div>` : '');
-      b.querySelectorAll('.ba canvas').forEach((e, i) => Art.icon(e, q => { q.translate(0, .12); Art.tower(q, S.P[t.o].fac, t.k, t.lv + i, SLOTS[t.o].col); }, .74)); eye = false;
-      if (own) { $('iU').onpointerenter = () => { eye = true; }; $('iU').onpointerleave = () => { eye = false; }; $('iU').onclick = up_; $('iS').onclick = sell_; $('iM').onclick = () => { act({ a: 'aim', id: t.id }); info(); }; }
+      // The buttons come first and the card keeps its corner, so nothing below can push them out from under the pointer.
+      b.innerHTML = `<h3>${T.n}, level ${t.lv}</h3>${own ? '' : `<p>${SLOTS[t.o].n}’s tower</p>`}` + (own ? `<div class="btns"><button id="iU" ${up && me().gold >= up ? '' : 'disabled'}>${up ? 'Upgrade ' + money(up) + ' (U)' : 'Fully upgraded'}</button><button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS"></button></div>` : '') +
+        `<div class="more">${own && up ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, t.b, own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p></div>`; if (own) sellText(t);
+      b.querySelectorAll('.ba canvas').forEach((e, i) => Art.icon(e, q => { q.translate(0, .12); Art.tower(q, S.P[t.o].fac, t.k, t.lv + i, tint(t.o)); }, .74)); eye = false;
+      if (own) { $('iU').onpointerenter = () => { eye = true; }; $('iU').onpointerleave = () => { eye = false; }; $('iU').onclick = up_; $('iS').onclick = () => sell_(1); $('iM').onclick = () => { act({ a: 'aim', id: t.id }); info(); }; }
     }
     $('dealt').textContent = money(t.dealt); anchor();
   }
   // Keep the card beside its tower while the camera moves. On phones it sits at the bottom instead.
   function anchor() {
     const b = $('info'), t = !b.hidden && S.towers.find(t => t.id === sel); if (!t) return; if (innerWidth <= 620) { b.style.transform = ''; return; }
-    const q = P(t.x, t.y), x = q[0] / dpr, y = q[1] / dpr, r = c / dpr, w = b.offsetWidth, h = b.offsetHeight, sw = cv.width / dpr, sh = cv.height / dpr;
-    b.style.transform = `translate(${Math.max(6, Math.min(sw - w - 6, x + r + w > sw ? x - r - w : x + r))}px,${Math.max(6, Math.min(sh - h - 6, y - h / 2))}px)`;
+    const q = P(t.x, t.y), x = q[0] / dpr, y = q[1] / dpr, r = c / dpr, w = b.offsetWidth, h = 340, sw = cv.width / dpr, sh = cv.height / dpr;
+    b.style.transform = `translate(${Math.max(6, Math.min(sw - w - 6, x + r + w > sw ? x - r - w : x + r))}px,${Math.max(6, Math.min(sh - h - 6, y - 70))}px)`;
   }
-  function up_() { const id = sel || (hover ? towerAt(hover) : 0), t = S.towers.find(t => t.id === id); if (!t) return; const e = act({ a: 'up', id: t.id }); e ? toast(e) : beep(520, .14, 'triangle', .06, 880); hud(); }
-  let sure = null; // a costly tower takes a second press
-  function sell_() { const t = S.towers.find(t => t.id === sel); if (!t || !ours(t)) return;
-    if (t.spent >= 100 && !(sure && sure[0] === t.id && performance.now() - sure[1] < 2500)) { sure = [t.id, performance.now()]; toast(`Sell this for ${money(Sim.refund(t))}? Press again to sell`); return; }
-    burst(t.x, t.y, '#a98a6e', 12); act({ a: 'sell', id: t.id }); sel = 0; routeKey = ''; beep(400, .12, 'triangle', .05, 220); hud(); }
+  let upAt = -1e9; function up_() { const id = sel || (hover ? towerAt(hover) : 0), t = S.towers.find(t => t.id === id); if (!t) return; upAt = performance.now(); sure = null; const e = act({ a: 'up', id: t.id }); e ? toast(e) : beep(520, .14, 'triangle', .06, 880); hud(); }
+  // Selling by button always takes two presses, and none counts right after an upgrade. The X key asks twice for anything beyond a plain cheap tower.
+  let sure = null; const sureOf = t => sure && sure[0] === t.id && performance.now() - sure[1] < 2500;
+  function sellText(t) { const b = $('iS'); if (!b) return; const y = sureOf(t); b.textContent = y ? `Sure? +${money(Sim.refund(t))}` : `Sell ${money(Sim.refund(t))} (X)`; b.classList.toggle('sure', !!y); }
+  function sell_(button) { const t = S.towers.find(t => t.id === sel); if (!t || !ours(t) || performance.now() - upAt < 600) return;
+    if ((button || t.lv > 1 || t.spent >= 100) && !sureOf(t)) { sure = [t.id, performance.now()]; sellText(t); toast(`Sell this for ${money(Sim.refund(t))}? Press again to sell`); setTimeout(() => { if (sel === t.id) sellText(t); }, 2600); return; }
+    burst(t.x, t.y, '#a98a6e', 12); act({ a: 'sell', id: t.id }); sel = 0; sure = null; routeKey = ''; beep(400, .12, 'triangle', .05, 220); hud(); }
   function coach() {
     const mine = playing ? S.towers.filter(t => t.o === seat) : [], n = mine.length; let m = '';
     if (playing && !S.over && opt.seen < 2) {
@@ -406,7 +420,7 @@
   const pause = v => { paused = v; $('bPause').textContent = v ? 'Play' : 'Pause'; };
   $('bPause').onclick = () => { if (!playing || S.over) return; if (Net.role === 'guest') Net.ask({ p: !paused }); else { pause(!paused); Net.flush(true); } };
   $('bSpeed').onclick = () => { const v = speed === 3 ? 1 : speed + 1; if (Net.role === 'guest') Net.ask({ sp: v }); else setSpeed(v); };
-  $('bOpt').onclick = e => { e.stopPropagation(); $('opts').hidden = !$('opts').hidden; $('bOpt').setAttribute('aria-expanded', !$('opts').hidden); };
+  $('bOpt').onclick = e => { e.stopPropagation(); sendable(); $('opts').hidden = !$('opts').hidden; $('bOpt').setAttribute('aria-expanded', !$('opts').hidden); };
   addEventListener('pointerdown', e => { if (!e.target.closest('#opts,#bOpt')) { $('opts').hidden = true; $('bOpt').setAttribute('aria-expanded', false); } });
   $('bNext').onclick = () => { if (!opt.music) $('bMusic').click(); Music.next(); }; $('bLog').onclick = () => copyLog($('bLog'));
   Music.first(Math.floor(Math.random() * 6)); Music.onsong(n => { $('song').textContent = 'Now playing: ' + n; if (playing) toast('♪ ' + n, 0); });
@@ -430,7 +444,7 @@
     if (e.key === 'Enter' && !e.target.closest('button,input') && $('inv').hidden && (playing || together())) { e.preventDefault(); openChat(); return; }
     if (e.key === 'Escape' && !$('end').hidden) { showMap(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || !playing) return; const k = e.key.toUpperCase(); if (S.over && !MOVE[k] && k !== 'Z') return;
-    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') sell_(); else if (k === 'B') $('bMusic').click(); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; hud(); }
+    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; hud(); }
     else if (MOVE[k]) held.add(k); else if (k === 'P') $('bPath').click(); else if (k === 'T') $('bTeam').click(); else return;
     e.preventDefault();
   });
@@ -441,22 +455,22 @@
   const keep = () => store.set('opt4', JSON.stringify(opt));
   // Switching maps redraws the position picker and the demo behind the menu.
   let shown = '';
-  function pickMap(id) { opt.map = Object.hasOwn(MAPS, id) ? id : 'trio'; const L = MAPS[opt.map]; if (!L.slots[opt.slot] || shown) opt.slot = L.prefer[0]; menu(); invite(); }
+  function pickMap(id) { opt.map = Object.hasOwn(MAPS, id) ? id : 'thirds'; const L = MAPS[opt.map]; if (!L.slots[opt.slot] || shown) opt.slot = L.prefer[0]; menu(); invite(); }
   function opts() {
-    const L = MAPS[opt.map] || MAPS[opt.map = 'trio'], SLOTS = L.slots; if (!L.prefer.includes(opt.slot)) opt.slot = L.prefer[0];
+    const L = MAPS[opt.map] || MAPS[opt.map = 'thirds'], SLOTS = L.slots; if (!L.prefer.includes(opt.slot)) opt.slot = L.prefer[0];
     if (shown !== opt.map) { shown = opt.map; $('slots').className = L.base || opt.map; $('slots').innerHTML = L.group ? L.group.map(q => `<button data-p="${q[0]}" style="--s:${SLOTS[q[0]].col}">${q.map(i => SLOTS[i].n).join('<br>')}</button>`).join('') : SLOTS.map((s, i) => `<button data-p="${i}" style="--s:${s.col}">${s.n}</button>`).join(''); }
-    $('maps').innerHTML = Object.entries(MAPS).filter(([, m]) => !m.base).map(([k, m]) => `<button data-m="${k}" class="${(L.base || opt.map) === k ? 'on2' : ''}">${m.name}</button>`).join(''); $('mapNote').textContent = L.d; $('bSide').hidden = !L.plus && !L.base; $('bSide').setAttribute('aria-pressed', !!L.base);
+    $('maps').innerHTML = Object.entries(MAPS).filter(([, m]) => !m.base).map(([k, m]) => `<button data-m="${k}" class="${(L.base || opt.map) === k ? 'on2' : ''}">${m.name}</button>`).join(''); $('mapNote').textContent = L.d; { const b = MAPS[L.base] || L; $('bSide').hidden = !b.plus; $('bSide').innerHTML = 'Gates: <b>' + (L === MAPS[b.plus] ? 'top row, Purple and Orange' : L === MAPS[b.plus2] ? 'top, Purple, Orange, Green, Pink' : 'top row only') + '</b>'; }
     document.querySelectorAll('[data-p]').forEach(e => e.classList.toggle('on2', opt.slot === +e.dataset.p)); $('slotNote').textContent = L.group ? ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'][opt.slot] : SLOTS[opt.slot].d;
     $('diffs').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button data-d="${k}" class="${opt.diff === k ? 'on2' : ''}" title="${d.lives} lives, creeps at ${Math.round(d.hp * 100)}% health">${d.name}</button>`).join('');
     document.querySelectorAll('[data-f]').forEach((e, i) => e.classList.toggle('on2', opt.fac === i)); keep();
   }
-  $('bSide').onclick = e => { e.stopPropagation(); const L = MAPS[opt.map]; pickMap(L.base || L.plus); };
+  $('bSide').onclick = e => { e.stopPropagation(); const L = MAPS[opt.map], id = L.base || opt.map, b = MAPS[id]; pickMap(opt.map === id ? b.plus : opt.map === b.plus ? b.plus2 : id); };
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}"><canvas></canvas><b>${f.name}</b><span>${f.blurb}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.m) { pickMap(d.m); return; } if (d.f) opt.fac = +d.f; if (d.p) opt.slot = +d.p; if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { useMap(s.map); if (play && s.t < 1) log = log.filter(l => !l[1]); S = s; told = s.level; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); $('chat').hidden = !play && !together(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); }
+  function begin(s, play, as) { useMap(s.map); if (play && s.t < 1) log = log.filter(l => !l[1]); S = s; told = s.level; met = new Set(); foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); $('chat').hidden = !play && !together(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
   function menu() {
-    const was = playing;
+    const was = playing; if (playing) stash(); sendable();
     if (playing && !S.over) { autosave(); }
     const s = store.get('save' + Sim.V); $('bResume').hidden = !s; opts(); const d = Sim.create({ map: opt.map, diff: 'easy', seed: 5 + Math.floor(Math.random() * 900), demo: 1 });
     for (let i = 0; i < 20 * 150; i++) Sim.step(d, DT); begin(d, false); if (was && Net.role === 'host') Net.lobby(); invite();
@@ -478,9 +492,29 @@
   let seen = false;
   function finish() { $('bScore').hidden = true;
     const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();
-    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.LEVELS} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}.</p>${report()}<table><tr><th>Player</th><th>Kills</th><th>Damage</th><th>Got past</th></tr>${S.P.map(p => `<tr><td>${SLOTS[p.id].n}${p.id === seat ? ' (you)' : ''}</td><td>${money(p.kills)}</td><td>${money(p.dealt)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><div class="go"><button class="prime" id="eA">Play again</button><button id="eC">Copy chat and report</button><button id="eL">Look at the map</button><button id="eM">Menu</button></div></div>`;
-    e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; } beep(won ? 440 : 220, .7, 'triangle', .08, won ? 880 : 90);
+    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.LEVELS} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}.</p>${report()}<table><tr><th>Player</th><th>Kills</th><th>Damage</th><th>Got past</th></tr>${S.P.map(p => `<tr><td>${SLOTS[p.id].n}${p.id === seat ? ' (you)' : ''}</td><td>${money(p.kills)}</td><td>${money(p.dealt)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Menu</button></div></div>`;
+    e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; } beep(won ? 440 : 220, .7, 'triangle', .08, won ? 880 : 90);
   }
+
+  // ---- sending a playtest: a public issue on GitHub, filled in here and submitted by the player ----
+  // The match itself travels along as its setup and its orders, packed small. tools/replay.js plays it again step by step.
+  const ISSUES = 'https://github.com/martypremo-creator/Wintermaul/issues/new';
+  async function parcel() {
+    const ids = { build: 0, up: 1, sell: 2, aim: 3, give: 4, call: 5, buy: 6, take: 7, leave: 8 }; let was = 0; const r = S.rec.map(([n, i, o]) => { const d = n - was; was = n; return [d, i, ids[o.a], ...(o.a === 'build' ? [o.k, o.x, o.y] : o.id != null ? [o.id] : o.to != null ? [o.to] : o.f != null ? [o.f] : [])]; });
+    const z = new Blob([JSON.stringify({ b: BUILD, v: Sim.V, o: S.o, n: S.n, r, end: [S.level, S.lives, S.P.map(p => p.kills)] })]).stream().pipeThrough(new CompressionStream('deflate-raw')), bytes = new Uint8Array(await new Response(z).arrayBuffer());
+    let t = ''; for (const b of bytes) t += String.fromCharCode(b); const code = 'RW1:' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return { title: `Playtest: ${MAPS[S.map].name}, ${DIFF[S.diff].name}, ${S.over ? (S.over.win ? 'won' : 'lost at level ' + S.level) : 'level ' + S.level}`, text: `Version ${BUILD}\n${logText()}`, code };
+  }
+  const worth = () => playing && S.rec.length > 5; // nothing to learn from a match nobody built in
+  async function stash() { if (!worth()) return; try { store.set('last', JSON.stringify(await parcel())); } catch { } sendable(); }
+  function sendable() { $('bSend').hidden = $('bSend2').hidden = !worth() && !store.get('last'); }
+  async function sendIt() {
+    let m; try { m = worth() ? await parcel() : JSON.parse(store.get('last')); } catch { toast('This browser cannot pack the match. Use Copy chat and report instead.'); return; } if (!m) return;
+    const body = `${m.text}\n\nReplay:\n\`\`\`\n${m.code}\n\`\`\``, url = (b, t) => `${ISSUES}?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`; let u = url(body, m.title);
+    if (u.length > 7500) { let ok = true; try { await navigator.clipboard.writeText(body); } catch { ok = false; } u = url(ok ? 'The report is on your clipboard. Click here, select all, and paste (Ctrl+V).' : m.text.slice(0, 3000), m.title); toast(ok ? 'Long match: paste the report into the page that opened (Ctrl+V), then submit' : 'The match was too long to send whole. Its chat and scores are in the page that opened', 0); }
+    else toast('Press the green button on GitHub to send it', 0); if (!open(u, '_blank', 'noopener')) { /* noopener always returns null */ }
+  }
+  $('bSend').onclick = $('bSend2').onclick = sendIt;
 
   // ---- version: the menu names it, and a page that was open or cached during an update finds out ----
   $('ver').textContent = 'Version ' + BUILD;
@@ -494,9 +528,9 @@
     $('chat').hidden = !together() && !playing;
     const guest = Net.role === 'guest', b = $('bStart'); $('bFriend').hidden = guest || !Net.able(); $('bInvite').hidden = guest || !playing || !Net.able(); $('diffBox').hidden = guest; $('mapBox').hidden = guest;
     if (guest) { const m = room || {}; $('bResume').hidden = true; $('bStart').textContent = m.lost ? 'Try again' : m.asked && !m.on ? 'Waiting for your friend to start' : m.on ? 'Join the game now' : 'Ready'; b.disabled = !m.lost && !Net.linked || !!(m.asked && !m.on);
-      $('joinNote').hidden = false; $('joinNote').textContent = m.lost || (!Net.linked ? 'Connecting to your friend…' : m.on ? 'The game is already running. Pick a color to take over from the computer, with the builder it chose.' : 'Connected. Pick a color and a builder, then press Ready.'); }
+      $('joinNote').hidden = false; $('joinNote').textContent = m.lost || (!Net.linked ? 'Connecting to your friend…' : m.on ? m.lv <= Sim.FRESH ? 'The game has just started. Pick a color and a builder. What the computer built there turns back into gold for you.' : 'The game is already running. Pick a color to take over what the computer built there, with its builder.' : 'Connected. Pick a color and a builder, then press Ready.'); }
     const used = guest && room && room.host != null ? [room.host, ...room.taken] : Net.role === 'host' ? Net.seats() : [];
-    document.querySelectorAll('[data-p]').forEach(e => { e.disabled = !(room && room.asked) && used.includes(+e.dataset.p); }); document.querySelectorAll('[data-f]').forEach(e => { e.disabled = !!(guest && room && room.on); });
+    document.querySelectorAll('[data-p]').forEach(e => { e.disabled = !(room && room.asked) && used.includes(+e.dataset.p); }); document.querySelectorAll('[data-f]').forEach(e => { e.disabled = !!(guest && room && room.on && room.lv > Sim.FRESH); });
     if (used.includes(opt.slot) && !(room && room.asked)) { opt.slot = (MAPS[opt.map].prefer.find(i => !used.includes(i)) ?? opt.slot); opts(); }
     if (Net.role === 'host') { $('invUrl').value = Net.ready ? Net.url : 'Getting a link…'; const s = Net.seats(); $('invState').textContent = s.length ? `Connected: ${s.map(i => SLOTS[i].n).join(', ')}.` : Net.waiting ? 'Your friend has opened the link and is choosing a color.' : 'Nobody has opened it yet. The link works while this page stays open.'; }
   }

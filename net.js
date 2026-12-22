@@ -11,7 +11,7 @@ const Net = (() => {
   const why = e => ({ 'peer-unavailable': 'That game is not open any more. Ask your friend for a new link.', 'browser-incompatible': 'This browser cannot connect to other players.', network: 'Lost the matchmaking server. Check your connection.' })[e.type] || 'Could not connect (' + e.type + ').';
 
   // ---- host ----
-  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, m)); ui.changed(); }
+  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, m)); ui.changed(); }
   function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
   function free(want, c) { const S = ui.playing() && ui.state(), used = new Set([ui.seat(), ...(S ? S.P.filter(p => p.lord != null).map(p => p.id) : []), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].prefer.includes(want) && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
   function host(cb) {
@@ -31,12 +31,12 @@ const Net = (() => {
       if (conns.length >= Sim.MAPS[ui.map()].prefer.length - 1) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
-        if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, 4)) { c.seat = free(m.slot, c); c.fac = m.fac; if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take' }); flush(true); conns.forEach(d => d === c && full(d)); ui.say(Sim.SLOTS[c.seat].n + ' joined', 0); } else if (c.seat >= 0) ui.say('Your friend is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
+        if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, 4)) { c.seat = free(m.slot, c); c.fac = m.fac; if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take', f: m.fac }); flush(true); conns.forEach(d => d === c && full(d)); ui.say(Sim.SLOTS[c.seat].n + ' joined', 0); } else if (c.seat >= 0) ui.say('Your friend is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
         else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy'].includes(m.c.a)) ui.act(c.seat, m.c);
         else if (m.t === 'chat' && typeof m.x === 'string' && m.x.trim()) { const now = Date.now(); c.said = (c.said || []).filter(t => now - t < 5000); if (c.said.length < 8) { c.said.push(now); tell(c.seat, m.x.trim().slice(0, 200)); } }
         else if (m.t === 'ui' && c.in) { if (typeof m.p === 'boolean') ui.pause(m.p); if ([1, 2, 3].includes(m.sp)) ui.setSpeed(m.sp); }
       });
-      const gone = () => { if (!conns.includes(c)) return; conns.splice(conns.indexOf(c), 1); if (c.seat >= 0 && c.in && ui.playing()) { ui.act(c.seat, { a: 'leave' }); ui.say(Sim.SLOTS[c.seat].n + ' left. The computer has taken over.'); } lobby(); };
+      const gone = () => { if (!conns.includes(c)) return; conns.splice(conns.indexOf(c), 1); if (c.seat >= 0 && c.in && ui.playing()) { ui.act(c.seat, { a: 'leave' }); ui.say(Sim.SLOTS[c.seat].n + ' left. Click ' + Sim.SLOTS[c.seat].n + ' in the meter to take over for free, or the computer starts building there in a moment.'); } lobby(); };
       c.gone = gone; c.on('close', gone); c.on('error', gone);
     });
     ui.changed();

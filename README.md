@@ -16,6 +16,8 @@ Four maps:
 You build only in your own area, and computers play every position a person does not. You can give a teammate gold, or buy out a computer's area for its towers, its ground and its income.
 
 - Four builders with five towers each, six levels per tower, and a new look at every level
+- Fliers cross walls but keep to their lane, from door to door
+- Every match is recorded. Send playtest opens a GitHub issue with the chat, the scores and the recording; `node tools/replay.js file.txt` plays it again
 - Six damage types. Every creep is weak to two of them (+50%) and may resist others (half), shown under the coming levels
 - Bosses come through every gate at once
 - Calling a level while creeps are still alive pays bonus gold but makes the new creeps 12% tougher, and more for each level you stack

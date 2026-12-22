@@ -86,6 +86,9 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 #slots.thirds button{line-height:1.25;padding:6px 2px}
 @media(prefers-reduced-motion:reduce){#banner{transition:none}#stage.hurt:after{animation:none}}
 @media(max-width:620px){#maps{flex-wrap:wrap}#maps button{flex:1 0 45%}#banner{padding:10px 20px}.ba{display:none}.ch{font-size:12px}.ch .no{display:none}.ch i{font-size:10px;padding:0 2px;margin:0}}
-#bSide{width:100%;margin-top:6px;text-align:left;min-height:34px}#bSide:after{content:"On";float:right;color:#9be08a;font-weight:700}#bSide[aria-pressed=false]:after{content:"Off";color:var(--mute)}
+#bSide{width:100%;margin-top:6px;text-align:left;min-height:34px}
 #ver{margin-left:auto;align-self:center;color:var(--mute)}
 .purse2{justify-content:center;cursor:default;background:#0b2220;border:2px solid var(--gold);border-radius:6px}.purse2 .gold{font-size:23px}
+#info h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#info .btns{margin:4px 0 6px}#iS.sure{background:var(--red);border-color:#fff}
+@media(max-width:620px){#info{display:flex;flex-direction:column}#info .btns{order:9;margin:4px 0 0}}
+#who{background:var(--s);color:#fff;font-weight:800;padding:3px 10px;border-radius:5px;text-shadow:0 1px 2px #000a;align-self:center}
