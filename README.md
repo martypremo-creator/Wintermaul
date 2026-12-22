@@ -4,7 +4,7 @@ A cooperative maze tower defense for one player or a few friends. Thirty levels,
 
 **Play:** https://martypremo-creator.github.io/Wintermaul/ or download the repository and open `index.html`.
 
-**With a friend:** press Play with a friend and send them the link. The two browsers connect directly; the free PeerJS service only introduces them. Keep the host's page open.
+**With a friend:** press Play with a friend and send them the link. The two browsers connect directly; the free PeerJS service only introduces them. Keep the host's page open. Press Enter to chat.
 
 Three maps:
 

@@ -17,7 +17,7 @@
     <button id="bPause" title="Pause (Space)">Pause</button>
     <button id="bSpeed" title="Game speed (F)">1×</button>
     <button id="bPath" title="Always show the creeps' path (P)" aria-pressed="false">Path</button>
-    <button id="bTeam" title="Show the minimap and team list (T)" aria-pressed="true">Team</button>
+    <button id="bTeam" title="Show the minimap and score meter (T)" aria-pressed="true">Meter</button>
     <button id="bFull">Full screen</button>
     <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
     <button id="bMusic" title="Music (B)" aria-pressed="true">Music</button>
@@ -29,7 +29,8 @@
 <main>
   <section id="stage">
     <canvas id="cv" aria-label="Game board"></canvas>
-    <aside id="team" aria-label="Team"></aside>
+    <aside id="team"><canvas id="mini" aria-label="Minimap"></canvas></aside>
+    <section id="meter" aria-label="Score"><div id="mHead" title="Drag to move"><button id="mPrev" aria-label="Previous score">‹</button><span id="mode"></span><span id="sum"></span><button id="mNext" aria-label="Next score">›</button></div><div id="rows"></div></section>
     <div id="tag"></div>
     <div id="toast" role="status"></div>
     <div id="coach"></div>
@@ -50,13 +51,14 @@
         <div id="diffBox"><h3>Difficulty</h3><div id="diffs" class="opts"></div></div></div>
       <div><h3>Builder</h3><div id="facs"></div></div>
     </div>
-    <p class="how">Computers play every position a person does not, and you can buy one out: click it in the team list. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Bosses come through every gate at once. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
+    <p class="how">Computers play every position a person does not, and you can buy one out: click its name in the score meter. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Bosses come through every gate at once. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
     <p id="joinNote" hidden></p>
     <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bResume" hidden>Resume saved game</button></div>
   </div>
 </div>
 <div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
 <div id="end" hidden></div>
+<div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Press Enter to chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
 <script src="sim.js"></script>
 <script src="art.js"></script>

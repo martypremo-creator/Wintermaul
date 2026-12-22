@@ -126,7 +126,7 @@
     $('build').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, p.fac, i, 1)));
     $('wave').querySelector('.row').innerHTML = '<button class="it" id="callW"><span class="nm" id="callN"></span><span class="c" id="callG"></span><span id="callR"></span></button>' + [0, 1, 2, 3, 4].map(() => '<div class="it wv"><canvas></canvas><span class="nm"></span></div>').join('');
     $('callW').onclick = () => { if (playing && !act({ a: 'call' })) { beep(300, .2, 'sawtooth', .03, 180); hud(); } }; waves();
-    $('team').innerHTML = '<canvas id="mini"></canvas>' + S.P.map((q, i) => `<button class="p" data-l="${i}" title="${SLOTS[i].d} The number after the name is how many creeps are there."><i style="background:${SLOTS[i].col}"></i><b></b><em></em><small></small></button>`).join('');
+    $('rows').innerHTML = S.P.map((q, i) => `<button class="p" data-l="${i}" style="--s:${SLOTS[i].col}" title="${SLOTS[i].d} The number after the name is how many creeps are there."><b></b><em></em></button>`).join(''); dps = [];
     $('mini').onpointerdown = e => { const r = $('mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (c <= fit * 1.02) cam.z = near(); cam.x = x; cam.y = y; camera(); };
   }
   let wv = -1; function waves() { wv = S.level; document.querySelectorAll('.wv').forEach((e, i) => { const n = S.level + 1 + i, on = n <= Sim.LEVELS; e.style.visibility = on ? '' : 'hidden'; if (!on) return; const k = Sim.levelInfo(S, n).k; Art.icon(e.firstChild, q => { q.translate(0, -.08); Art.creep(q, k, 0); }, 1.45 / Art.SIZE[k] * (k ? 1 : 1.25)); e.lastChild.textContent = `${n}: ${CREEPS[k].n}`; e.dataset.w = n; }); }
@@ -137,7 +137,7 @@
     document.querySelectorAll('[data-b]').forEach((e, i) => { e.classList.toggle('on', pick === i); e.classList.toggle('no', p.gold < FACTIONS[p.fac].towers[i].cost); });
     $('callN').textContent = S.level >= Sim.LEVELS ? 'Last level' : `Level ${S.level + 1} in ${Math.ceil(Math.max(0, S.next))}s`; const early = S.level ? Math.round(Math.ceil(Math.max(0, S.next)) * (.3 + (S.level + 1) * .04)) : 0; $('callG').textContent = S.level >= Sim.LEVELS ? '0' : early; $('callG').style.visibility = early ? '' : 'hidden'; const stack = S.level && S.level < Sim.LEVELS && S.next > 0 && (S.creeps.length || S.queue.length) ? S.rush + 1 : 0; $('callR').textContent = stack ? `+${Math.round(stack * Sim.RUSH * 100)}% health` : '';
     const inRoom = new Array(Sim.ROOMS.length).fill(0); for (const k of S.creeps) inRoom[k.at]++;
-    document.querySelectorAll('[data-l]').forEach((e, i) => { const q = S.P[i]; e.className = 'p' + (playing && i === seat ? ' me' : '') + (inRoom[i] ? ' hot' : '') + (view === i ? ' look' : ''); const [, n, m, d] = e.children, lord = q.lord; n.textContent = SLOTS[i].n + (!playing ? '' : i === seat ? ' (you)' : lord === seat ? ' (yours)' : lord != null ? ` (${SLOTS[lord].n}’s)` : q.human ? ' (friend)' : '') + (inRoom[i] ? ` · ${inRoom[i]}` : ''); m.textContent = lord == null ? money(q.gold) : ''; d.textContent = money(q.kills) + (q.kills === 1 ? ' kill' : ' kills'); });
+    meter(inRoom);
     if ($('mini').offsetParent) mini($('mini'));
     const v = view >= 0 && Sim.owner(S, view) !== seat ? view : -1, sale = v >= 0 && Sim.buyable(S, seat, v), tk = playing ? 'v' + v + sale : 'demo';
     if ($('tag').dataset.k !== tk) { $('tag').dataset.k = tk; $('tag').hidden = playing && v < 0; $('tag').innerHTML = !playing ? 'Computer team' : v < 0 ? '' : `${SLOTS[v].n}, ${FACTIONS[S.P[v].fac].name} <button id="give">Give 50 gold</button>${sale ? '<button id="buy"></button>' : ''}`; if ($('buy')) $('buy').onclick = () => { const e = act({ a: 'buy', to: v }); toast(e || `${SLOTS[v].n}’s area, towers and income are yours`, e ? 1 : 0); routeKey = ''; hud(); }; if ($('give')) $('give').onclick = () => { const n = Math.min(50, Math.floor(me().gold)), e = act({ a: 'give', to: v }); toast(e || `Gave ${SLOTS[v].n} ${n} gold`, e ? 1 : 0); hud(); }; }
@@ -178,6 +178,40 @@
   }
   addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') { mouse = null; return; } const [x, y] = pix(e); mouse = { x: e.clientX, y: e.clientY, el: e.target, tx: (x - ox) / c, ty: (y - oy) / c }; tip(); });
   document.addEventListener('pointerleave', () => { mouse = null; tip(); });
+
+  // ---- score meter: ranked bars in player colours, like the damage meters people add to online games ----
+  const MODES = [['Damage', p => p.dealt], ['Damage per second', (p, i) => rate(i)], ['Kills', p => p.kills], ['Got past', p => p.passed], ['Gold', p => p.gold]];
+  const short = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : money(n);
+  let dps = []; // the last ten seconds of damage totals
+  const rate = i => { const a = dps[0], t = a ? S.t - a[0] : 0; return t > .5 ? Math.max(0, S.P[i].dealt - a[1][i]) / t : 0; };
+  function meter(inRoom) {
+    if (dps.length && dps[dps.length - 1][0] > S.t) dps = []; if (!dps.length || S.t - dps[dps.length - 1][0] >= .5) dps.push([S.t, S.P.map(p => p.dealt)]); while (dps.length > 1 && S.t - dps[1][0] >= 10) dps.shift();
+    const [name, f] = MODES[opt.mode] || MODES[0], v = S.P.map(f), top = Math.max(...v, 1), sum = v.reduce((a, b) => a + b, 0) || 1, rank = v.map((n, i) => [n, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(a => a[1]);
+    $('mode').textContent = name; $('sum').textContent = short(v.reduce((a, b) => a + b, 0));
+    document.querySelectorAll('[data-l]').forEach((e, i) => {
+      const q = S.P[i], lord = q.lord, at = rank.indexOf(i); e.className = 'p' + (playing && i === seat ? ' me' : '') + (inRoom[i] ? ' hot' : '') + (view === i ? ' look' : ''); e.style.order = at; e.style.setProperty('--w', Math.round(v[i] / top * 100) + '%');
+      e.children[0].textContent = `${at + 1}. ${SLOTS[i].n}` + (!playing ? '' : i === seat ? ' (you)' : lord === seat ? ' (yours)' : lord != null ? ` (${SLOTS[lord].n}’s)` : q.human ? ' (friend)' : '') + (inRoom[i] ? ` · ${inRoom[i]}` : '');
+      e.children[1].textContent = `${short(v[i])}  ${Math.round(v[i] / sum * 100)}%`;
+    });
+  }
+  // The title bar drags the meter anywhere on the map; the arrows change what it ranks.
+  const turn = d => { opt.mode = ((opt.mode || 0) + d + MODES.length) % MODES.length; keep(); hud(); };
+  $('mPrev').onclick = () => turn(-1); $('mNext').onclick = () => turn(1);
+  function putMeter() { const m = $('meter'), s = $('stage').getBoundingClientRect(), [x, y] = opt.at || [10, 10]; m.style.left = Math.max(0, Math.min(s.width - m.offsetWidth, x)) + 'px'; m.style.top = Math.max(0, Math.min(s.height - 40, y)) + 'px'; }
+  let grab = null; $('mHead').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; $('mHead').setPointerCapture(e.pointerId); grab = [e.clientX - $('meter').offsetLeft, e.clientY - $('meter').offsetTop]; });
+  $('mHead').addEventListener('pointermove', e => { if (grab) { opt.at = [e.clientX - grab[0], e.clientY - grab[1]]; putMeter(); } });
+  for (const n of ['pointerup', 'pointercancel']) $('mHead').addEventListener(n, () => { if (grab) { grab = null; keep(); } });
+
+  // ---- chat: Enter opens it, Enter sends, Escape closes. Lines fade, and opening it shows them all again. ----
+  const chatting = () => document.activeElement === $('say');
+  function heard(who, text) { // who: a seat number, or -1 for a friend who has not picked a colour yet
+    const d = document.createElement('div'), b = document.createElement('b'), s = SLOTS[who]; b.textContent = (s ? s.n : 'Friend') + ': '; b.style.color = s ? `color-mix(in srgb, ${s.col} 60%, #fff)` : '#fff'; d.append(b, text); $('lines').append(d);
+    while ($('lines').children.length > 60) $('lines').firstChild.remove(); $('lines').scrollTop = 1e6; setTimeout(() => d.classList.add('old'), 14000); beep(740, .07, 'sine', .04);
+  }
+  function openChat() { if (!together()) { toast('Chat opens when a friend joins. Press Menu, then Play with a friend.', 0); return; } held.clear(); $('chat').classList.add('open'); $('say').focus(); $('lines').scrollTop = 1e6; }
+  function closeChat() { $('say').value = ''; $('say').blur(); $('chat').classList.remove('open'); }
+  $('say').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); if (e.key !== 'Enter' || e.isComposing) return; const t = $('say').value.trim().slice(0, 200); if (t) Net.chat(t); closeChat(); });
+  $('say').addEventListener('blur', () => $('chat').classList.remove('open')); $('say').addEventListener('focus', () => $('chat').classList.add('open'));
 
   let infoKey = ''; function info() {
     tip(); const t = sel && playing && S.towers.find(t => t.id === sel), b = $('info'); if (!t) { b.hidden = true; infoKey = ''; sel = 0; return; }
@@ -238,7 +272,7 @@
   cv.addEventListener('contextmenu', e => e.preventDefault());
   const choose = i => { if (!playing) return; pick = pick === i ? -1 : i; sel = 0; hud(); };
   $('build').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) choose(+b.dataset.b); });
-  $('team').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b && playing) look(+b.dataset.l); });
+  $('rows').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b && playing) look(+b.dataset.l); });
   function look(i) { view = i; goTo(i, !wide() || c > fit * 1.02); hud(); }
   $('bMap').onclick = () => { if (c > fit * 1.02 || off()) whole(); else goTo(seat, true); };
   const setSpeed = v => { speed = v; $('bSpeed').textContent = v + '×'; };
@@ -250,7 +284,7 @@
   $('bMusic').onclick = e => { e.stopPropagation(); opt.music = !opt.music; music(); keep(); };
   addEventListener('pointerdown', e => { if (!Music.state.on && opt.music && !e.target.closest('#bMusic')) music(); });
   addEventListener('click', e => { if (opt.music && Music.state.ctx !== 'running') music(); });
-  const toggles = () => { $('bPath').setAttribute('aria-pressed', opt.path); $('bTeam').setAttribute('aria-pressed', opt.team); $('team').classList.toggle('shut', !opt.team); };
+  const toggles = () => { $('bPath').setAttribute('aria-pressed', opt.path); $('bTeam').setAttribute('aria-pressed', opt.team); $('team').hidden = $('meter').hidden = !opt.team; if (opt.team) putMeter(); };
   $('bPath').onclick = () => { opt.path = !opt.path; toggles(); keep(); }; $('bTeam').onclick = () => { opt.team = !opt.team; toggles(); keep(); hud(); };
   $('bFull').hidden = !document.fullscreenEnabled; $('bFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast('This browser did not allow full screen')); };
   document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
@@ -260,6 +294,7 @@
   addEventListener('keyup', e => held.delete(e.key.toUpperCase())); addEventListener('blur', () => held.clear());
   function slide(dt) { if (!held.size || !playing) return; let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; } const v = Math.min(dt, .1) * cv.width / c * .55; cam.x += x * v; cam.y += y * v; camera(); }
   addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.target.closest('button,input') && $('inv').hidden && (playing || together())) { e.preventDefault(); openChat(); return; }
     if (e.key === 'Escape' && !$('end').hidden) { showMap(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || !playing) return; const k = e.key.toUpperCase(); if (S.over && !MOVE[k] && k !== 'Z') return;
     if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') sell_(); else if (k === 'B') $('bMusic').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; hud(); }
@@ -314,6 +349,7 @@
   // ---- playing with a friend ----
   const together = () => Net.role === 'guest' || (Net.role === 'host' && Net.count > 0);
   function invite() {
+    $('chat').hidden = !together();
     const guest = Net.role === 'guest', b = $('bStart'); $('bFriend').hidden = guest || !Net.able(); $('bInvite').hidden = Net.role !== 'host' || !playing; $('diffBox').hidden = guest; $('mapBox').hidden = guest;
     if (guest) { const m = room || {}; $('bResume').hidden = true; $('bStart').textContent = m.lost ? 'Try again' : m.asked && !m.on ? 'Waiting for your friend to start' : m.on ? 'Join the game now' : 'Ready'; b.disabled = !m.lost && !Net.linked || !!(m.asked && !m.on);
       $('joinNote').hidden = false; $('joinNote').textContent = m.lost || (!Net.linked ? 'Connecting to your friend…' : m.on ? 'The game is already running. Pick a color to take over from the computer, with the builder it chose.' : 'Connected. Pick a color and a builder, then press Ready.'); }
@@ -332,7 +368,7 @@
     lobby(m) { const back = playing && !m.on && !S.over; if (!playing && m.map !== opt.map && Object.hasOwn(MAPS, m.map)) { opt.map = m.map; menu(); } room = Object.assign(room || {}, m, { lost: '' }); if (back) menu(); invite(); },
     full(s, as) { if (as != null) { begin(s, true, as); $('joinNote').hidden = true; return; } if (!playing) return; s.fx = S.fx; S = s; },
     sync(p, sp) { if (p !== paused) pause(p); if (sp !== speed) setSpeed(sp); },
-    lost(m) { room = { lost: m }; if (playing && !S.over) menu(); invite(); }
+    heard, lost(m) { room = { lost: m }; if (playing && !S.over) menu(); invite(); }
   });
 
   let hurtT = 0, hurtL = 0, hudT = 0, saveT = 0;
@@ -349,7 +385,7 @@
   }
   // Browsers stop drawing hidden tabs, so a shared match is kept going by a timer instead.
   setInterval(() => { if (document.hidden && playing && together()) frame(performance.now(), true); }, 250);
-  const ro = new ResizeObserver(layout); $('bSound').setAttribute('aria-pressed', opt.sound); 
+  const ro = new ResizeObserver(() => { layout(); putMeter(); }); $('bSound').setAttribute('aria-pressed', opt.sound); 
   const boot = d => { menu(); if (d && d.save) { store.set('save8', d.save); $('bResume').hidden = false; $('bResume').click(); } ro.observe($('stage')); document.fonts?.ready.then(() => { bgc = 0; layout(); }); requestAnimationFrame(t => frame(t)); const j = /^#join-([a-z0-9]{6,12})$/.exec(location.hash); if (j) { opt.seen = Math.min(opt.seen, 1); Net.join(j[1]); } invite(); };
   const hot = window.claude?.hot; hot?.snapshot?.(() => playing && !S.over ? { save: Sim.save(S) } : {});
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
