@@ -1,17 +1,21 @@
 # Rimewall
 
-A single-player maze tower defense in the spirit of the Warcraft 3 map Wintermaul Wars, with computer players in the other lanes. All names and art are original.
+A single-player, cooperative maze tower defense in the spirit of the original Wintermaul for Warcraft 3. One shared map, nine color positions, thirty levels, no player versus player. Computer teammates fill the positions you don't play. All names and art are original.
 
 **Play:** download the repository and open `index.html` in a browser. There is nothing to install.
 
-- Modes: alone (30 waves), 1v1, 2v2 and 3v3, with computer allies and rivals
+- Red, Blue and Teal hold the front; Purple, Yellow and Orange catch their leaks
+- Green and Pink hold the bottom corners and have spawns of their own
+- Gray is the last line of defense, has no spawn, and is paid a bonus every level
+- Play with a full team of nine, a team of five, or alone
 - Four builders with five towers each, six levels per tower
-- Ten kinds of creep to send; every pack raises your income
-- Matches save themselves in the browser
 
 | File | What it holds |
 | --- | --- |
-| `sim.js` | Rules, tower and creep numbers, computer players. Balance changes go here. |
+| `sim.js` | Rules, map, tower and creep numbers, computer teammates. Balance changes go here. |
 | `art.js` | Every picture, drawn in code |
-| `ui.js` | Board drawing, controls, menus, saving |
-| `tools/balance.js` | Plays matches without graphics to check balance: `node tools/balance.js 1 normal` |
+| `music.js` | The generated score |
+| `ui.js` | Drawing, camera, controls, menus, saving |
+| `tools/balance.js` | Plays games without graphics: `node tools/balance.js 9 normal` |
+
+The first version, a player-versus-player game like Wintermaul Wars, is the first commit in the history.
