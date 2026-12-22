@@ -124,3 +124,6 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 #side3 h3{margin:8px 0 4px}#side3 .opts button{font-size:15px;padding:4px 8px}#side3 p{margin:4px 0 0}
 .wk{grid-template-columns:56px 1fr auto;padding:6px 0}.wk canvas{width:56px;height:56px;grid-row:1/3}.wk p{grid-column:2;min-height:52px;margin:0}.wk button{grid-column:3;min-width:92px;padding:6px 8px;line-height:1.1}.wk button .c{display:block}
 #coach{z-index:1}#side{z-index:3}
+
+.medal{font-style:normal;font-size:12px;font-weight:800;background:var(--gold);color:#2a1c00;border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap}#end tr.me td{background:#ffffff14}
+#purse.rich{animation:rich 1.2s ease-in-out infinite}@keyframes rich{50%{box-shadow:0 0 18px #f3cf73}}@media(prefers-reduced-motion:reduce){#purse.rich{animation:none}}

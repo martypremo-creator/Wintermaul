@@ -350,7 +350,7 @@
   document.addEventListener('pointerleave', () => { mouse = null; tip(); });
 
   // ---- score meter: ranked bars in player colours, like the damage meters people add to online games ----
-  const MODES = [['Damage', p => p.dealt], ['Damage per second', (p, i) => rate(i)], ['Kills', p => p.kills], ['Got past', p => p.passed], ['Gold', p => p.gold]];
+  const MODES = [['Damage', p => p.dealt], ['Damage per second', (p, i) => rate(i)], ['Kills', p => p.kills], ['Saves: leaks from others stopped', p => p.saves], ['Got past', p => p.passed], ['Gold', p => p.gold]];
   const short = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'k' : money(n);
   let dps = []; // the last ten seconds of damage totals
   const rate = i => { const a = dps[0], t = a ? S.t - a[0] : 0; return t > .5 ? Math.max(0, S.P[i].dealt - a[1][i]) / t : 0; };
@@ -375,9 +375,11 @@
   // ---- chat: Enter opens it, Enter sends, Escape closes. Lines fade, and opening it shows them all again. ----
   // Everything said, plus what happened around it, so the whole match can be pasted somewhere.
   let log = []; const note = m => { if (playing) log.push([S.level, S.t, '', m]); };
+  // One row per player: everything in the areas they run, added up. Got past is what left their last area.
+  function sides() { return S.P.filter(p => Sim.owner(S, p.id) === p.id).map(p => { const own = S.P.filter(q => Sim.owner(S, q.id) === p.id), sum = k => own.reduce((a, q) => a + q[k], 0); return { id: p.id, n: own.map(q => SLOTS[q.id].n).join(' + '), human: p.human, fac: p.fac, town: p.town, kills: sum('kills'), saves: sum('saves'), dealt: sum('dealt'), passed: own.at(-1).passed }; }).sort((a, b) => b.dealt - a.dealt); }
   function logText() {
     const L = MAPS[S.map], end = S.over ? (S.over.win ? `won with ${S.lives} lives left` : `lost on level ${S.level}`) : `level ${S.level}, ${S.lives} lives`;
-    return [`Rimewall match report: ${L.name}, ${DIFF[S.diff].name}, ${end}, ${mmss(S.t)}`, ...S.P.map(p => `${SLOTS[p.id].n} (${p.human ? 'person' : p.lord != null ? 'run by ' + SLOTS[p.lord].n : 'computer'}, ${FACTIONS[p.fac].name}): ${money(p.kills)} kills, ${money(p.dealt)} damage, ${money(p.passed)} got past${p.town.some(n => n) ? `, town ${p.town.join('/')} (mine/forge/workshop)` : ''}`), ...Object.entries(S.lost).map(([l, r]) => `Level ${l} ${CREEPS[r.k].n}: ${r.lives} lives lost`), '', 'Chat and events:', ...log.map(([l, t, who, m]) => `[level ${l}, ${mmss(t)}] ${who ? who + ': ' : '* '}${m}`)].join('\n');
+    return [`Rimewall match report: ${L.name}, ${DIFF[S.diff].name}, ${end}, ${mmss(S.t)}`, ...sides().map(p => `${p.n} (${p.human ? 'person' : 'computer'}, ${FACTIONS[p.fac].name}): ${money(p.kills)} kills, ${money(p.saves)} saves, ${money(p.dealt)} damage, ${money(p.passed)} got past${p.town.some(n => n) ? `, town ${p.town.join('/')} (mine/forge/workshop)` : ''}`), ...Object.entries(S.lost).map(([l, r]) => `Level ${l} ${CREEPS[r.k].n}: ${r.lives} lives lost`), '', 'Chat and events:', ...log.map(([l, t, who, m]) => `[level ${l}, ${mmss(t)}] ${who ? who + ': ' : '* '}${m}`)].join('\n');
   }
   async function copyLog(b) {
     const t = logText(), was = b.textContent; let ok = true; try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } a.remove(); }
@@ -435,7 +437,7 @@
       const x = d.children[4]; x.innerHTML = !n ? 'Fully built' : `${l ? 'Upgrade' : 'Build'} <span class="c">${money(n)}</span>`; x.className = open && n && n <= p.gold ? 'prime' : 'poor'; });
   }
   $('bTown').onclick = () => showTown(!townOn);
-  function coach() {
+  let richT = 0; function coach() {
     const mine = playing ? S.towers.filter(t => t.o === seat) : [], n = mine.length; let m = '';
     if (playing && !S.over && opt.seen < 2) {
       if (n < 4) m = `Your area has ${SLOTS[seat].n.toLowerCase()} marks at its corners${Sim.map === 'duo' ? ', and you can build in the Crossing at the bottom too' : ''}. Pick a tower, then click or drag to build a wall with a gap at one end. WASD or right-drag moves the camera.`;
@@ -443,6 +445,8 @@
       else if (S.level < 5 && !mine.some(t => t.k === 3)) m = 'Level 4 is all fliers, and they ignore walls. Place your anti-air tower (4).';
       else if (S.level < 8 && !mine.some(t => t.lv > 1)) m = 'Point at a tower to see its numbers. Press U or click it to upgrade. Every level changes how it looks.';
     }
+    // Gold that sits there does nothing. Say so, and point at the arrow.
+    const rich = playing && !S.over && S.level >= 6 && me().gold > 150 + 25 * S.level && S.level < Sim.LEVELS; if (!rich) richT = clock; $('purse').classList.toggle('rich', rich && clock - richT > 10); if (!m && rich && clock - richT > 10) m = `You have ${money(me().gold)} gold waiting. ${hint && opt.hint !== false ? 'The green arrow marks the upgrade that does most for it, or build up the town (G).' : 'Upgrade towers beside the path, or build up the town (G).'}`;
     $('coach').classList.toggle('top', SLOTS[seat].y > H / 2);
     if ($('coach').textContent !== m) $('coach').textContent = m;
   }
@@ -554,9 +558,11 @@
   function showMap() { $('end').hidden = true; seen = true; $('bScore').hidden = false; whole(); }
   $('bScore').onclick = () => { $('end').hidden = false; };
   let seen = false;
+  // Every job gets its credit, not only the front line's.
+  const medals = p => [['dealt', 'Most damage'], ['kills', 'Most kills'], ['saves', 'Goalie']].filter(([k]) => p[k] > 0 && p[k] === Math.max(...sides().map(q => q[k]))).map(([, n]) => `<i class="medal">${n}</i>`).join('');
   function finish() { $('bScore').hidden = true;
     const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();
-    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.LEVELS} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}.</p>${report()}<table><tr><th>Player</th><th>Kills</th><th>Damage</th><th>Got past</th></tr>${S.P.map(p => `<tr><td>${SLOTS[p.id].n}${p.id === seat ? ' (you)' : ''}</td><td>${money(p.kills)}</td><td>${money(p.dealt)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Menu</button></div></div>`;
+    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.LEVELS} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}.</p>${report()}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td><b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${p.n}</b>${p.id === seat ? ' (you)' : p.human ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Menu</button></div></div>`;
     e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; } beep(won ? 440 : 220, .7, 'triangle', .08, won ? 880 : 90);
   }
 

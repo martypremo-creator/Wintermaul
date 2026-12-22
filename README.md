@@ -40,3 +40,5 @@ You build only in your own area, and computers play every position a person does
 - **Town:** from level 5, gold can go into a gold mine (gold every level), a forge (damage for all your towers) and a workshop (cheaper upgrades). Click the buildings by the exit, or press G. Prices and effects are in `WORKS` in `sim.js`.
 - **Pings:** press Q and click the map or the minimap, or Alt+click.
 - **Joining late:** up to level 4 a new player starts clean. After that they can keep what the computer built or clear it for all the gold it cost.
+- **Saves:** a save is a kill on a creep that another player let through. The end screen gives the player with the most saves the Goalie badge.
+- **Computer mazes:** on the nine-area maps they are the mazes from the first won playtest, mirrored for the other side. `tools/plans.js` searches for new ones after a map change.

@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, thirty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 13, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 14, MAXLV = 6, LEVELS = 30, GAP = 34, FIRST = 30, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -79,7 +79,7 @@ const Sim = (() => {
     },
     nine: {
       name: 'Nine players', d: 'The big map. Three gates at the top, three rows deep, and Gray as the last line.',
-      W: 55, H: 37, exit: [27, 36], hp: 860, soft: .7, late: .15, packs: 1, start: 100, pay: { 7: 1 }, prefer: [7, 6, 8, 4, 3, 5, 1, 0, 2],
+      W: 55, H: 37, exit: [27, 36], hp: 1000, soft: .7, late: .15, packs: 1, start: 100, pay: { 7: 1 }, prefer: [7, 6, 8, 4, 3, 5, 1, 0, 2],
       slots: [
         grid9('Red', 0, 0, '#e0342f', 'Front line, left. Its own gate, first contact.'),
         grid9('Blue', 1, 0, '#2f62d9', 'Front line, middle. Its own gate, first contact.'),
@@ -98,7 +98,7 @@ const Sim = (() => {
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, nine } = MAPS; delete MAPS.duo; delete MAPS.nine;
-  MAPS.thirds = { ...nine, name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. For one to three players.', prefer: [1, 0, 2], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. For one to three players.', prefer: [1, 0, 2], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   MAPS.nine = nine; MAPS.duo = duo; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds']) {
@@ -179,15 +179,16 @@ const Sim = (() => {
 
   const PLAN = {
     trio: [[1,0,1,[4,5,9,10,11,12,6,7,0,1,2,3,8,13,14,15,16,17]],[1,1,0,[4,5,6,7,12,11,10,9,8,0,1,2,16,17,15,14,13,3]],[1,0,0,[4,5,9,10,6,7,11,12,8,13,0,1,2,3,14,15,16,17]]],
-nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3f1a0a1a2a5b6e2d2c2c5d5213141516453d08193c394d607f9da3a5a",
-      "9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3f1a0a1a2a5b6e2d2c2c5d5213141516453d08193c394d607f9da3a5a",
-      "9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3f1a0a1a2a5b6e2d2c2c5d5213141516453d08193c394d607f9da3a5a",
-      "g6f6e6d6c6b6a6968676664636267a8999a9b9c8d8e8f9da17151413121128293031323334555453525170718292a2b2c2d2e2f2",
-      "0111213151617191a1b1d1e1f1g4f4e4b4947454342342041526374757778797b7c7d8e7f6e945f2631782a3d56685a6c2c518193a3958597a799899bab980g8d9",
-      "06162636465666768696a6b6c6d6e5f49a89796959483828e7f8g6193af3f2f1",
-      "g4f4e4c4b4a48474644434241516171819708091a1b1c1d2e2f113123a3938373655565758597a797877769596979899bab9b8b7b6d5d6d7d9g6f6e8f8fa11303132535251717293",
-      "0818283848687888a8c8e8f8g6g5f4f3e2d2c2b29282725242322313d7d5d4b3b4b5b6979695947374757657565554342526f10605f99a36b9da2111e640d06180a1c0",
-      "04142444648494a4c4d4e4f5f6f7f8f99080716151413222f3f2f111dad9d8d7d6b5b6b7b8b99a9998979675767778795a5958575635363739061628181ad0d1d2b3b2b192531272"] };
+// The mazes Marty and Jamie won with, mirrored for the other side and put in the order that pays off soonest.
+nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596d1d07a8999a9b8c9d9e9f8f7f6f5f4f3f2f185756556d4d5d6d7b79778775758591133f955",
+      "817093a38373b3c362d7d4d551d6d8dad991a1b1c1d1e1f2f3f4f5f6f7f8f943325465763130899a79695849392918171615141312118595a5b63435363757779897b7b8b9f1d319b5",
+      "81708393b3a37362c3d5d7d451d6d8dad991a1b1c1d1e1f2f3f4f5f6f7f8f9433254657631309a8979695849392918171615141312118595a5b63435363757779897b7b8b9f1d319b5",
+      "7a8a99a9b8c9d9e9f8f7f6f5f4f3f2f1d0d1d2d3d4d5d6d7b7b6b5b4b3b2b190819293949596977161514131211278796776757463131425161718293949595747373545555343331119f9",
+      "b1d1e0c1a19181716151413203142535445363738393a3b3c3d3e3f221g4f5e5d5c5b5a5958575665747371617182939495969788797a7b7c7d7f6f7f8e9d9c9b9a99919f9655613",
+      "9a8a7969584939291817161514131211303132333435363757565554535251708172737475767791a1b1c1d1e1f29899a7969594a3f3f4e5f6f7f8e9d9c9b9b7c7d7d5c5b5b3c3d3f1f919",
+      "g4d4e3f2d5d6d7d8dad9f5f6f7f8f9f1d0d1c2b3b4b5b6b7b8b99081727377757476789a9998979695949361795a59585756555453323335343130362706151413121118192951",
+      "ead9c9b9a99989796959493807162535465767778797a7b7c7d7e7f829g6f5e5d5c5b5a5958575645343331413122131415161728393a3b3c3d3f4f3f2e1d1c1b1a19111f1655417",
+      "04342312353637383a39151617181911303142535455565758597081929397959496987a79787776757473a199bab9b8b7b6b5b4b3d2d3d5d4d1d0d6e7g6f5f4f3f2f1f8f9e9b1"] };
   // Where a computer puts its walls, and in what order. Eight layouts of parallel walls are possible per area; each is scored by
   // how fast the creeps' walk grows as its walls go up one by one, so a computer has a working maze long before it can afford all of it.
   function layoutFor(s, vert, flip, off, ready) {
@@ -208,7 +209,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
   }
   // The search takes seconds, so its results are kept in PLAN by tools/plans.js. An area without one is searched on the spot.
   function planFor(s, i) {
-    const p = PLAN[M.base || mapId]?.[i]; if (typeof p === 'string') return p.match(/../g).map(q => [s.x + parseInt(q[0], 36), s.y + parseInt(q[1], 36)]);
+    const p = PLAN[M.plan || M.base || mapId]?.[i]; if (typeof p === 'string') return p.match(/../g).map(q => [s.x + parseInt(q[0], 36), s.y + parseInt(q[1], 36)]);
     if (p) return layoutFor(s, ...p).tiles;
     let best = { score: -1, tiles: [] }; for (const vert of [0, 1]) for (const flip of [0, 1]) for (const off of [0, 1]) { const l = layoutFor(s, vert, flip, off); if (l.score > best.score) best = { ...l, id: [vert, flip, off, l.order] }; }
     found[i] = best.id; return best.tiles;
@@ -240,7 +241,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     const spare = [0, 1, 2, 3]; let n = 0; for (let i = 3; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [spare[i], spare[j]] = [spare[j], spare[i]]; } // a sort with a random order differs between browsers
     SLOTS.forEach((s, i) => {
       const mate = (o.guests || []).find(m => m.slot === i), human = (i === slot || !!mate) && !o.demo;
-      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, dealt: 0, passed: 0, worth: 0, was: human ? 1 : 0, left: 0, lord: null, may: null, town: [0, 0, 0], ai: !human ? { cd: rnd(S) * 2 } : null });
+      S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, saves: 0, dealt: 0, passed: 0, worth: 0, was: human ? 1 : 0, left: 0, lord: null, may: null, town: [0, 0, 0], ai: !human ? { cd: rnd(S) * 2 } : null });
     });
     S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); return S;
   }
@@ -411,7 +412,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
         }
         c.rem = S.D[c.f][c.ny * W + c.nx] + Math.hypot(c.nx - c.x, c.ny - c.y);
       }
-      const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at) { if (S.P[c.at]) S.P[c.at].passed++; c.at = r; }
+      const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at) { if (S.P[c.at]) { S.P[c.at].passed++; if (r < S.P.length && owner(S, r) !== owner(S, c.at)) c.lk = 1; } c.at = r; } // lk: somebody else let it through
     }
     if (S.creeps.length) for (const t of S.towers) { t.cd -= dt; if (t.cd <= 0) { const T = typ(S, t); t.cd = fire(S, t, T) ? T.cd : .1 + (t.id % 5) * .01; } }
     S.shots = S.shots.filter(s => {
@@ -426,7 +427,7 @@ nine: ["9a897978686756464535241312707273758697a8b911c8d8e8372819054916f7f6f5f4f3
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
         // Half the bounty goes to whoever landed the kill, half is split across the team.
-        const k = purse(S, c.by); k.kills++; k.gold += c.b / 2; for (const p of S.P) purse(S, p.id).gold += c.b / 2 / S.P.length;
+        const k = purse(S, c.by); k.kills++; if (c.lk) k.saves++; k.gold += c.b / 2; for (const p of S.P) purse(S, p.id).gold += c.b / 2 / S.P.length;
         fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / S.P.length)), l: .7, m: .7 }); return false;
       }
       if (c.out) { const n = CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; const r = S.lost[c.l] ||= { k: c.k, n: 0, lives: 0 }; r.n++; r.lives += n; S.last = c.k; if (S.P[c.at]) S.P[c.at].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); return false; }
