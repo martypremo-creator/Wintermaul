@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rimewall maze wars</title>
+<meta name="claude:search" content="A single-player tower defense game in the spirit of the Warcraft 3 custom map Wintermaul Wars. Build a maze of towers on open snow, buy creeps to raise your income and send them at computer rivals in 1v1, 2v2 or 3v3, or hold out alone for 30 waves. Snowy board with a dark spruce frame and lingonberry red accents. Also known as tower wars, maul, line wars or mazing TD.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Rimewall</h1>
+  <div id="score"></div>
+  <div class="res"><span class="gold" id="gold" title="Gold">0</span><span id="inc" title="Paid every 15 seconds">+0</span><i id="paybar"><b></b></i></div>
+  <nav>
+    <button id="bPause" title="Pause (Space)">Pause</button>
+    <button id="bSpeed" title="Game speed (Tab)">1×</button>
+    <button id="bSound" title="Sound (M)" aria-pressed="true">Sound</button>
+    <button id="bMenu">Menu</button><claude-share></claude-share>
+  </nav>
+</header>
+<main>
+  <section id="stage">
+    <canvas id="cv" aria-label="Game board"></canvas>
+    <div id="tag"></div>
+    <div id="toast" role="status"></div>
+    <div id="coach"></div>
+    <div id="info" hidden></div>
+  </section>
+  <aside id="lanes" aria-label="All lanes"></aside>
+  <section id="dock">
+    <div class="tabs" role="tablist"><button id="tBuild" class="on">Build</button><button id="tSend">Send creeps</button></div>
+    <div id="build"><h2>Build <small id="bh">keys 1 to 5, drag to place a row</small></h2><div class="row"></div></div>
+    <div id="send"><h2><span id="sh">Send creeps</span> <small id="tgt"></small></h2><div class="row"></div></div>
+  </section>
+</main>
+<div id="menu">
+  <div class="card">
+    <h2 class="big">Rimewall</h2>
+    <p class="lede">Wall the snow with towers so creeps walk the long way round. Buy creeps to raise your income and break the other side first.</p>
+    <div class="cols">
+      <div><h3>Builder</h3><div id="facs"></div></div>
+      <div>
+        <h3>Match</h3><div id="modes" class="opts"></div><p id="modeNote"></p>
+        <h3>Rivals</h3><div id="diffs" class="opts"></div>
+        <h3>How it works</h3>
+        <ul>
+          <li>Creeps enter at the left gate and leave at the right. You can lengthen the path but never seal it.</li>
+          <li>Every creep pack you send raises your income for the rest of the match.</li>
+          <li>Fliers ignore the maze. Keep a few anti-air towers near the middle row.</li>
+          <li>Creeps that get out cost your side lives.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="go"><button id="bStart" class="prime">Start match</button><button id="bResume" hidden>Resume saved match</button></div>
+  </div>
+</div>
+<div id="end" hidden></div>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
