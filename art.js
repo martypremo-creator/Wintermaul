@@ -278,5 +278,5 @@ const Art = (() => {
     g.restore(); return cv;
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); relief(cv, 0); }
-  return { hall, tree, crowned, crown, tower, pile, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
+  return { hall, tree, crowned, crown, tower, pile, log, cog, pine, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
 })();

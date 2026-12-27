@@ -109,7 +109,7 @@
   let ranks = [], surges = [];
   function surge() {
     S.P.forEach((p, i) => { const was = ranks[i]; ranks[i] = p.base; const at = Sim.BASES[i]; if (!playing || !at || was == null || p.base !== was + 1) return;
-      surges.push({ i, x: at[0] + 1, y: at[1] + 1, t: clock, up: harder(was), g: richer(i, was) }); burst(at[0] + 1, at[1] + 1, '#ffd86b', 30); flares.push({ x: at[0] + 1, y: at[1] + 1, t: clock, col: SLOTS[i].col });
+      surges.push({ i, x: at[0] + 1, y: at[1] + 1, t: clock, up: harder(was), g: richer(i, was) }); if (crew[i]) crew[i].cheer = 1.6; burst(at[0] + 1, at[1] + 1, '#ffd86b', 30); flares.push({ x: at[0] + 1, y: at[1] + 1, t: clock, col: SLOTS[i].col });
       if (Sim.owner(S, i) === seat) { [330, 440, 554, 660].forEach((f, j) => setTimeout(() => beep(f, .35, 'triangle', .06), j * 110)); } });
     surges = surges.filter(s => clock - s.t < 3 && clock >= s.t);
     for (const s of surges) {
@@ -127,14 +127,15 @@
   function burst(x, y, col, n = 9) { if (puffs.length < 200) for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = .6 + Math.random() * 1.6; puffs.push({ x, y, u: Math.cos(a) * v, v: Math.sin(a) * v - .8, l: .7, col }); } }
   // With nothing to raise, a builder goes home to the base and splits logs. The next tower gets one carried over.
   const rest = i => { const b = Sim.BASES[i]; return b ? [b[0] + (b[0] < SLOTS[i].x ? 2.9 : -.9), b[1] + 1.9] : [SLOTS[i].x + .6, SLOTS[i].y + SLOTS[i].h - 1]; };
-  function stroll(b, i, dt) { b.go = b.w = b.load = 0; const to = rest(i), dx = to[0] - b.x, dy = to[1] - b.y, l = Math.hypot(dx, dy), v = 3.2 * dt; if (l > v) { b.f = dx < 0 ? -1 : 1; b.x += dx / l * v; b.y += dy / l * v; b.go = 1; } else { b.w = 1; b.f = Sim.BASES[i] && Sim.BASES[i][0] < SLOTS[i].x ? -1 : 1; } }
+  function stroll(b, i, dt) { b.go = b.w = b.load = 0; b.split = 1; const to = rest(i), dx = to[0] - b.x, dy = to[1] - b.y, l = Math.hypot(dx, dy), v = 3.2 * dt; if (l > v) { b.f = dx < 0 ? -1 : 1; b.x += dx / l * v; b.y += dy / l * v; b.go = 1; } else { b.w = 1; b.f = Sim.BASES[i] && Sim.BASES[i][0] < SLOTS[i].x ? -1 : 1; } }
   // Woodcutters. The rules say how far along its trip each one is (Sim.trip), so what you see is what you are paid for:
   // out to a tree, a good while of swinging, and home with a log.
+  const swung = new Map();
   function cutters() {
     const out = []; if (!playing) return out; Sim.BASES.forEach((b, i) => {
       for (let j = Sim.cutters(S, i); j--;) {
         const a = Sim.trip(S, i, j), side = j % 2 ? 1 : -1, t = Art.tree(b, j), hx = b[0] + 1 + side * .45, hy = b[1] + 2.5, k = a < .18 ? a / .18 : a < .76 ? 1 : 1 - (a - .76) / .24, chop = a >= .18 && a < .76, load = a >= .76;
-        out.push({ i, x: hx + (t[0] - side * .75 - hx) * k, y: hy + (t[1] - hy) * k, go: !chop && k > .02, load, w: chop, f: load ? -side : side });
+        out.push({ i, j, job: 1, key: i * 16 + j, x: hx + (t[0] - side * .75 - hx) * k, y: hy + (t[1] - hy) * k, go: !chop && k > .02, load, w: chop, f: load ? -side : side, sled: load && S.P[i].base > 2 ? Math.min(4, S.P[i].base - 1) : 0 });
       } }); return out;
   }
   function labour(dt) {
@@ -145,10 +146,10 @@
     }
     if (known.size > live.size) for (const id of known.keys()) if (!live.has(id)) { known.delete(id); rising.delete(id); }
     crew.forEach((b, i) => {
-      if (!b) return; if (S.P[i].lord != null) { crew[i] = null; return; } b.w = 0; b.q = b.q.filter(t => rising.has(t.id)); while (b.q.length > 30) rising.delete(b.q.shift().id); const t = b.q[0]; if (!t) { stroll(b, i, dt); return; } // never let a builder fall hopelessly behind
-      const dx = t.x - .62 - b.x, dy = t.y + .12 - b.y, l = Math.hypot(dx, dy), v = (7 + b.q.length * 2.5) * dt; if (Math.abs(dx) > .02) b.f = dx < 0 && l > .3 ? -1 : 1;
-      if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; b.load = 1; return; } b.load = 0; b.x += dx; b.y += dy; b.go = 0; b.f = 1; b.w = 1; const r = rising.get(t.id); r.p += dt / (r.up ? .45 : .6) * Math.max(1, b.q.length / 2);
-      if (i === seat && playing) beep(1250 + (Math.floor(clock * 4) % 3) * 90, .05, 'square', .012, 700); if (r.p >= 1) { rising.delete(t.id); b.q.shift(); burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : '#fff', r.up ? 14 : 8); if (r.up && t.lv === Sim.MAXLV) { flares.push({ x: t.x, y: t.y, t: clock, col: Art.hue(S.P[t.o].fac, t.k) }); burst(t.x, t.y, '#ffd86b', 26); if (i === seat && playing) [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .3, 'triangle', .06), j * 90)); } }
+      if (!b) return; if (S.P[i].lord != null) { crew[i] = null; return; } b.w = 0; b.cheer = Math.max(0, (b.cheer || 0) - dt); if (b.cheer > 0) { b.go = b.load = 0; return; } b.q = b.q.filter(t => rising.has(t.id)); while (b.q.length > 30) rising.delete(b.q.shift().id); const t = b.q[0]; if (!t) { stroll(b, i, dt); return; } // never let a builder fall hopelessly behind
+      b.split = 0; const dx = t.x - .7 - b.x, dy = t.y + .12 - b.y, l = Math.hypot(dx, dy), v = (7 + b.q.length * 2.5) * dt; if (Math.abs(dx) > .02) b.f = dx < 0 && l > .3 ? -1 : 1;
+      if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; b.load = 1; return; } b.load = 0; b.split = 0; b.x += dx; b.y += dy; b.go = 0; b.f = 1; b.w = 1; const r = rising.get(t.id); r.p += dt / (r.up ? .7 : 1.05) * Math.max(1, b.q.length / 1.5);
+      if (r.p >= 1) { rising.delete(t.id); b.q.shift(); const D = Crew.DONE[S.P[t.o].fac]; burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : D[0], r.up ? 14 : 7); if (!r.up) burst(t.x, t.y, D[1], 5); if (i === seat && playing) beep(r.up ? 880 : 520, .09, 'triangle', .03, r.up ? 1320 : 780); if (r.up && t.lv === Sim.MAXLV) { b.cheer = 1.3; flares.push({ x: t.x, y: t.y, t: clock, col: Art.hue(S.P[t.o].fac, t.k) }); burst(t.x, t.y, '#ffd86b', 26); if (i === seat && playing) [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .3, 'triangle', .06), j * 90)); } }
     });
     for (const [id, r] of rising) if ((r.age += dt) > 6) rising.delete(id);
     puffs = puffs.filter(p => { p.x += p.u * dt; p.y += p.v * dt; p.v += 2.4 * dt; return (p.l -= dt) > 0; });
@@ -199,7 +200,7 @@
     if (key !== routeKey) { routeKey = key; routePts = Sim.routes(S.grid, gh ? gh[0] : -1, gh ? gh[1] : -1); }
     if (routePts && (gh || opt.path || !playing)) { const off = (clock * 1.4) % 1, seen = new Set(); routePts.forEach((r, n) => { g.fillStyle = gh ? '#d2323a4d' : '#4f757e38'; for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1], k = a + '>' + b; if (seen.has(k)) continue; seen.add(k); const q = P(a[0] + (b[0] - a[0]) * off, a[1] + (b[1] - a[1]) * off); g.beginPath(); g.arc(q[0], q[1], c * .08, 0, 7); g.fill(); } }); }
     if (playing) flyLanes();
-    if (playing) SLOTS.forEach((s, i) => { const o = Sim.owner(S, i); if (Sim.runs(S, i, seat)) corners(s); if (Sim.common(S, i)) sign(s, Sim.runs(S, i, seat) ? `Shared: ${s.n}` : `Shared by ${S.both.by.map(nm).join(' and ')}`, '#46606a'); else if (S.P[o].human) sign(s, o === seat ? `Yours: ${s.n}` : `${nm(o)}: ${s.n}`, SLOTS[o].col); }); if (playing && common_()) { corners(common_()); sign(common_(), `${common_().n.replace(/^./, c => c.toUpperCase())}: you both build here${common_().twice ? ', kills pay double' : ''}`, '#46606a'); }
+    if (playing) SLOTS.forEach((s, i) => { const o = Sim.owner(S, i); if (Sim.runs(S, i, seat)) corners(s); if (Sim.common(S, i)) sign(s, Sim.runs(S, i, seat) ? `Shared: ${s.n}` : `Shared by ${S.both.by.map(nm).join(' and ')}`, '#46606a'); else if (S.P[o].human) sign(s, o === seat ? `Yours: ${s.n}` : `${nm(o)}: ${s.n}`, SLOTS[o].col); }); if (playing && common_()) { corners(common_()); sign(common_(), `${common_().n.replace(/^./, c => c.toUpperCase())}: you both build here${common_().twice ? ', kills pay double' : common_().split ? ', kills pay you both' : ''}`, '#46606a'); }
     if (playing) mark();
     const s = S.towers.find(t => t.id === (sel || (hover && !drag ? towerAt(hover) : 0)));
     if (s) { const T = Sim.typ(S, s); ring(s.x, s.y, T.r + (s.lv - 1) * Sim.REACH, RED, '#d2323a1c'); if (eye && s.lv < Sim.MAXLV) { g.setLineDash([c * .3, c * .2]); ring(s.x, s.y, T.r + s.lv * Sim.REACH, '#2f9e4a'); g.setLineDash([]); } if (T.buff) ring(s.x, s.y, 2.01, '#3f8a50'); }
@@ -210,19 +211,23 @@
     Sim.BASES.forEach((b, i) => { if (b) items.push([P(b[0], b[1])[1] + c * 1.7, 3, i, P(b[0] + 1, b[1] + 1)]); });
     items.sort((a, b) => a[0] - b[0]);
     for (const [, kind, o, q] of items) {
-      if (kind === 2) { const q = P(o.x, o.y), lift = o.go ? Math.abs(Math.sin(clock * 10 + o.x)) * .12 : 0; g.save(); g.translate(q[0], q[1] - lift * c); g.scale(c * 1.3 * o.f, c * 1.3); Art.builder(g, S.P[o.i].fac, clock + o.i, o.w, tint(o.i), o.go, o.load); g.restore(); if (o.w && !calm && Math.random() < .06) burst(o.x + .5 * o.f, o.y, '#b98a5e', 2); continue; }
+      if (kind === 2) { const q = P(o.x, o.y), F = S.P[o.i].fac, job = o.job || 0, z = c * (job ? 1.02 : 1.22), cheer = o.cheer > 0, pose = cheer ? 'cheer' : o.load ? 'carry' : o.go ? 'walk' : o.w ? 'work' : 'idle', t = clock + o.i * .37 + (o.j || 0) * .21, p = calm && pose !== 'work' ? 0 : mod(t * (pose === 'work' ? 1.15 : pose === 'walk' || pose === 'carry' ? 1.7 : pose === 'cheer' ? 1.6 : .45));
+        if (o.split && o.w) { g.save(); g.translate(q[0] + c * .62 * o.f, q[1] + c * .05); g.scale(c * .9, c * .9); Crew.block(g, p); g.restore(); }
+        if (o.sled && o.load) { g.save(); g.translate(q[0] - c * .8 * o.f, q[1] + c * .02); g.scale(c * .9 * o.f, c * .9); Crew.sled(g, o.sled); g.restore(); }
+        g.save(); g.translate(q[0], q[1]); g.scale(z * o.f, z); Crew.show(g, F, job, pose, p, tint(o.i), z); g.restore();
+        if (pose === 'work') { const was = o.key ? swung.get(o.key) : o.p0; if (o.key) swung.set(o.key, p); else o.p0 = p; if (was != null && was < Crew.HIT && p >= Crew.HIT && !Crew.casts(F, job)) { if (!calm) burst(o.x + .55 * o.f, o.y - .1, job || o.split ? '#c69a6d' : Crew.DONE[F][0], 4); if (o.i === seat && playing && !job && !o.split) beep(1250 + (Math.floor(clock * 4) % 3) * 90, .05, 'square', .012, 700); } }
+        continue; }
       if (kind === 3) { const lv = S.P[o].base, im = manor(lv, tint(o)); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .74); if (playing && !drag && over && baseAt(over) === o) label(`${Sim.common(S, o) ? 'Shared' : Sim.owner(S, o) === seat ? 'Your' : nm(o) + '’s'} base: ${Sim.BASE[lv].n}`, q[0], q[1] + c * 1.75, '#16302f', .5); continue; }
       if (!kind) {
         const r = rising.get(o.id); if (r && !r.up) {
-          const q = P(o.x, o.y), im = sprite(S.P[o.o].fac, o.k, o.lv, o.o); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.site(g, r.p, tint(o.o)); g.restore();
-          if (r.p > 0) { const top = im.height * (.86 - .86 * r.p), hh = im.height * .86 - top; if (hh > 1) g.drawImage(im, 0, top, im.width, hh, q[0] - im.width / 2, q[1] - im.height * .7 + top, im.width, hh); } continue;
+          const q = P(o.x, o.y), F = S.P[o.o].fac; g.save(); g.translate(q[0], q[1]); g.scale(c, c); Crew.raise(g, F, r.p, tint(o.o), clock + o.id, sprite(F, o.k, o.lv, o.o), sprite(F, o.k, o.lv, o.o, 1), sprite(F, o.k, o.lv, o.o, 2)); g.restore(); continue;
         }
         const crown = o.lv === Sim.MAXLV; if (crown) { top6.add(o.id); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); g.restore(); }
         const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id;
         g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
         g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
-        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
+        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
@@ -346,10 +351,10 @@ function welcome() {
     if (S.t > 20 || S.level) { const b = $('banner'); b.innerHTML = `<small>You are</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${nm(seat)}</strong><span>${areasText()}</span>`; markT = clock; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 6000); return; }
     const team = S.P.filter(p => p.human), bots = S.P.filter(p => p.ai).length, e = $('open');
     e.innerHTML = `<h2>${MAPS[S.map].name}</h2><p class="sub">${DIFF[S.diff].name}, ${Sim.LEVELS} levels, ${S.lives} lives</p><div class="team">${team.map(p => `<div style="--s:${SLOTS[p.id].col}"><canvas data-u="${p.id}"></canvas><b>${nm(p.id)}</b><span>${SLOTS[p.id].n}, ${FACTIONS[p.fac].name}</span></div>`).join('')}</div><p class="you">${areasText()}</p><strong class="cue">Build now</strong><p class="sub">${bots ? `Computers play the other ${bots === 1 ? 'area' : bots + ' areas'}. ` : ''}The first creeps come <b id="openT"></b></p>`;
-    e.querySelectorAll('canvas').forEach(x => { const p = S.P[+x.dataset.u]; x.width = 180; x.height = 180; const g = x.getContext('2d'); g.translate(90, 100); g.scale(150, 150); Art.builder(g, p.fac, 0, 0, SLOTS[p.id].col); });
+    e.querySelectorAll('canvas').forEach(x => { const p = S.P[+x.dataset.u]; x.width = 180; x.height = 180; const g = x.getContext('2d'); g.translate(86, 118); g.scale(118, 118); Crew.show(g, p.fac, 0, 'idle', 0, SLOTS[p.id].col, 118); });
     markT = clock; opened = performance.now(); e.className = 'on'; e.hidden = false;
   }
-  const areasText = () => { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n); return `You build in <b>${l.length === 2 && l[1] === l[0] + ' back' ? l[0] + '</b>, front and back<b>' : l.join(', ').replace(/, ([^,]*)$/, ' and $1')}</b>${both() ? `, and you both build in <b>${S.both.g.map(i => SLOTS[i].n).join(', ')}</b>` : ''}.${common_() ? ` You both build in <b>${common_().n}</b>${common_().twice ? ', where every kill pays double' : ''}.` : ''}${gatesOf(seat)}`; };
+  const areasText = () => { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n); return `You build in <b>${l.length === 2 && l[1] === l[0] + ' back' ? l[0] + '</b>, front and back<b>' : l.join(', ').replace(/, ([^,]*)$/, ' and $1')}</b>${both() ? `, and you both build in <b>${S.both.g.map(i => SLOTS[i].n).join(', ')}</b>` : ''}.${common_() ? ` You both build in <b>${common_().n}</b>${common_().twice ? ', where every kill pays double' : common_().split ? ', where a kill pays you both' : ''}.${MAPS[S.map].cross ? ' What gets past your front crosses over to your friend’s back.' : ''}` : ''}${gatesOf(seat)}`; };
   // The opening stays for seven seconds, or until its reader builds or clicks. It never blocks a click on the map.
   let opened = 0; function opening() { const e = $('open'); if (e.hidden) return; e.style.visibility = paused ? 'hidden' : ''; if (paused) { opened = performance.now(); return; } $('openT').textContent = `in ${Math.ceil(S.next)} seconds`; if (!playing || S.level || performance.now() - opened > 7000 || S.towers.some(t => t.o === seat)) { e.className = ''; e.hidden = true; } }
   let wv = -1; function waves() { wv = S.level;
