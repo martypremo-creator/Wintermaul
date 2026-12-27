@@ -1,4 +1,4 @@
-{
+ui: {
   const $ = i => document.getElementById(i), { FACTIONS, CREEPS, MAPS, DIFF } = Sim;
   let { W, H, SLOTS } = Sim; // these follow the chosen map, see useMap()
   const cv = $('cv'), g = cv.getContext('2d'), DT = 1 / 20;
@@ -6,7 +6,9 @@
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: false }); opt.v = 8; opt.rules = {}; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'c1'; opt.slot = 0; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build;
+  const BUILD = +document.documentElement.dataset.build, MADE = 33.1; // MADE is this file's own version, raised with every release
+  // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
+  if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
   const NEWS = '';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
@@ -17,6 +19,8 @@
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
   // How long a match is: each map has its own length, and the host can pick the other one. The choice is kept per map.
+  // The dot on the i of the title is a way into the solo campaign, for those who know. Only where the campaign folder exists.
+  $('bFire').hidden = KEPT || !/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname); $('bFire').onclick = e => { e.stopPropagation(); location.href = 'campaign/'; };
   const lenKey = () => { const L = MAPS[opt.map]; return L.base || opt.map; }, levels = () => opt.len?.[lenKey()] || MAPS[opt.map].levels || 40;
   const tint = o => SLOTS[Sim.owner(S, o)].col; // one colour per player, over everything they run
   const ours = t => Sim.runs(S, t.o, seat); // built by you, in an area you bought, or in one you share
@@ -201,7 +205,8 @@
   let said = new Set(), heldT; const first = (k, m) => { if (said.has(k)) return; said.add(k); note(m); toast(m, 0, 6000); };
   const EVENT = {
     gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },
-    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note('The neighbor fell'); },
+    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); },
+    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },
     held(f) { // a level is over: a stamp when it was held clean, and where the pushback stands
       if (f.n || S.over) return; const e = $('held'), push = S.rules.push && f.p ? `<i>Pushback: creeps +${Math.round(f.p * 100)}%</i>` : '';
       e.innerHTML = `<b>Level ${f.lv} held</b>${f.c > 1 ? `<span>${f.c} in a row</span>` : ''}${push}`; e.className = ''; void e.offsetWidth; e.className = 'on'; clearTimeout(heldT); heldT = setTimeout(() => { e.className = ''; }, 2600);
@@ -211,6 +216,7 @@
     crack(f) { cracks.push({ x: f.x, y: f.y, t: clock, a: f.a, w: ++cracked <= 4 }); burst(f.x, f.y, '#fff', 8); beep(1900, .07, 'square', .02, 320); thud(.06, .12, 240); first('strike', 'Team strike: towers of two players hit one creep within 3 seconds, and it cracked for a fifth of its health.'); },
     grave(f) { flares.push({ x: f.x, y: f.y, t: clock + .5, col: '#b9c4c9', big: 1 }); first('grave', 'A boss grave: towers within 2.5 tiles of it hit 25% harder for the rest of the match.'); },
     roar(f) { roars.push({ x: f.x, y: f.y, r: f.r, t: clock }); beep(92, .6, 'sawtooth', .06, 48); thud(.12, .5, 70); if (!calm) shake = Math.max(shake, .35); if (f.n) first('roar', 'The Stone golem roars: the towers beside it stop for a moment.'); },
+    shell(f) { burst(f.x, f.y, '#bfefff', 14); burst(f.x, f.y, '#fff', 6); beep(1500, .12, 'triangle', .03, 2600); thud(.05, .12, 500); },
     guard(f) { roars.push({ x: f.x, y: f.y, r: 3.4, t: clock, col: '#9fe3ff' }); for (const t of [0, 160, 320]) setTimeout(() => beep(196, .5, 'sawtooth', .05, 392), t); first('guard', 'The Winter King calls his guard.'); } };
   let cracks = [], roars = [], cracked = 0;
   function rules_() { // drawn over the towers: cracks, roars, and sleep over the towers a roar has stopped
@@ -263,7 +269,7 @@
     if (key !== routeKey) { routeKey = key; routePts = Sim.routes(S.grid, gh ? gh[0] : -1, gh ? gh[1] : -1); }
     if (routePts && (gh || opt.path || !playing)) { const off = (clock * 1.4) % 1, seen = new Set(); routePts.forEach((r, n) => { g.fillStyle = gh ? '#d2323a4d' : '#4f757e38'; for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1], k = a + '>' + b; if (seen.has(k)) continue; seen.add(k); const q = P(a[0] + (b[0] - a[0]) * off, a[1] + (b[1] - a[1]) * off); g.beginPath(); g.arc(q[0], q[1], c * .08, 0, 7); g.fill(); } }); }
     if (playing) flyLanes();
-    if (playing) SLOTS.forEach((s, i) => { const o = Sim.owner(S, i); if (Sim.runs(S, i, seat)) corners(s); if (Sim.common(S, i)) sign(s, Sim.runs(S, i, seat) ? `Shared: ${s.n}` : `Shared by ${S.both.by.map(nm).join(' and ')}`, '#46606a'); else if (S.P[o].human) sign(s, o === seat ? `Yours: ${s.n}` : `${nm(o)}: ${s.n}`, SLOTS[o].col); }); if (playing && common_()) { corners(common_()); sign(common_(), `${common_().n.replace(/^./, c => c.toUpperCase())}: you both build here${common_().twice ? ', kills pay double' : common_().split ? ', kills pay you both' : ''}`, '#46606a'); }
+    if (playing) SLOTS.forEach((s, i) => { const o = Sim.owner(S, i); if (Sim.runs(S, i, seat)) corners(s); if (Sim.common(S, i)) sign(s, Sim.runs(S, i, seat) ? `Shared: ${s.n}` : `Shared by ${S.both.by.map(nm).join(' and ')}`, '#46606a'); else if (S.fallen?.includes(i)) sign(s, `Fallen: ${s.n}`, '#46606a'); else if (S.P[o].human) sign(s, o === seat ? `Yours: ${s.n}` : `${nm(o)}: ${s.n}`, SLOTS[o].col); }); if (playing && common_()) { corners(common_()); sign(common_(), `${common_().n.replace(/^./, c => c.toUpperCase())}: you both build here${common_().twice ? ', kills pay double' : common_().split ? ', kills pay you both' : ''}`, '#46606a'); }
     if (playing) mark();
     const s = S.towers.find(t => t.id === (sel || (hover && !drag ? towerAt(hover) : 0)));
     if (s) { const T = Sim.typ(S, s); ring(s.x, s.y, T.r + (s.lv - 1) * Sim.REACH, RED, '#d2323a1c'); if (eye && s.lv < Sim.MAXLV) { g.setLineDash([c * .3, c * .2]); ring(s.x, s.y, T.r + s.lv * Sim.REACH, '#2f9e4a'); g.setLineDash([]); } if (T.buff) ring(s.x, s.y, 2.01, '#3f8a50'); }
@@ -300,6 +306,7 @@
         const top = q[1] - (lift + .48 * z) * c, bw = c * .62 * Math.min(1.5, z);
         if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
         if (o.k === 11 && S.rules.trick && o.hp < o.mx && playing) { first('regen', 'The Rime troll heals all the time. Poison stops the healing.'); if (!(o.pt > 0) && !calm) for (let i = 0; i < 3; i++) { const a = mod(clock * .9 + i / 3), x = q[0] + (i - 1) * c * .34, y = top - a * c * .7; g.globalAlpha = 1 - a; Art.line(g, '#5fe0a0', c * .07, x - c * .1, y, x + c * .1, y); Art.line(g, '#5fe0a0', c * .07, x, y - c * .1, x, y + c * .1); } g.globalAlpha = 1; }
+        if (o.ug) { if (playing) first('shell', 'A shelled straggler: the last creep from each gate cannot be hurt until it reaches Gray, where its shell breaks.'); const r = c * .42 * z; g.globalAlpha = .55; Art.disc(g, '#bfefff', q[0], q[1] - (lift + .08) * c, r, .92); g.globalAlpha = .9; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, c * .05); g.beginPath(); g.ellipse(q[0], q[1] - (lift + .08) * c, r, r * .92, 0, 0, 7); g.stroke(); Art.line(g, '#ffffff', c * .05, q[0] - r * .5, q[1] - (lift + .3) * c, q[0] - r * .2, q[1] - (lift + .42) * c); g.globalAlpha = 1; }
         if (o.part && o.k === 10 && playing) first('split', 'The Bone colossus broke into three smaller ones. Each one through costs 1 life.');
         if (o.hp < o.mx) { g.fillStyle = '#16302f'; g.fillRect(q[0] - bw / 2 - 1, top - c * .05 - 1, bw + 2, c * .1 + 2); g.fillStyle = o.hp > o.mx * .4 ? '#6fbf5a' : RED; g.fillRect(q[0] - bw / 2, top - c * .05, bw * Math.max(0, o.hp / o.mx), c * .1); }
       }
@@ -440,7 +447,7 @@ function welcome() {
   // ---- level banner ----
   let told = 0, bannerT, lvT = -9e9; function banner() { // the gates themselves announce a level: gateTalk
     outL = S.level; outT = clock; if (CREEPS[Sim.levelInfo(S, S.level).k].boss) { beep(70, 1.6, 'sawtooth', .07, 42); setTimeout(() => beep(98, 1.4, 'sawtooth', .05, 55), 260); for (const t of [0, 420, 840]) setTimeout(() => thud(.22, .5, 62), t); if (!calm) { const e = $('stage'); e.classList.remove('cine'); void e.offsetWidth; e.classList.add('cine'); setTimeout(() => { shake = Math.max(shake, .5); }, 840); } } else if (CREEPS[Sim.levelInfo(S, S.level).k].air) { for (const t of [0, 700, 1400]) setTimeout(() => beep(330, .6, 'sawtooth', .05, 520), t); if (!calm) { $('stage').classList.remove('raid'); void $('stage').offsetWidth; $('stage').classList.add('raid'); } } else { beep(196, .5, 'triangle', .06, 147); setTimeout(() => beep(294, .6, 'triangle', .06, 262), 180); }
-    const w = Sim.levelInfo(S, S.level), k = CREEPS[w.k], b = $('banner'); lvT = performance.now(); b.innerHTML = k.air ? `<strong>Air raid</strong><span>Level ${S.level}: ${w.n} ${k.n}, over every maze</span>` : k.boss ? `<small>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level} · boss</small><strong>${k.n}</strong><span>One at every gate. Each one through costs ${k.life} lives</span>${S.rules.trick && Sim.trick(w.k).d ? `<em>${Sim.trick(w.k).d}</em>` : ''}` : `<strong>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}</span>`; b.innerHTML += Camp.come(w); b.className = k.air ? 'on lv air' : k.boss ? 'on lv boss' : 'on lv'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = 'lv'; }, k.boss ? 3400 : 2200);
+    const w = Sim.levelInfo(S, S.level), k = CREEPS[w.k], b = $('banner'); lvT = performance.now(); b.innerHTML = k.air ? `<strong>Air raid</strong><span>Level ${S.level}: ${w.n} ${k.n}, over every maze</span>` : k.boss ? `<small>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level} · boss</small><strong>${MAPS[S.map].boss && w.k === 9 ? MAPS[S.map].boss : k.n}</strong><span>If it gets through, it costs ${k.life} lives</span>${S.rules.trick && Sim.trick(w.k).d ? `<em>${Sim.trick(w.k).d}</em>` : ''}` : `<strong>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}</span>`; b.innerHTML += Camp.come(w); b.className = k.air ? 'on lv air' : k.boss ? 'on lv boss' : 'on lv'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = 'lv'; }, k.boss ? 3400 : 2200);
   }
   let markGate = [], goldWas = 0;
   // Joining late: keep what the computer built, or swap it for gold.
@@ -453,7 +460,7 @@ function welcome() {
   function bossBar() {
     const e = $('boss'), l = playing && !S.over ? S.creeps.filter(c => CREEPS[c.k].boss && c.hp > 0) : []; if (!l.length) { if (!e.hidden) e.hidden = true; bossL = -1; return; }
     const lv = Math.max(...l.map(c => c.l)), now = l.reduce((a, c) => a + c.hp, 0), full = l.reduce((a, c) => a + c.mx, 0) + S.queue.filter(q => CREEPS[q.k].boss).reduce((a, q) => a + q.hp, 0); if (lv !== bossL) { bossL = lv; bossMax = 0; } bossMax = Math.max(bossMax, full);
-    const k = CREEPS[l[0].k], left = now + (full - l.reduce((a, c) => a + c.mx, 0)); e.hidden = false; e.innerHTML = `<b>${k.n}${l.length > 1 ? ` <i>×${l.length}</i>` : ''}</b><span><u style="width:${Math.max(0, Math.min(100, left / bossMax * 100)).toFixed(1)}%"></u></span><em>${Math.ceil(left / bossMax * 100)}%</em>`;
+    const k = CREEPS[l[0].k], left = now + (full - l.reduce((a, c) => a + c.mx, 0)); e.hidden = false; e.innerHTML = `<b>${MAPS[S.map].boss || k.n}${l.length > 1 ? ` <i>×${l.length}</i>` : ''}</b><span><u style="width:${Math.max(0, Math.min(100, left / bossMax * 100)).toFixed(1)}%"></u></span><em>${Math.ceil(left / bossMax * 100)}%</em>`;
   }
   function hud() {
     bossBar();
@@ -737,7 +744,7 @@ function welcome() {
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}" title="${f.blurb}"><canvas></canvas><b>${f.name}<em></em></b><span>${f.towers.slice(1).map(t => t.role).join(', ')}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (Net.role === 'guest' && b.closest('.ro')) return; if (d.m) { if (b.closest('#side3')) gated = byHand = true; else chose = true; pickMap(d.m === 'thirds' && b.closest('#maps') && lobbied() && !byHand ? 'thirdsPlus' : d.m); return; } if (d.h) { opt.share = +d.h; opts(); return; } if (d.r) { if (Net.role === 'guest') return; opt.rules[d.r] = opt.rules[d.r] ? 0 : 1; ruleAt = d.r; opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.l) { if (Net.role === 'guest') return; (opt.len ||= {})[lenKey()] = +d.l; keep(); opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.f) opt.fac = +d.f; if (d.p) { const was = opt.slot; opt.slot = +d.p; Net.claim(was); } if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { if (play) Camp.hide(); said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
+  function begin(s, play, as) { if (play) Camp.hide(); said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && !wide()) goTo(S.level ? seat : MAPS[S.map].look ?? seat, true); hud(); if (play) welcome(); }
   // A match does not begin while a friend is still choosing. The host can press Play to go ahead anyway.
   let hold = false, waived = false;
   // The title screen: a battle between computers plays behind three buttons. The setup opens on a click or when a friend is
@@ -847,7 +854,7 @@ function welcome() {
 
   // ---- version: the menu names it, and a page that was open or cached during an update finds out ----
   $('ver').textContent = 'Version ' + ver(BUILD);
-  async function newer() { if (!/^https?:$/.test(location.protocol)) return; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.json()).version : 0; if (v > BUILD) { $('ver').textContent = `Version ${ver(BUILD)}. Version ${ver(v)} is out.`; $('bNew').hidden = false; $('bNew').textContent = 'Get version ' + ver(v); if (playing) toast(`Version ${ver(v)} is out. Reload from the menu after this game.`, 0); return true; } } catch { } }
+  async function newer() { if (!/^https?:$/.test(location.protocol)) return; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.json()).version : 0; if (v > BUILD) { $('ver').textContent = `Version ${ver(BUILD)}. Version ${ver(v)} is out.`; $('bNew').hidden = false; $('bNew').textContent = 'Get version ' + ver(v); if (playing) toast(`Version ${ver(v)} is out. Reload from the menu after this game.`, 0); else if (attract && !lobbied()) { let was; try { was = sessionStorage.getItem('rimewall.auto'); sessionStorage.setItem('rimewall.auto', String(v)); } catch { was = String(v); } if (was !== String(v)) $('bNew').onclick(); } /* on the title screen nothing can be lost: take the new version at once */ return true; } } catch { } }
   $('bNew').onclick = async () => { try { await fetch(location.pathname, { cache: 'reload' }); } catch { } location.reload(); };
   newer(); let told_ = setInterval(async () => { if (await newer()) clearInterval(told_); }, 300000);
 
