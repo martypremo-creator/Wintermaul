@@ -7,7 +7,7 @@
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
   const BUILD = +document.documentElement.dataset.build;
-  const NEWS = 'Two sides: the back gates moved into Gray (from level 7), and a kill pays the most in your front. The wait drops to 10 seconds once the field is clear. New builders and woodcutters.';
+  const NEWS = 'The last upgrade of every tower is now a choice of two. Two sides: the back gates moved into Gray (from level 7), and a kill pays the most in your front. The wait drops to 10 seconds once the field is clear. New builders and woodcutters, and upgrades you can see.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   $('fresh').innerHTML = `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
@@ -151,7 +151,7 @@
       if (!b) return; if (S.P[i].lord != null) { crew[i] = null; return; } b.w = 0; b.cheer = Math.max(0, (b.cheer || 0) - dt); if (b.cheer > 0) { b.go = b.load = 0; return; } b.q = b.q.filter(t => rising.has(t.id)); while (b.q.length > 30) rising.delete(b.q.shift().id); const t = b.q[0]; if (!t) { stroll(b, i, dt); return; } // never let a builder fall hopelessly behind
       b.split = 0; const dx = t.x - .7 - b.x, dy = t.y + .12 - b.y, l = Math.hypot(dx, dy), v = (7 + b.q.length * 2.5) * dt; if (Math.abs(dx) > .02) b.f = dx < 0 && l > .3 ? -1 : 1;
       if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; b.load = 1; return; } b.load = 0; b.split = 0; b.x += dx; b.y += dy; b.go = 0; b.f = 1; b.w = 1; const r = rising.get(t.id); r.p += dt / (r.up ? .7 : 1.05) * Math.max(1, b.q.length / 1.5);
-      if (r.p >= 1) { rising.delete(t.id); b.q.shift(); const D = Crew.DONE[S.P[t.o].fac]; burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : D[0], r.up ? 14 : 7); if (!r.up) burst(t.x, t.y, D[1], 5); if (i === seat && playing) beep(r.up ? 880 : 520, .09, 'triangle', .03, r.up ? 1320 : 780); if (r.up && t.lv === Sim.MAXLV) { b.cheer = 1.3; flares.push({ x: t.x, y: t.y, t: clock, col: Art.hue(S.P[t.o].fac, t.k) }); burst(t.x, t.y, '#ffd86b', 26); if (i === seat && playing) [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .3, 'triangle', .06), j * 90)); } }
+      if (r.p >= 1) { rising.delete(t.id); b.q.shift(); const D = Crew.DONE[S.P[t.o].fac]; burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : D[0], r.up ? 14 : 7); if (!r.up) burst(t.x, t.y, D[1], 5); if (i === seat && playing) beep(r.up ? 880 : 520, .09, 'triangle', .03, r.up ? 1320 : 780); if (r.up) { pops.set(t.id, clock); ups.push({ x: t.x, y: t.y, t: clock, lv: t.lv, col: tint(t.o) }); } if (r.up && t.lv === Sim.MAXLV) { b.cheer = 1.3; flares.push({ x: t.x, y: t.y, t: clock, col: Art.hue(S.P[t.o].fac, t.k) }); burst(t.x, t.y, '#ffd86b', 26); if (i === seat && playing) [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .3, 'triangle', .06), j * 90)); } }
     });
     for (const [id, r] of rising) if ((r.age += dt) > 6) rising.delete(id);
     puffs = puffs.filter(p => { p.x += p.u * dt; p.y += p.v * dt; p.v += 2.4 * dt; return (p.l -= dt) > 0; });
@@ -178,6 +178,8 @@
   }
   const baseAt = h => playing ? Sim.BASES.findIndex(b => b && h[0] >= b[0] && h[1] >= b[1] && h[0] < b[0] + 3 && h[1] < b[1] + 3) : -1;
   // Reaching level 6: a flash of light and two rings.
+  let ups = []; const pops = new Map(); // an upgrade you can see: the tower jumps, a ring spreads, and its new level rises from it
+  function levelUps() { ups = ups.filter(f => clock - f.t < 1.3); for (const f of ups) { const a = (clock - f.t) / 1.3, q = P(f.x, f.y); g.globalAlpha = Math.min(1, (1 - a) * 1.6); ring(f.x, f.y, .45 + a * 1.5, f.col); ring(f.x, f.y, .3 + a * 1.1, '#fff'); label(f.lv === Sim.MAXLV ? 'Level 6, the last' : 'Level ' + f.lv, q[0], q[1] - c * (1.25 + a * .9), f.col, .5); g.globalAlpha = 1; } }
   let flares = []; function flare() { flares = flares.filter(f => clock - f.t < 1.1 && clock >= f.t); for (const f of flares) { const a = (clock - f.t) / 1.1, q = P(f.x, f.y); g.globalAlpha = (1 - a) * .9; Art.line(g, f.col, c * .7 * (1 - a), q[0], q[1], q[0], q[1] - c * 5 * Math.min(1, a * 5)); Art.line(g, '#fff', c * .3 * (1 - a), q[0], q[1], q[0], q[1] - c * 5 * Math.min(1, a * 5)); ring(f.x, f.y, .4 + a * 2.2, '#ffd86b'); ring(f.x, f.y, .2 + a * 1.4, f.col); g.globalAlpha = 1; } }
   // While you point at a level that flies, or place an anti-air tower: anti-air towers wear a wing, and towers that cannot reach fliers a crossed one.
   function wings(t, T, q) { const z = c * .2, x = q[0] + c * .34, y = q[1] - c * .46, no = !T.air; g.save(); g.translate(x, y); g.scale(z, z); Art.disc(g, '#0b2220', 0, 0, 1.15); Art.disc(g, no ? '#8b9499' : '#4aa8ff', 0, 0, .98); Art.poly(g, '#fff', -.72, .02, -.5, -.42, -.12, -.3, 0, 0, .12, -.3, .5, -.42, .72, .02, .3, -.05, 0, .42, -.3, -.05); if (no) Art.line(g, RED, .3, -.7, .7, .7, -.7); g.restore(); }
@@ -225,11 +227,12 @@
           const q = P(o.x, o.y), F = S.P[o.o].fac; g.save(); g.translate(q[0], q[1]); g.scale(c, c); Crew.raise(g, F, r.p, tint(o.o), clock + o.id, sprite(F, o.k, o.lv, o.o), sprite(F, o.k, o.lv, o.o, 1), sprite(F, o.k, o.lv, o.o, 2)); g.restore(); continue;
         }
         const crown = o.lv === Sim.MAXLV; if (crown) { top6.add(o.id); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); g.restore(); }
-        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id;
+        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id, pp = pops.get(i), ps = pp != null && clock - pp < .5 && !calm ? 1 + Math.sin((clock - pp) / .5 * Math.PI) * .28 : 1;
+        if (ps !== 1) { g.save(); g.translate(q[0], q[1] + c * .2); g.scale(ps, ps); g.translate(-q[0], -q[1] - c * .2); }
         g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
         g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
-        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
+        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
@@ -239,7 +242,7 @@
         if (o.hp < o.mx) { g.fillStyle = '#16302f'; g.fillRect(q[0] - bw / 2 - 1, top - c * .05 - 1, bw + 2, c * .1 + 2); g.fillStyle = o.hp > o.mx * .4 ? '#6fbf5a' : RED; g.fillRect(q[0] - bw / 2, top - c * .05, bw * Math.max(0, o.hp / o.mx), c * .1); }
       }
     }
-    fallen(); gates(); flare(); surge();
+    fallen(); gates(); flare(); levelUps(); surge();
     for (const h of S.shots) { const q = P(h.x, h.y), F = S.P[h.o].fac, T = FACTIONS[F].towers[h.k], big = top6.has(h.t) ? 1.7 : 1, z = c * (T.splash ? .13 : .075) * big, y = q[1] - c * .2; if (big > 1) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1; g.globalAlpha = .55; Art.line(g, elCol(F, h.k), z * 1.3, q[0] - (e[0] - q[0]) / l * c * .7, y - (e[1] - q[1]) / l * c * .7, q[0], y); g.globalAlpha = 1; } Art.disc(g, '#ffffffb0', q[0], y, z * 1.33); Art.disc(g, elCol(F, h.k), q[0], y, z); }
     for (const f of S.fx) {
       const a = f.l / f.m, q = P(f.x, f.y), col = f.F != null ? elCol(f.F, f.k) : '#fff'; g.globalAlpha = a;
@@ -392,7 +395,7 @@ function welcome() {
   const towerAt = h => { const id = S.grid[h[1] * W + h[0]]; return id > 0 ? id : 0; };
   const num = n => n < 100 ? String(+n.toFixed(1)) : money(n);
   function traits(T) {
-    const a = [T.slow ? `Slows ${T.slow * 100}%` : '', T.stun ? `Freezes ${T.stun}s` : '', T.pierce ? 'Never resisted' : '', T.shred ? 'Curses for 3s: cursed creeps take 25% more from every tower' : '', T.exec ? '2× damage below 40% health' : '', T.buff ? '+25% damage to neighbours' : '', T.ramp ? `+${T.ramp * 100}% for every hit in a row on the same creep, up to +${T.rampMax * 100}%` : '', T.most ? `You can own ${T.most}` : '', T.multi ? `Hits ${T.multi} creeps` : '', T.splash || T.fx === 'nova' ? 'Area damage' : ''].filter(Boolean);
+    const a = [T.slow ? `Slows ${T.slow * 100}%` : '', T.stun ? `Freezes ${T.stun}s` : '', T.pierce ? 'Never resisted' : '', T.shred ? `Curses for 3s: cursed creeps take ${T.shred * 100}% more from every tower` : '', T.exec ? `${T.exec}× damage below 40% health` : '', T.buff ? `+${Math.round(T.buff * 100)}% damage to neighbours` : '', T.ramp ? `+${T.ramp * 100}% for every hit in a row on the same creep, up to +${T.rampMax * 100}%` : '', T.most ? `You can own ${T.most}` : '', T.multi ? `Hits ${T.multi} creeps` : '', T.splash || T.fx === 'nova' ? 'Area damage' : ''].filter(Boolean);
     return a.length ? `<p class="tr"><span class="k">Special</span>${a.join('. ')}</p>` : '';
   }
   // Numbers now and, when next is set, after the next upgrade.
@@ -403,7 +406,7 @@ function welcome() {
   }
   function towerTip(t) {
     const T = Sim.typ(S, t), up = Sim.upCost(S, t), own = ours(t);
-    return `<h3>${T.n}, level ${t.lv}</h3><p>${t.o === seat ? '' : nm(t.o) + '’s tower. '}${T.d}</p>${stats(T, t.lv, Sim.boost(S, t), up)}${traits(T)}<p class="tr">Dealt ${money(t.dealt)} damage</p>` + (own ? `<p class="${me().gold >= up ? 'ok' : 'bad'}">${up ? `Upgrade costs ${money(up)}. Press U` : 'Fully upgraded'}</p>` : '');
+    return `<h3>${T.n}, level ${t.lv}${T.vn ? ': ' + T.vn : ''}</h3><p>${t.o === seat ? '' : nm(t.o) + '’s tower. '}${T.d}${T.vn ? ' <b>' + T.vd + '</b>' : ''}</p>${stats(T, t.lv, Sim.boost(S, t), up)}${traits(T)}<p class="tr">Dealt ${money(t.dealt)} damage</p>` + (own ? `<p class="${me().gold >= up ? 'ok' : 'bad'}">${up ? t.lv === Sim.MAXLV - 1 && T.fin ? `The last upgrade costs ${money(up)}: ${T.fin[0].n} or ${T.fin[1].n}. Click the tower to pick` : `Upgrade costs ${money(up)}. Press U` : 'Fully upgraded'}</p>` : '');
   }
   let mouse = null, tipKey = ''; // mouse: where the pointer is and what it is over
   function tip() {
@@ -501,19 +504,21 @@ function welcome() {
     tip(); const t = sel && playing && S.towers.find(t => t.id === sel), b = $('info'); if (!t) { b.hidden = true; infoKey = ''; sel = 0; eye = false; return; }
     const own = ours(t), T = Sim.typ(S, t), up = Sim.upCost(S, t), key = [t.id, t.lv, t.md, Sim.boost(S, t), up, sureOf(t) ? 1 : 0].join();
     if (key !== infoKey) {
-      infoKey = key; b.hidden = false; const ask = sureOf(t);
+      infoKey = key; b.hidden = false; const ask = sureOf(t), pick = own && t.lv === Sim.MAXLV - 1 && T.fin;
       // The buttons come first and the card keeps its corner, so nothing below can push them out from under the pointer.
       // Selling is confirmed on the other side of the row, where Aim was, so no number of clicks on one spot can sell a tower.
-      b.innerHTML = `<h3>${T.n}</h3><div class="pips" title="Level ${t.lv} of ${Sim.MAXLV}">${Array.from({ length: Sim.MAXLV }, (_, i) => `<i class="${i < t.lv ? 'on' : ''}"></i>`).join('')}<span>Level ${t.lv}</span></div>${t.o === seat ? '' : `<p>${nm(t.o)}’s tower</p>`}` + (own ? `<div class="btns"><button id="iU"></button>${ask ? `<button id="iY">Yes, sell</button><button id="iN">Keep it</button>` : `<button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS" title="Asks before it sells (X)">Sell for ${money(Sim.refund(t))}</button>`}</div>` : '') +
+      b.innerHTML = `<h3>${T.n}${T.vn ? `<em>${T.vn}</em>` : ''}</h3>${T.vn ? `<p class="vd">${T.vd}</p>` : ''}<div class="pips" title="Level ${t.lv} of ${Sim.MAXLV}">${Array.from({ length: Sim.MAXLV }, (_, i) => `<i class="${i < t.lv ? 'on' : ''}"></i>`).join('')}<span>Level ${t.lv}${pick ? '. Last upgrade: pick one' : ''}</span></div>${t.o === seat ? '' : `<p>${nm(t.o)}’s tower</p>`}` + (own ? `<div class="btns${pick ? ' two' : ''}"><button id="iU"></button>${pick ? '<button id="iV"></button>' : ''}${ask ? `<button id="iY">Yes, sell</button><button id="iN">Keep it</button>` : `<button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS" title="Asks before it sells (X)">Sell for ${money(Sim.refund(t))}</button>`}</div>` : '') +
         `<div class="more">${own && up ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, Sim.boost(S, t), own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p></div>`;
       b.querySelectorAll('.ba canvas').forEach((e, i) => Art.icon(e, q => { q.translate(0, .12); Art.tower(q, S.P[t.o].fac, t.k, t.lv + i, tint(t.o)); }, .74)); eye = false;
       if (own) {
         // Upgrades act on the press, not the release, so a card redrawn in between never swallows one.
-        $('iU').onpointerenter = () => { eye = true; }; $('iU').onpointerleave = () => { eye = false; }; $('iU').onpointerdown = e => { if (!e.button) { e.preventDefault(); up_(); } }; $('iU').onclick = e => { if (!e.detail) up_(); };
+        $('iU').onpointerenter = () => { eye = true; }; $('iU').onpointerleave = () => { eye = false; }; $('iU').onpointerdown = e => { if (!e.button) { e.preventDefault(); up_(0); } }; $('iU').onclick = e => { if (!e.detail) up_(0); }; if (pick) { $('iV').onpointerdown = e => { if (!e.button) { e.preventDefault(); up_(1); } }; $('iV').onclick = e => { if (!e.detail) up_(1); }; }
         if (ask) { $('iY').onclick = () => sell_(); $('iN').onclick = () => { sure = null; info(); }; } else { $('iS').onclick = () => sell_(); $('iM').onclick = () => { act({ a: 'aim', id: t.id }); info(); }; }
       }
     }
-    if (own) { const short = up - Math.floor(me().gold), e = $('iU'), h = !up ? '<b>Fully upgraded</b>' : `<b>Upgrade to level ${t.lv + 1}</b><span>${short > 0 ? `<span class="c">${money(up)}</span>, ${money(short)} short` : `<span class="c">${money(up)}</span>`}</span>`; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } e.className = !up ? 'max' : short > 0 ? 'poor' : ''; }
+    if (own) { const short = up - Math.floor(me().gold), cost = short > 0 ? `<span class="c">${money(up)}</span>, ${money(short)} short` : `<span class="c">${money(up)}</span>`, two = t.lv === Sim.MAXLV - 1 && T.fin;
+      // The last upgrade is a choice of two: each button says what the tower becomes.
+      [$('iU'), two && $('iV')].forEach((e, i) => { if (!e) return; const h = !up ? '<b>Fully upgraded</b>' : two ? `<b>${T.fin[i].n}</b><span class="vd">${T.fin[i].d}</span><span>${cost}</span>` : `<b>Upgrade to level ${t.lv + 1}</b><span>${cost}</span>`; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } e.className = !up ? 'max' : short > 0 ? 'poor' : ''; }); }
     $('dealt').textContent = money(t.dealt); anchor();
   }
   // Keep the card beside its tower while the camera moves. On phones it sits at the bottom instead.
@@ -522,7 +527,7 @@ function welcome() {
     const q = P(t.x, t.y), x = q[0] / dpr, y = q[1] / dpr, r = c / dpr, w = b.offsetWidth, h = 470, sw = cv.width / dpr, sh = cv.height / dpr;
     b.style.transform = `translate(${Math.max(6, Math.min(sw - w - 6, x + r + w > sw ? x - r - w : x + r))}px,${Math.max(6, Math.min(sh - h - 6, y - 70))}px)`;
   }
-  function up_() { const id = sel || (hover ? towerAt(hover) : 0), t = S.towers.find(t => t.id === id); if (!t) return; sure = null; if (!Sim.upCost(S, t)) { hud(); return; } const e = act({ a: 'up', id: t.id }); e ? toast(e) : beep(520, .14, 'triangle', .06, 880); hud(); }
+  function up_(f) { const id = sel || (hover ? towerAt(hover) : 0), t = S.towers.find(t => t.id === id); if (!t) return; sure = null; if (!Sim.upCost(S, t)) { hud(); return; } if (f == null && t.lv === Sim.MAXLV - 1 && Sim.typ(S, t).fin) { toast('The last upgrade is a choice of two. Pick one on its card.'); sel = t.id; hud(); return; } const e = act(f == null ? { a: 'up', id: t.id } : { a: 'up', id: t.id, f }); e ? toast(e) : beep(520, .14, 'triangle', .06, 880); hud(); }
   // Selling asks first. X answers yes to its own question, except right after an upgrade.
   let sure = null; const sureOf = t => sure && sure[0] === t.id && performance.now() - sure[1] < 4000;
   function sell_() { const t = S.towers.find(t => t.id === sel); if (!t || !ours(t)) return;
@@ -692,7 +697,7 @@ function welcome() {
   const ISSUES = 'https://github.com/martypremo-creator/Wintermaul/issues/new';
   async function parcel() {
     const title = `Playtest: ${MAPS[S.map].name}, ${DIFF[S.diff].name}, ${S.over ? (S.over.win ? 'won' : 'lost at level ' + S.level) : 'level ' + S.level}`, text = `Version ${ver(BUILD)}\n${logText()}`; // written now: the menu swaps the match for an empty one while the packing waits
-    const ids = { build: 0, up: 1, sell: 2, aim: 3, give: 4, call: 5, buy: 6, take: 7, leave: 8, town: 9, clean: 10 }; let was = 0; const r = S.rec.map(([n, i, o]) => { const d = n - was; was = n; return [d, i, ids[o.a], ...(o.a === 'build' ? [o.k, o.x, o.y] : o.id != null ? [o.id] : o.to != null ? [o.to] : o.f != null ? [o.f] : [])]; });
+    const ids = { build: 0, up: 1, sell: 2, aim: 3, give: 4, call: 5, buy: 6, take: 7, leave: 8, town: 9, clean: 10 }; let was = 0; const r = S.rec.map(([n, i, o]) => { const d = n - was; was = n; return [d, i, ids[o.a], ...(o.a === 'build' ? [o.k, o.x, o.y] : o.id != null ? (o.f != null ? [o.id, o.f] : [o.id]) : o.to != null ? [o.to] : o.f != null ? [o.f] : [])]; });
     const z = new Blob([JSON.stringify({ b: BUILD, v: Sim.V, o: S.o, n: S.n, r, end: [S.level, S.lives, S.P.map(p => p.kills)] })]).stream().pipeThrough(new CompressionStream('deflate-raw')), bytes = new Uint8Array(await new Response(z).arrayBuffer());
     let t = ''; for (const b of bytes) t += String.fromCharCode(b); const code = 'RW1:' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return { title, text, code };
