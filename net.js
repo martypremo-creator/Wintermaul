@@ -10,13 +10,14 @@ const Net = (() => {
   const int = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
   // Names come from the network and end up inside the page, so only plain letters, digits and a few signs survive.
   const clean = v => String(v ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 14);
-  let told = {}, seen = [], busy = false; const looks = () => role === 'host' ? conns.filter(c => c.look).map(c => c.look) : role === 'guest' && link ? seen : []; // which builder everybody else has picked in the menu
-  let shown = ''; function pick() { const k = clean(ui.name()) + '/' + ui.fac(); if (k === shown) return; if (role === 'host') { shown = k; lobby(); } else if (link && link.open) { shown = k; put(link, { t: 'look', fac: ui.fac(), name: clean(ui.name()) }); } }
+  let told = {}, seen = [], busy = false; const card = c => ({ n: c.name || '', f: c.look ? c.look.f : -1, s: c.seat, r: c.seat >= 0 ? 1 : 0 }); // name, builder, seat, and whether they pressed Ready
+  const looks = () => role === 'host' ? conns.map(card) : role === 'guest' && link ? seen : []; // which builder everybody else has picked in the menu
+  let shown = ''; function pick() { const k = [clean(ui.name()), ui.fac(), ui.seat()].join('/'); if (k === shown) return; if (role === 'host') { shown = k; lobby(); } else if (link && link.open) { shown = k; put(link, { t: 'look', slot: ui.seat(), fac: ui.fac(), name: clean(ui.name()) }); } }
   const names = () => { if (role !== 'host') return told; const n = {}; for (const c of conns) if (c.seat >= 0 && c.name) n[c.seat] = c.name; return n; };
   const why = e => ({ 'peer-unavailable': 'That game is not open any more. Ask your friend for a new link.', 'browser-incompatible': 'This browser cannot connect to other players.', network: 'Lost the matchmaking server. Check your connection.' })[e.type] || 'Could not connect (' + e.type + ').';
 
   // ---- host ----
-  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, b: ui.build, names: { ...names(), [ui.seat()]: clean(ui.name()) }, map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, { ...m, looks: [{ n: clean(ui.name()), f: ui.fac() }, ...conns.filter(d => d !== c && d.look).map(d => d.look)] })); ui.changed(); }
+  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, b: ui.build, names: { ...names(), [ui.seat()]: clean(ui.name()) }, map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, { ...m, looks: [{ n: clean(ui.name()), f: ui.fac(), s: ui.seat(), r: 1 }, ...conns.filter(d => d !== c).map(card)] })); ui.changed(); }
   function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
   function free(want, c) { const S = ui.playing() && ui.state(), used = new Set([ui.seat(), ...(S ? S.P.filter(p => p.lord != null).map(p => p.id) : []), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].prefer.includes(want) && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
   function host(cb) {
@@ -38,7 +39,7 @@ const Net = (() => {
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
         if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, Sim.FACTIONS.length)) { c.seat = free(m.slot, c); c.fac = m.fac; c.name = clean(m.name); if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take', f: m.fac }); flush(true); conns.forEach(d => d === c && full(d)); ui.say((c.name || Sim.SLOTS[c.seat].n) + ' joined', 0); } else if (c.seat >= 0) ui.say((c.name || 'Your friend') + ' is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
-        else if (m.t === 'look' && int(m.fac, Sim.FACTIONS.length)) { c.look = { n: clean(m.name), f: m.fac }; c.name = c.look.n; if (c.seat < 0 || !c.in) c.fac = m.fac; lobby(); } // what a friend is looking at in the menu
+        else if (m.t === 'look' && int(m.fac, Sim.FACTIONS.length)) { c.look = { n: clean(m.name), f: m.fac }; c.name = c.look.n; if (!ui.playing()) { c.fac = m.fac; if (c.seat >= 0 && int(m.slot, 9)) c.seat = free(m.slot, c); } lobby(); } // what a friend is looking at in the menu
         else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'town', 'clean'].includes(m.c.a)) ui.act(c.seat, m.c);
         else if (m.t === 'chat' && typeof m.x === 'string' && m.x.trim()) { const now = Date.now(); c.said = (c.said || []).filter(t => now - t < 5000); if (c.said.length < 8) { c.said.push(now); tell(c.seat, m.x.trim().slice(0, 200), c.name || ''); } }
         else if (m.t === 'ping' && c.in && c.seat >= 0 && Number.isFinite(m.x) && Number.isFinite(m.y)) { const now = Date.now(); c.pung = (c.pung || []).filter(t => now - t < 4000); if (c.pung.length < 6) { c.pung.push(now); point(c.seat, m.x, m.y); } }
@@ -75,7 +76,7 @@ const Net = (() => {
     peer.on('open', () => { link = peer.connect(PREFIX + id, { reliable: true }); link.on('open', () => { clearTimeout(wait); link.seen = Date.now(); shown = ''; pick(); ui.changed(); });
       link.on('data', raw => {
         link.seen = Date.now(); const m = JSON.parse(raw);
-        if (m.t === 'lobby') { told = {}; for (const [i, n] of Object.entries(m.names || {})) if (int(+i, 9)) told[i] = clean(n); seen = (Array.isArray(m.looks) ? m.looks : []).filter(l => l && int(l.f, Sim.FACTIONS.length)).map(l => ({ n: clean(l.n), f: l.f })); }
+        if (m.t === 'lobby') { told = {}; for (const [i, n] of Object.entries(m.names || {})) if (int(+i, 9)) told[i] = clean(n); seen = (Array.isArray(m.looks) ? m.looks : []).filter(l => l && typeof l === 'object').map(l => ({ n: clean(l.n), f: int(l.f, Sim.FACTIONS.length) ? l.f : -1, s: int(l.s, 9) ? l.s : -1, r: l.r ? 1 : 0 })); }
         if (m.t === 'lobby') m.v === Sim.V || m.b > ui.build ? ui.lobby(m) : fail('You and your friend have different versions of the game. Both of you should reload the page (the menu shows the version), then open the link again.');
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
         else if (m.t === 'chat' && typeof m.x === 'string') ui.heard(Number.isInteger(m.who) ? m.who : -1, m.x.slice(0, 200), clean(m.by));

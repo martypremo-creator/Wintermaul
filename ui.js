@@ -326,7 +326,16 @@
   const both = () => S.both && S.both.by.includes(seat);
   const gatesOf = o => { const l = Sim.SPAWNS.filter(s => s.from > S.level && Sim.owner(S, s.s) === o); return l.length ? ` <b>${l.map(s => `${SLOTS[s.s].n} gets its own gate at level ${s.from}`).join(', ')}.</b>` : ''; };
   // Said once, large, at the start and on joining: which colour you are and what you run.
-  function welcome() { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n), b = $('banner'); b.innerHTML = `<small>You are ${called(seat) ? SLOTS[seat].n + ', ' : 'the '}${FACTIONS[me().fac].name} builder</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${nm(seat)}</strong><span>${both() ? `<b>Nobody owns the ${S.both.g.map(i => SLOTS[i].n).join(', ')} column. You both build there and split what it earns.</b> ` : ''}${l.length > 1 ? `You build in ${l.length} areas: ${l.join(', ')}. They are marked “Yours” and glow now.` : 'Build in the area marked “Yours”.'} Computers never build there, and they give you a head start. Your base is in the trees beside it: every log your woodcutters bring home is gold.${gatesOf(seat)}</span>`; markT = clock; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 8000); }
+function welcome() {
+    if (S.t > 20 || S.level) { const b = $('banner'); b.innerHTML = `<small>You are</small><strong style="color:${SLOTS[seat].col};-webkit-text-stroke:1px #fff">${nm(seat)}</strong><span>${areasText()}</span>`; markT = clock; b.className = 'on'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = ''; }, 6000); return; }
+    const team = S.P.filter(p => p.human), bots = S.P.filter(p => p.ai).length, e = $('open');
+    e.innerHTML = `<h2>${MAPS[S.map].name}</h2><p class="sub">${DIFF[S.diff].name}, ${Sim.LEVELS} levels, ${S.lives} lives</p><div class="team">${team.map(p => `<div style="--s:${SLOTS[p.id].col}"><canvas data-u="${p.id}"></canvas><b>${nm(p.id)}</b><span>${SLOTS[p.id].n}, ${FACTIONS[p.fac].name}</span></div>`).join('')}</div><p class="you">${areasText()}</p><strong class="cue">Build now</strong><p class="sub">${bots ? `Computers play the other ${bots === 1 ? 'area' : bots + ' areas'}. ` : ''}The first creeps come <b id="openT"></b></p>`;
+    e.querySelectorAll('canvas').forEach(x => { const p = S.P[+x.dataset.u]; x.width = 180; x.height = 180; const g = x.getContext('2d'); g.translate(90, 100); g.scale(150, 150); Art.builder(g, p.fac, 0, 0, SLOTS[p.id].col); });
+    markT = clock; opened = performance.now(); e.className = 'on'; e.hidden = false;
+  }
+  const areasText = () => { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n); return `You build in <b>${l.join(', ').replace(/, ([^,]*)$/, ' and $1')}</b>${both() ? `, and you both build in <b>${S.both.g.map(i => SLOTS[i].n).join(', ')}</b>` : ''}.${gatesOf(seat)}`; };
+  // The opening stays for seven seconds, or until its reader builds or clicks. It never blocks a click on the map.
+  let opened = 0; function opening() { const e = $('open'); if (e.hidden) return; $('openT').textContent = `in ${Math.ceil(S.next)} seconds`; if (!playing || S.level || performance.now() - opened > 7000 || S.towers.some(t => t.o === seat)) { e.className = ''; e.hidden = true; } }
   let wv = -1; function waves() { wv = S.level;
     // On the build buttons: how each tower does against the next level.
     const nx = S.level < Sim.LEVELS ? Sim.levelInfo(S, S.level + 1).k : -1; document.querySelectorAll('[data-b] .vs').forEach((e, i) => { const T = FACTIONS[me().fac].towers[i], q = CREEPS[nx], v = !q || T.pays ? 1 : q.air && !T.air ? 0 : Sim.versus(T, nx); e.textContent = v > 1 ? 'Strong' : v === 0 ? 'Useless' : v < 1 ? 'Weak' : ''; e.title = 'Against the next level'; e.className = 'vs' + (v > 1 ? ' up' : v < 1 ? ' dn' : ''); });
@@ -353,7 +362,7 @@
     const v = view >= 0 && Sim.owner(S, view) !== seat ? view : -1, sale = v >= 0 && Sim.buyable(S, seat, v), tk = playing ? 'v' + v + sale : 'demo';
     if ($('tag').dataset.k !== tk) { $('tag').dataset.k = tk; $('tag').hidden = playing && v < 0; $('tag').innerHTML = !playing ? 'Computer team' : v < 0 ? '' : `${nm(v)}, ${FACTIONS[S.P[v].fac].name} ${Sim.common(S, v) ? '' : '<button id="give">Give 50 gold</button>'}${sale ? '<button id="buy"></button>' : ''}`; if ($('buy')) $('buy').onclick = () => { const e = act({ a: 'buy', to: v }); toast(e || `${SLOTS[v].n}’s area, towers and income are yours`, e ? 1 : 0); routeKey = ''; hud(); }; if ($('give')) $('give').onclick = () => { const n = Math.min(50, Math.floor(me().gold)), e = act({ a: 'give', to: v }); toast(e || `Gave ${nm(v)} ${n} gold`, e ? 1 : 0); hud(); }; }
     if ($('buy') && sale) { const n = Sim.price(S, v); $('buy').textContent = n ? `Take over for ${money(n)} gold` : 'Take over, free'; $('buy').disabled = p.gold < n; }
-    townPanel(); offer(); if (fac_ !== p.fac) { fac_ = p.fac; panels(); } info(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
+    opening(); townPanel(); offer(); if (fac_ !== p.fac) { fac_ = p.fac; panels(); } info(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
   }
   // ---- tower details: a tip that follows the pointer, and a small card beside the tower you clicked ----
   const towerAt = h => { const id = S.grid[h[1] * W + h[0]]; return id > 0 ? id : 0; };
@@ -546,6 +555,9 @@
   const toggles = () => { $('bPath').setAttribute('aria-pressed', opt.path); $('bTeam').setAttribute('aria-pressed', opt.team); $('team').hidden = $('meter').hidden = !opt.team; if (opt.team) putMeter(); };
   const motion = () => $('bCalm').setAttribute('aria-pressed', !calm); $('bCalm').onclick = () => { calm = opt.calm = !calm; motion(); keep(); }; motion();
   $('bPath').onclick = () => { opt.path = !opt.path; toggles(); keep(); }; $('bTeam').onclick = () => { opt.team = !opt.team; toggles(); keep(); hud(); };
+  // A match takes the whole screen, unless that is switched off beside the Start button. Escape stays with the game where the browser allows it.
+  async function big() { if (opt.fs === false || !document.fullscreenEnabled || document.fullscreenElement) return; try { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); } catch { } }
+  const fsText = () => { $('bWide').hidden = !document.fullscreenEnabled; $('bWide').textContent = `Full screen: ${opt.fs === false ? 'off' : 'on'}`; $('bWide').setAttribute('aria-pressed', opt.fs !== false); }; $('bWide').onclick = () => { opt.fs = opt.fs === false; fsText(); keep_(); }; const keep_ = () => store.set('opt4', JSON.stringify(opt)); fsText();
   $('bFull').hidden = !document.fullscreenEnabled; $('bFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast('This browser did not allow full screen')); };
   document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
   $('bMenu').onclick = () => menu();
@@ -597,8 +609,8 @@
     if (was && Net.role === 'host') Net.lobby(); invite();
   }
   function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
-  $('bStart').onclick = () => { if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
-  $('bResume').onclick = () => { let s = null; try { s = Sim.load(store.get('save' + Sim.V)); } catch { } if (s) { const here = Net.role === 'host' ? Net.seats() : []; s.P.forEach(p => { if (p.human && p.id !== s.me && !here.includes(p.id)) Sim.exec(s, p.id, { a: 'leave' }); }); for (const i of here) if (i !== s.me && !s.P[i].human) Sim.exec(s, i, { a: 'take' }); } s ? (begin(s, true), Net.started(), pause(true, seat)) : toast('That save could not be read'); };
+  $('bStart').onclick = () => { if (Net.role !== 'guest' || Net.linked) big(); if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
+  $('bResume').onclick = () => { big(); let s = null; try { s = Sim.load(store.get('save' + Sim.V)); } catch { } if (s) { const here = Net.role === 'host' ? Net.seats() : []; s.P.forEach(p => { if (p.human && p.id !== s.me && !here.includes(p.id)) Sim.exec(s, p.id, { a: 'leave' }); }); for (const i of here) if (i !== s.me && !s.P[i].human) Sim.exec(s, i, { a: 'take' }); } s ? (begin(s, true), Net.started(), pause(true, seat)) : toast('That save could not be read'); };
   addEventListener('pagehide', autosave); document.addEventListener('visibilitychange', () => { if (Music.state.ctx) music(); if (document.hidden) { autosave(); if (playing && !S.over && !together()) pause(true); } });
   // What cost the most lives, and what to do about it.
   function report() {
@@ -655,19 +667,24 @@
   // ---- playing with a friend ----
   $('myName').value = opt.name || ''; $('myName').oninput = e => { opt.name = clean(e.target.value); keep(); Net.pick(); }; $('myName').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); };
   const lobbied = () => !playing && (Net.role === 'guest' ? Net.linked : Net.role === 'host' && Net.waiting > 0);
+  // Who is here, at the top of the menu: one card per player with color, builder and whether they are ready.
+  function crowd() {
+    const on = lobbied(), e = $('crowd'); e.hidden = !on; if (!on) return; const mine = { n: clean(opt.name) || 'You', f: opt.fac, s: opt.slot, r: Net.role === 'host' || room && room.asked ? 1 : 0, me: 1 }, S_ = MAPS[opt.map].slots;
+    e.innerHTML = [mine, ...Net.looks].sort((a, b) => (a.s < 0 ? 99 : a.s) - (b.s < 0 ? 99 : b.s)).map(p => { const s = S_[p.r || p.me ? p.s : -1]; return `<div style="--s:${s ? s.col : '#5b7a7c'}"><b>${p.n || 'Your friend'}</b><span>${s ? s.n : 'Choosing a color'}${FACTIONS[p.f] ? ', ' + FACTIONS[p.f].name : ''}</span><i class="${p.r ? 'yes' : ''}">${p.r ? 'READY' : p.me ? 'Press Ready' : 'Not ready yet'}</i></div>`; }).join('');
+  }
   // Before a match the chat sits in the menu, next to the builders, so everybody can agree on who plays what.
   function seatChat() { const on = lobbied(), at = on ? $('lobby') : document.body, c = $('chat'); $('lobby').hidden = !on; $('menu').classList.toggle('talk', on); if (c.parentNode !== at) { at === document.body ? at.insertBefore(c, $('tip')) : at.append(c); c.classList.toggle('lob', on); $('lines').scrollTop = 1e6; } $('say').placeholder = on ? 'Talk to your friend. Enter sends' : 'Enter: chat'; }
   const together = () => Net.role === 'guest' || (Net.role === 'host' && Net.count > 0);
   function invite() {
-    seatChat(); $('chat').hidden = !together() && !playing && !lobbied(); holding(); { const l = Net.looks; document.querySelectorAll('[data-f] em').forEach((e, i) => { e.textContent = lobbied() ? l.filter(q => q.f === i).map(q => q.n || 'Your friend').join(', ') : ''; }); }
+    seatChat(); if (!playing) crowd(); $('chat').hidden = !together() && !playing && !lobbied(); holding(); { const l = Net.looks; document.querySelectorAll('[data-f] em').forEach((e, i) => { e.textContent = lobbied() ? l.filter(q => q.f === i).map(q => q.n || 'Your friend').join(', ') : ''; }); }
     const guest = Net.role === 'guest', b = $('bStart'); $('bFriend').hidden = guest || !Net.able(); $('bInvite').hidden = guest || !playing || !Net.able(); $('diffBox').hidden = guest; $('mapBox').hidden = guest;
     if (Net.role === 'host' && Net.waiting && !playing && !chose) forTwo();
     if (!guest) { const n = Net.role === 'host' ? Net.waiting : 0, s = Net.role === 'host' ? Net.seats() : []; $('joinNote').hidden = !Net.role; $('joinNote').textContent = s.length ? `${s.map(i => Net.names[i] ? `${Net.names[i]} (${SLOTS[i].n})` : SLOTS[i].n).join(' and ')} ${s.length > 1 ? 'are' : 'is'} here and ready. Press Start game.` : n ? 'Your friend is here and choosing a color.' : Net.ready ? 'Your invite link is open. It is the same one as always, so your friend can just reload the page or click it again.' : Net.busy ? 'Another tab of yours has your invite link. Close that tab.' : 'Opening your invite link…'; }
     if (guest) { const m = room || {}; $('bResume').hidden = true; $('bStart').textContent = m.lost ? 'Try again' : m.asked && !m.on ? 'Waiting for your friend to start' : m.on ? 'Join the game now' : 'Ready'; b.disabled = !m.lost && !Net.linked || !!(m.asked && !m.on);
       $('joinNote').hidden = false; $('joinNote').textContent = m.lost ? m.lost + ' Trying again by itself…' : (!Net.linked ? 'Connecting to your friend…' : m.on ? m.lv <= Sim.FRESH ? 'The game has just started. Pick a color and a builder. What the computer built there turns back into gold for you.' : 'The game is already running. Pick a color and a builder. You can keep what the computer built there, or clear it for all the gold it cost.' : 'Connected. Pick a color and a builder, then press Ready.'); }
-    const used = guest && room && room.host != null ? [room.host, ...room.taken] : Net.role === 'host' ? Net.seats() : [];
-    document.querySelectorAll('[data-p]').forEach(e => { e.disabled = !(room && room.asked) && used.includes(+e.dataset.p); }); document.querySelectorAll('[data-f]').forEach(e => { e.disabled = false; });
-    if (used.includes(opt.slot) && !(room && room.asked)) { opt.slot = (MAPS[opt.map].prefer.find(i => !used.includes(i)) ?? opt.slot); opts(); }
+    const used = guest && room && room.host != null ? Net.looks.map(l => l.s).filter(s => s >= 0) : Net.role === 'host' ? Net.seats() : [];
+    document.querySelectorAll('[data-p]').forEach(e => { e.disabled = used.includes(+e.dataset.p); }); document.querySelectorAll('[data-f]').forEach(e => { e.disabled = false; });
+    if (used.includes(opt.slot) && !playing) { opt.slot = (MAPS[opt.map].prefer.find(i => !used.includes(i)) ?? opt.slot); opts(); }
     if (Net.role === 'host') { $('invUrl').value = Net.ready ? Net.url : 'Getting a link…'; const s = Net.seats(); $('invState').textContent = s.length ? `Connected: ${s.map(i => SLOTS[i].n).join(', ')}.` : Net.waiting ? 'Your friend has opened the link and is choosing a color.' : 'Nobody has opened it yet. This link never changes, and it works whenever you have the game open.'; }
   }
   // Two players start on Three zones each with the Purple and Orange gates, unless the host picked something else by hand.
