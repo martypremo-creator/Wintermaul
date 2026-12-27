@@ -110,9 +110,9 @@
   let known = new Map(), rising = new Map(), crew = [], puffs = [];
   function foremen(fresh) { known = new Map(S.towers.map(t => [t.id, t.lv])); rising = new Map(); puffs = []; seenHp = new Map(); shotAt.clear(); prints = []; bodies = []; hurtT = 0; crew = S.P.map((p, i) => p.lord != null ? null : { x: SLOTS[i].x + SLOTS[i].w / 2, y: SLOTS[i].y + SLOTS[i].h / 2, q: [], w: 0, f: 1 }); }
   function burst(x, y, col, n = 9) { if (puffs.length < 200) for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = .6 + Math.random() * 1.6; puffs.push({ x, y, u: Math.cos(a) * v, v: Math.sin(a) * v - .8, l: .7, col }); } }
-  // With nothing to raise, a builder goes home to the base and waits by the wood.
+  // With nothing to raise, a builder goes home to the base and splits logs. The next tower gets one carried over.
   const rest = i => { const b = Sim.BASES[i]; return b ? [b[0] + (b[0] < SLOTS[i].x ? 2.9 : -.9), b[1] + 1.9] : [SLOTS[i].x + .6, SLOTS[i].y + SLOTS[i].h - 1]; };
-  function stroll(b, i, dt) { b.go = b.w = b.load = 0; const to = rest(i), dx = to[0] - b.x, dy = to[1] - b.y, l = Math.hypot(dx, dy), v = 3.2 * dt; if (l > v) { b.f = dx < 0 ? -1 : 1; b.x += dx / l * v; b.y += dy / l * v; b.go = 1; } }
+  function stroll(b, i, dt) { b.go = b.w = b.load = 0; const to = rest(i), dx = to[0] - b.x, dy = to[1] - b.y, l = Math.hypot(dx, dy), v = 3.2 * dt; if (l > v) { b.f = dx < 0 ? -1 : 1; b.x += dx / l * v; b.y += dy / l * v; b.go = 1; } else { b.w = 1; b.f = Sim.BASES[i] && Sim.BASES[i][0] < SLOTS[i].x ? -1 : 1; } }
   // Woodcutters. The rules say how far along its trip each one is (Sim.trip), so what you see is what you are paid for:
   // out to a tree, a good while of swinging, and home with a log.
   function cutters() {
@@ -312,7 +312,7 @@
   const names = l => l.map(e => `${gem(e)}<b style="color:${Sim.EL[e].col}">${Sim.EL[e].n}</b>`).join(' and ');
   const matchup = k => `<p class="mu">${k.weak.length ? `Weak to ${names(k.weak)}: +${Math.round((Sim.WEAK - 1) * 100)}% damage` : ''}</p>${k.res.length ? `<p class="mu">Resists ${names(k.res)}: half damage</p>` : ''}${k.air ? '<p class="mu"><b>Flies.</b> It ignores your maze, and ground-only towers cannot hit it.</p>' : ''}${k.free ? '<p class="mu"><b>Cannot be slowed.</b></p>' : ''}`;
   // What a tower can shoot at, said the same way everywhere.
-  const reach = T => T.pays ? ['bo', 'Does not shoot', 'Nothing. It makes gold'] : !T.air ? ['gr', 'Ground only', 'Ground only, never fliers'] : T.am ? ['ai', `Anti-air ×${T.am}`, `Ground and air, ${T.am}× to air`] : ['bo', 'Ground + air', 'Ground and air'];
+  const reach = T => T.pays ? ['bo', 'Does not shoot', 'Nothing. It makes gold'] : !T.air ? ['gr', 'Ground only', 'Ground only, never fliers'] : T.am ? ['ai', `Ground + air ×${T.am}`, `Ground and air, ${T.am}× to air`] : ['bo', 'Ground + air', 'Ground and air'];
   const cost = n => `<span class="c">${n}</span>`;
   function panels() {
     const p = me(), F = FACTIONS[p.fac];
