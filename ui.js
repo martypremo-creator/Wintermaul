@@ -1,4 +1,4 @@
-{
+ui: {
   const $ = i => document.getElementById(i), { FACTIONS, CREEPS, MAPS, DIFF } = Sim;
   let { W, H, SLOTS } = Sim; // these follow the chosen map, see useMap()
   const cv = $('cv'), g = cv.getContext('2d'), DT = 1 / 20;
@@ -6,7 +6,9 @@
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build;
+  const BUILD = +document.documentElement.dataset.build, MADE = 33.1; // MADE is this file's own version, raised with every release
+  // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
+  if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
   const NEWS = 'Nine players: the levels after the third boss are much tougher, and Gray has work from level 2. The last creep from each gate wears a shell of ice that only breaks in Gray (a house rule, with its own switch).';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
@@ -17,6 +19,8 @@
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
   // How long a match is: each map has its own length, and the host can pick the other one. The choice is kept per map.
+  // The dot on the i of the title is a way into the solo campaign, for those who know. Only where the campaign folder exists.
+  $('bFire').hidden = KEPT || !/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname); $('bFire').onclick = e => { e.stopPropagation(); location.href = 'campaign/'; };
   const lenKey = () => { const L = MAPS[opt.map]; return L.base || opt.map; }, levels = () => opt.len?.[lenKey()] || MAPS[opt.map].levels || 40;
   const tint = o => SLOTS[Sim.owner(S, o)].col; // one colour per player, over everything they run
   const ours = t => Sim.runs(S, t.o, seat); // built by you, in an area you bought, or in one you share
@@ -845,7 +849,7 @@ function welcome() {
 
   // ---- version: the menu names it, and a page that was open or cached during an update finds out ----
   $('ver').textContent = 'Version ' + ver(BUILD);
-  async function newer() { if (!/^https?:$/.test(location.protocol)) return; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.json()).version : 0; if (v > BUILD) { $('ver').textContent = `Version ${ver(BUILD)}. Version ${ver(v)} is out.`; $('bNew').hidden = false; $('bNew').textContent = 'Get version ' + ver(v); if (playing) toast(`Version ${ver(v)} is out. Reload from the menu after this game.`, 0); return true; } } catch { } }
+  async function newer() { if (!/^https?:$/.test(location.protocol)) return; try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.json()).version : 0; if (v > BUILD) { $('ver').textContent = `Version ${ver(BUILD)}. Version ${ver(v)} is out.`; $('bNew').hidden = false; $('bNew').textContent = 'Get version ' + ver(v); if (playing) toast(`Version ${ver(v)} is out. Reload from the menu after this game.`, 0); else if (attract && !lobbied()) { let was; try { was = sessionStorage.getItem('rimewall.auto'); sessionStorage.setItem('rimewall.auto', String(v)); } catch { was = String(v); } if (was !== String(v)) $('bNew').onclick(); } /* on the title screen nothing can be lost: take the new version at once */ return true; } } catch { } }
   $('bNew').onclick = async () => { try { await fetch(location.pathname, { cache: 'reload' }); } catch { } location.reload(); };
   newer(); let told_ = setInterval(async () => { if (await newer()) clearInterval(told_); }, 300000);
 
