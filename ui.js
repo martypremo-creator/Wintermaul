@@ -461,7 +461,26 @@ function welcome() {
   function heard(who, text, by) { // who: a seat number, or -1 for a friend who has not picked a colour yet
     const d = document.createElement('div'), b = document.createElement('b'), s = SLOTS[who]; b.textContent = (called(who) || by || (s ? s.n : 'Friend')) + ': '; put([playing ? S.level : 0, playing ? S.t : 0, s && by ? `${by} (${s.n})` : s ? full(who) : by || 'Friend', text]); b.style.color = s ? `color-mix(in srgb, ${s.col} 60%, #fff)` : '#fff'; d.append(b, text); $('lines').append(d);
     while ($('lines').children.length > 60) $('lines').firstChild.remove(); $('lines').scrollTop = 1e6; setTimeout(() => d.classList.add('old'), 14000); beep(740, .07, 'sine', .04);
+    if (text.startsWith(TO)) { d.classList.add('wish'); if (Net.role !== 'guest') wish(called(who) || by || (s ? s.n : 'Friend'), text.slice(TO.length)); }
   }
+  // ---- telling Claude: anybody in the game can ask for a change, without an account ----
+  // It travels as a chat line, so everybody sees it, and the host's computer keeps it for the next playtest that is sent.
+  // Written alone, it also waits on the writer's own computer and goes to the host the next time they join one.
+  const TO = 'To Claude: ', kept = (k, days) => { try { return JSON.parse(store.get(k)).filter(w => w && typeof w.x === 'string' && Date.now() - w.t < days * 864e5).slice(-20); } catch { return []; } };
+  const wishes = () => kept('wish', 3).map(w => `- ${w.by}: ${w.x}`).join('\n');
+  function wish(by, x) { const l = kept('wish', 3); if (!l.some(w => w.by === by && w.x === x)) store.set('wish', JSON.stringify([...l, { by, x, t: Date.now() }])); }
+  const linked = () => Net.role === 'guest' && Net.linked;
+  function owed() { if (!linked() || nameless()) return; const l = kept('owed', 14); if (!l.length) return; store.set('owed', '[]'); l.forEach((w, i) => setTimeout(() => linked() ? Net.chat(TO + w.x) : store.set('owed', JSON.stringify([...kept('owed', 14), w])), i * 800)); }
+  function asking(v) { $('askBox').hidden = !v; if (!v) return; $('askName').hidden = !!clean(opt.name); $('askOut').textContent = ''; held.clear(); ($('askName').hidden ? $('askText') : $('askName')).focus(); }
+  const askText = () => $('askText').value.replace(/\s+/g, ' ').trim(), signs = () => { if (clean($('askName').value) && !clean(opt.name)) { opt.name = $('myName').value = clean($('askName').value); keep(); Net.pick(); seatChat(); } };
+  $('bAsk').onclick = $('bAsk2').onclick = () => asking($('askBox').hidden); $('askX').onclick = () => asking(false);
+  for (const i of ['askText', 'askName']) $(i).addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') asking(false); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); i === 'askName' ? $('askText').focus() : $('askGo').click(); } });
+  $('askGo').onclick = () => {
+    signs(); const x = askText(); if (!x) { $('askText').focus(); return; } const parts = x.match(/.{1,180}(?:\s|$)|.{1,180}/g).map(q => q.trim()).filter(Boolean).slice(0, 5);
+    if (!linked()) store.set('owed', JSON.stringify([...kept('owed', 14), ...parts.map(q => ({ x: q, t: Date.now() }))])); parts.forEach((q, i) => setTimeout(() => Net.chat(TO + q), i * 300)); $('askText').value = ''; sendable();
+    $('askOut').textContent = linked() ? 'Sent. It goes to Claude with the next playtest from this game.' : 'Saved. It goes to Claude with the next playtest you send, or the next time you join a friend.'; setTimeout(() => { if (!askText()) asking(false); }, 2600);
+  };
+  $('askCopy').onclick = async () => { signs(); const x = askText(); if (!x) { $('askText').focus(); return; } try { await navigator.clipboard.writeText(`To Claude, from ${clean(opt.name) || 'a player'} (Rimewall ${ver(BUILD)}): ${x}`); $('askOut').textContent = 'Copied. Paste it in Discord.'; } catch { $('askOut').textContent = 'Could not copy. Select the text and press Ctrl+C.'; } };
   function openChat() { held.clear(); $('say').placeholder = together() ? 'Enter: chat' : 'Enter: write a note'; $('chat').classList.add('open'); $('say').focus(); $('lines').scrollTop = 1e6; }
   function closeChat() { $('say').value = ''; if (!playing) return; $('say').blur(); $('chat').classList.remove('open'); }
   $('say').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); if (e.key !== 'Enter' || e.isComposing) return; const t = $('say').value.trim().slice(0, 200); if (nameless()) { if (clean(t)) { opt.name = $('myName').value = clean(t); keep(); Net.pick(); $('say').value = ''; seatChat(); invite(); } return; } if (t) Net.chat(t); closeChat(); });
@@ -582,7 +601,7 @@ function welcome() {
   // A match takes the whole screen, unless that is switched off beside the Start button. Escape stays with the game where the browser allows it.
   async function big() { if (opt.fs === false || !document.fullscreenEnabled || document.fullscreenElement) return; try { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); } catch { } }
   let leftFs = false; document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { leftFs = false; return; } setTimeout(() => { if (document.hasFocus() && !document.hidden && !document.fullscreenElement) leftFs = true; }, 600); }); // a new tab also ends it, and that is not on purpose
-  document.addEventListener('click', e => { if (!leftFs && !e.target.closest?.('#bWide,#bFull,#bSend,#bSend2,#bNew,a,input')) big(); }, true);
+  document.addEventListener('click', e => { if (!leftFs && !e.target.closest?.('#bWide,#bFull,#bSend,#bSend2,#bNew,a,input,textarea')) big(); }, true);
   const fsText = () => { $('bWide').hidden = !document.fullscreenEnabled; $('bWide').textContent = `Full screen: ${opt.fs === false ? 'off' : 'on'}`; $('bWide').setAttribute('aria-pressed', opt.fs !== false); }; $('bWide').onclick = () => { opt.fs = opt.fs === false; fsText(); keep_(); }; const keep_ = () => store.set('opt4', JSON.stringify(opt)); fsText();
   $('bFull').hidden = !document.fullscreenEnabled; $('bFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast('This browser did not allow full screen')); };
   document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
@@ -592,7 +611,7 @@ function welcome() {
   addEventListener('keyup', e => held.delete(e.key.toUpperCase())); addEventListener('blur', () => held.clear());
   function slide(dt) { if (!held.size || !playing) return; let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; } const v = Math.min(dt, .1) * cv.width / c * .55; cam.x += x * v; cam.y += y * v; camera(); }
   addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.target.closest('button,input') && $('inv').hidden && (playing || together())) { e.preventDefault(); openChat(); return; }
+    if (e.key === 'Enter' && !e.target.closest('button,input') && $('inv').hidden && $('askBox').hidden && (playing || together())) { e.preventDefault(); openChat(); return; }
     if (e.key === 'Escape' && !$('end').hidden) { showMap(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || !playing) return; const k = e.key.toUpperCase(); if (S.over && !MOVE[k] && k !== 'Z') return;
     if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'Q') aiming(!aim); else if (k === 'G') showTown(!townOn); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; aiming(false); townOn = false; hud(); }
@@ -670,9 +689,9 @@ function welcome() {
   }
   const worth = () => playing && S.rec.length > 5; // nothing to learn from a match nobody built in
   async function stash() { if (!worth()) return; try { store.set('last', JSON.stringify(await parcel())); } catch { } sendable(); }
-  function sendable() { $('bSend').hidden = $('bSend2').hidden = !worth() && !store.get('last') && !pregame().length; }
+  function sendable() { $('bSend').hidden = $('bSend2').hidden = !worth() && !store.get('last') && !pregame().length && !kept('wish', 3).length; }
   async function sendIt() {
-    let m; try { m = worth() ? await parcel() : JSON.parse(store.get('last')); if (!worth() && pregame().length) { m ||= { title: 'Playtest: chat only', text: `Version ${ver(BUILD)}\nNo match yet.\n\nChat and events:`, code: '' }; if (!S.over) m.text += '\n' + pregame().map(l => m.code ? line(l).replace('[before the match]', '[after the match]') : line(l)).join('\n'); } } catch { toast('This browser cannot pack the match. Use Copy chat and report instead.'); return; } if (!m) return;
+    let m; try { m = worth() ? await parcel() : JSON.parse(store.get('last')); if (!worth() && (pregame().length || wishes())) { m ||= { title: 'Playtest: chat only', text: `Version ${ver(BUILD)}\nNo match yet.\n\nChat and events:`, code: '' }; if (!S.over) m.text += '\n' + pregame().map(l => m.code ? line(l).replace('[before the match]', '[after the match]') : line(l)).join('\n'); } } catch { toast('This browser cannot pack the match. Use Copy chat and report instead.'); return; } if (!m) return; if (wishes()) m.text = m.text.replace('\n\nChat and events:', `\n\nAsked of Claude in the last three days:\n${wishes()}\n\nChat and events:`);
     // An address holds about 7,500 characters. The chat always goes in, so submitting is one press. A recording that does not fit
     // is left on the clipboard for whoever wants to paste it, and a very long chat loses its oldest lines.
     const url = (b, t) => `${ISSUES}?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`, rec = m.code ? `Replay:\n\`\`\`\n${m.code}\n\`\`\`` : '', fits = b => url(b, m.title).length <= 7500; let b = `${m.text}\n\n${rec}`, whole = fits(b);
@@ -703,7 +722,7 @@ function welcome() {
   function seatChat() { const on = lobbied(), at = on ? $('lobby') : document.body, c = $('chat'); $('lobby').hidden = !on; $('menu').classList.toggle('talk', on); if (c.parentNode !== at) { at === document.body ? at.insertBefore(c, $('tip')) : at.append(c); c.classList.toggle('lob', on); $('lines').scrollTop = 1e6; } $('say').placeholder = nameless() ? 'First, type your name here and press Enter' : on ? 'Talk to your friend. Enter sends' : 'Enter: chat'; c.classList.toggle('ask', nameless()); }
   const together = () => Net.role === 'guest' || (Net.role === 'host' && Net.count > 0);
   function invite() {
-    seatChat(); if (!playing) crowd(); $('chat').hidden = !together() && !playing && !lobbied(); holding(); { const l = Net.looks; document.querySelectorAll('[data-f] em').forEach((e, i) => { e.textContent = lobbied() ? l.filter(q => q.f === i).map(q => q.n || 'Your friend').join(', ') : ''; }); }
+    seatChat(); owed(); if (!playing) crowd(); $('chat').hidden = !together() && !playing && !lobbied(); holding(); { const l = Net.looks; document.querySelectorAll('[data-f] em').forEach((e, i) => { e.textContent = lobbied() ? l.filter(q => q.f === i).map(q => q.n || 'Your friend').join(', ') : ''; }); }
     const guest = Net.role === 'guest', b = $('bStart'); $('bFriend').hidden = guest || !Net.able(); $('bInvite').hidden = guest || !playing || !Net.able(); $('diffBox').hidden = guest; $('mapBox').hidden = guest;
     if (Net.role === 'host' && Net.waiting && !playing && !chose) forTwo();
     if (!guest) { const n = Net.role === 'host' ? Net.waiting : 0, s = Net.role === 'host' ? Net.seats() : []; $('joinNote').hidden = !Net.role; $('joinNote').textContent = s.length ? `${s.map(i => Net.names[i] ? `${Net.names[i]} (${SLOTS[i].n})` : SLOTS[i].n).join(' and ')} ${s.length > 1 ? 'are' : 'is'} here and ready. Press Start game.` : n ? 'Your friend is here and choosing a color.' : Net.ready ? 'Your invite link is open. It is the same one as always, so your friend can just reload the page or click it again.' : Net.busy ? 'Another tab of yours has your invite link. Close that tab.' : 'Opening your invite link…'; }
