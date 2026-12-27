@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 27, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 28, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -52,10 +52,17 @@ const Sim = (() => {
     { n: 'Bone shamans', sp: 1.5, c: 5, hp: .9, heal: 1, weak: ['shadow', 'fire'], res: ['poison'], d: 'Heal each other. More of them do not heal faster' },
     { n: 'Wyverns', sp: 1.6, c: 3, hp: .42, air: 1, weak: ['frost', 'sharp'], res: ['fire'], d: 'Tough fliers' },
     { n: 'Stone golem', sp: 1.1, c: 1, hp: 1.6, life: 3, boss: 1, weak: ['storm', 'frost'], res: ['sharp', 'poison'], d: 'Boss, one at every gate. Costs 3 lives' },
-    { n: 'The Winter King', sp: 1, c: 1, hp: 1.4, life: 6, boss: 1, weak: ['fire', 'shadow'], res: ['frost'], d: 'Last boss, one at every gate. Costs 6 lives' }];
+    { n: 'The Winter King', sp: 1, c: 1, hp: 1.4, life: 6, boss: 1, weak: ['fire', 'shadow'], res: ['frost'], d: 'Last boss, one at every gate. Costs 6 lives' },
+    { n: 'Bone colossus', sp: 1.2, c: 1, hp: 1.6, life: 3, boss: 1, weak: ['shadow', 'sharp'], res: ['poison', 'fire'], d: 'Boss, one at every gate. Costs 3 lives' },
+    { n: 'Rime troll', sp: 1.2, c: 1, hp: 1.6, life: 3, boss: 1, weak: ['fire', 'poison'], res: ['frost', 'storm'], d: 'Boss, one at every gate. Costs 3 lives' }];
   // How well a damage type works on a creep: 1.5, 1 or .5. T.pierce towers are never resisted.
   const versus = (T, k, el = T.el) => CREEPS[k].weak.includes(el) ? WEAK : CREEPS[k].res.includes(el) && !T.pierce ? RESIST : 1;
   const ORDER = [0, 1, 2, 3, 4, 0, 5, 7, 6, 8], LATE = [5, 1, 7, 2, 6, 3, 4, 5, 7, 8]; // LATE: from level 31, the hard ones come more often
+  // A match is 40 levels or 30. The short one is the whole climb in fewer, bigger levels, with its bosses at 8, 15, 22 and 30.
+  // 8 in a list means "the next boss": a different one every time, and the Winter King (9) last.
+  const BOSSES = [8, 10, 11], cast = l => { let b = 0; return l.map(k => k === 8 ? BOSSES[b++ % 3] : k); };
+  const SEQ = { 40: cast([...ORDER, ...ORDER, ...ORDER, ...LATE.slice(0, 9), 9]), 30: cast([0, 1, 2, 3, 4, 5, 6, 8, 0, 7, 1, 2, 4, 3, 8, 5, 6, 7, 1, 4, 2, 8, 5, 3, 6, 4, 7, 5, 2, 9]) };
+  const len = S => S.L || 40, pace = S => 40 / len(S); // pace: how many levels of the long match one level stands for
 
   // ---- maps ----
   // slots: one per player, each a room only that player builds in. shared: a room everybody builds in.
@@ -105,7 +112,7 @@ const Sim = (() => {
     },
     nine: {
       name: 'Nine players', d: 'The classic. Nine areas, three gates at the top, three rows deep, and Gray as the last line. You hold one area, and computers hold every area nobody picks.',
-      W: 63, H: 37, exit: [31, 36], hp: 1000, soft: .7, late: .15, packs: 1, start: 100, pay: { 7: 1 }, prefer: [1, 0, 2, 4, 3, 5, 7, 6, 8],
+      W: 63, H: 37, exit: [31, 36], levels: 30, hp: 1000, soft: .7, late: .15, packs: 1, start: 100, pay: { 7: 1 }, prefer: [1, 0, 2, 4, 3, 5, 7, 6, 8],
       slots: [
         grid9('Red', 0, 0, '#e0342f', 'Front line, left. Its own gate, first contact.'),
         grid9('Blue', 1, 0, '#2f62d9', 'Front line, middle. Its own gate, first contact.'),
@@ -124,7 +131,7 @@ const Sim = (() => {
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, side, nine } = MAPS; delete MAPS.duo; delete MAPS.side; delete MAPS.nine;
-  MAPS.nine = nine; MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.nine = nine; MAPS.thirds = { ...nine, levels: 40, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   // The same, shared out in rows. The bottom one sees the fewest creeps, so it is paid more.
   MAPS.rows = { ...MAPS.thirds, of: 'thirds', name: 'Three zones each, in rows', d: 'The classic map with three areas for each player. You hold a whole row, from side to side. Creeps reach the top row first and the bottom row last. A computer holds any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
   MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
@@ -176,12 +183,13 @@ const Sim = (() => {
   const RULES = {
     push: { n: 'Pushback', d: 'Every level you hold without a leak makes the creeps 2% tougher, up to 30%. Every life you lose eases them by 3%.' },
     strike: { n: 'Team strikes', d: 'The first time towers of two players hit the same creep within 3 seconds, it cracks: a fifth of its health is gone at once, a tenth for a boss.' },
-    grave: { n: 'Golem graves', d: 'Where a boss falls, its grave stays for the rest of the match. Towers within 2.5 tiles of a grave hit 25% harder.' },
-    trick: { n: 'Boss tricks', d: 'Golems roar, which stops the towers beside them for a moment. From level 20 a golem breaks into smaller ones when it falls. The Winter King calls his guard three times.' },
+    grave: { n: 'Boss graves', d: 'Where a boss falls, its grave stays for the rest of the match. Towers within 2.5 tiles of a grave hit 25% harder.' },
+    trick: { n: 'Boss tricks', d: 'Every boss has a trick. The Stone golem roars and stops the towers beside it for a moment, the Bone colossus breaks into three when it falls, the Rime troll heals unless it is poisoned, and the Winter King calls his guard three times.' },
     air: { n: 'Heavy fliers', d: 'On the maps for two, fliers have twice the health.' } };
-  const PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
+  const SQUAD = 12, LONG = 50, PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
   // What a boss does on a level with boss tricks: [parts it breaks into, calls for its guard]. Its health is cut to make up for it.
-  const trick = L => L >= LEVELS ? { parts: 0, calls: 3, hp: .76 } : L >= 30 ? { parts: 3, calls: 0, hp: .7 } : L >= 20 ? { parts: 2, calls: 0, hp: .76 } : { parts: 0, calls: 0, hp: .82 };
+  // Every boss has its own trick (house rule 'trick'), and a little less health to pay for it.
+  const TRICKS = { 8: { roar: 1, hp: .82, d: 'Roars: the towers beside it stop for a moment' }, 10: { parts: 3, hp: .72, d: 'Breaks into three when it falls' }, 11: { regen: .003, hp: .78, d: 'Heals all the time. Poison stops the healing' }, 9: { calls: 3, hp: .76, d: 'Calls his guard three times' } }, trick = k => TRICKS[k] || {};
 
   const DIFF = {
     easy: { name: 'Gentle', hp: .92, lives: 30 }, normal: { name: 'Fair', hp: 1.2, lives: 30 },
@@ -305,10 +313,10 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
 
   function create(o) {
     use(o.map);
-    const S = { v: V, map: mapId, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0, lost: {}, last: 0, push: 0, pend: [], clean: 0, graves: [],
+    const S = { v: V, map: mapId, L: o.levels === 30 || o.levels === 40 ? o.levels : M.levels || 40, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0, lost: {}, last: 0, push: 0, pend: [], clean: 0, graves: [],
       rules: Object.fromEntries(Object.keys(RULES).map(k => [k, o.rules && !o.rules[k] ? 0 : 1])),
       // What it takes to play this match again: how it was set up, and every order that worked as [step, player, order].
-      o: { map: mapId, diff: o.diff, seed: o.seed || 1, slot: o.slot, fac: o.fac, guests: o.guests, demo: o.demo, share: o.share ? 1 : 0, rules: o.rules }, rec: [] };
+      o: { map: mapId, diff: o.diff, seed: o.seed || 1, slot: o.slot, fac: o.fac, guests: o.guests, demo: o.demo, share: o.share ? 1 : 0, rules: o.rules, levels: o.levels }, rec: [] };
     const slot = o.slot == null ? M.prefer[0] : o.slot;
     const spare = [0, 1, 2, 3]; let n = 0; for (let i = 3; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [spare[i], spare[j]] = [spare[j], spare[i]]; } // a sort with a random order differs between browsers
     SLOTS.forEach((s, i) => {
@@ -356,31 +364,33 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // ---- levels ----
   // Health of a whole level across all spawns. soft eases the opening, late raises levels 13 to 30, and from there the climb eases a little, because mazes stop getting longer.
   const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + M.late * Math.max(0, Math.min(L, 30) - 12) / 18) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
-  function levelInfo(S, L) {
-    const k = L === LEVELS ? 9 : (L > 30 ? LATE : ORDER)[(L - 1) % 10], c = CREEPS[k];
-    const from = SPAWNS.map(s => L < (s.from || 1) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : Math.round(c.c * M.packs * (s.pack || 1)));
+  function levelInfo(S, l) {
+    const P = pace(S), L = l * P, k = SEQ[len(S)][Math.min(l, len(S)) - 1], c = CREEPS[k];
+    const from = SPAWNS.map(s => l < Math.ceil((s.from || 1) / P) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
     const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * c.hp / n;
-    return { k, from, n, hp, gold: Math.max(1, Math.round((95 + 34 * L) / n)) };
+    return { k, from, n, hp, gold: Math.max(1, Math.round((95 + 34 * L) * P / n)) };
   }
   // Whoever stands behind the others gets fewer kills, so every level pays them extra.
   // A side gate pays its keeper too, for the extra work.
-  const gatePay = (i, L) => SPAWNS.reduce((a, s) => a + (s.s === i && s.from && L >= s.from ? (s.pack || 1) * (12 + 4 * L) : 0), 0);
+  const gatePay = (i, L) => SPAWNS.reduce((a, s) => a + (s.s === i && s.from && Math.ceil(L) >= s.from ? (s.pack || 1) * (12 + 4 * L) : 0), 0);
   const extra = (i, L) => Math.round((M.pay?.[i] || 0) * (14 + 5 * L) + gatePay(i, L));
   const sides = i => M.paths.filter(p => p[0] === i).map(p => p[1]);
+  // What level n pays player i when it starts, what a second of an early call is worth, and the time between levels.
+  const stipend = (S, i, n) => { const P = pace(S), E = n * P; return Math.round((extra(i, E) + 10 + 2 * E) * P); }, hurry = (S, n) => .3 + n * pace(S) * .04, gap = S => pace(S) > 1 ? LONG : GAP;
   // A level called on top of living creeps is a bet, and only one runs at a time: the next early call waits until that level is beaten.
   const locked = S => S.hot && (S.creeps.some(c => c.l === S.hot) || S.queue.some(q => q.l === S.hot)) ? S.hot : 0;
   function call(S) {
-    if (S.level >= LEVELS || S.over) return;
+    if (S.level >= len(S) || S.over) return;
     const early = S.level ? Math.ceil(Math.max(0, S.next)) : 0;
     // Calling a level on top of living creeps makes it tougher, and more so the more you stack.
     S.rush = early && (S.creeps.length || S.queue.length) ? S.rush + 1 : Math.max(0, S.rush - 1);
-    S.level++; S.next = GAP;
-    for (const p of S.P) pay(S, p.id, extra(p.id, S.level) + 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04)));
+    const P = pace(S); S.level++; S.next = gap(S);
+    for (const p of S.P) pay(S, p.id, stipend(S, p.id, S.level) + Math.round(early * hurry(S, S.level)));
     for (const t of S.towers) { const T = typ(S, t); if (T.pays) { const n = T.pays[t.lv]; pay(S, t.o, n); fx(S, { f: 'wood', x: t.x, y: t.y, o: owner(S, t.o), g: n, l: 1.1, m: 1.1 }); } }
-    const w = levelInfo(S, S.level), R = S.rules, hp = w.hp * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (R.trick && CREEPS[w.k].boss ? trick(S.level).hp : 1);
+    const w = levelInfo(S, S.level), R = S.rules, hp = w.hp * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
     S.pend.push(S.level);
     if (CREEPS[w.k].air) (S.sky ||= {})[S.level] = w.n; // fliers of this level still in the air or to come
-    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp, g: w.gold }); });
+    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 ? SQUAD : 0), i, k: w.k, hp, g: w.gold }); });
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * .8 : 0;
@@ -447,18 +457,18 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const mine = S.towers.filter(t => t.o === p.id), n = mine.length, tw = FACTIONS[p.fac].towers, cnt = [0, 0, 0, 0, 0]; for (const t of mine) cnt[t.k]++;
     const s = SLOTS[p.id], L = S.level, plan = PLANS[p.id]; let near = null;
     // How well a tower does against the next four levels, so computers prepare for what is coming.
-    const fits = T => { let v = 0; for (let l = L + 1; l <= Math.min(LEVELS, L + 4); l++) { const c = levelInfo(S, l).k; v += CREEPS[c].air ? T.air ? versus(T, c) * (T.am || 1) : 0 : versus(T, c); } return .4 + v / 4; };
+    const fits = T => { let v = 0; for (let l = L + 1; l <= Math.min(len(S), L + 4); l++) { const c = levelInfo(S, l).k; v += CREEPS[c].air ? T.air ? versus(T, c) * (T.am || 1) : 0 : versus(T, c); } return .4 + v / 4; };
     // How much of the creeps' walk through this area a tower stands beside. Strong towers and upgrades go where that is highest.
     const seen = t => { near ||= (routes(S.grid) || []).flat().filter(([x, y]) => { const r = room(x, y); return r === p.id || r === SLOTS.length && !!M.halves?.[p.id]; }); let n = 0; for (const [x, y] of near) if (Math.abs(x - t.x) < 3 && Math.abs(y - t.y) < 3) n++; return n; };
     const sky = t => Math.min(...M.paths.map(([n], i) => { let [ax, ay] = [SPAWNS[n].x, SPAWNS[n].y], d = 99; for (const [bx, by] of LANES[i]) { const l = (bx - ax) ** 2 + (by - ay) ** 2, u = Math.max(0, Math.min(1, ((t.x - ax) * (bx - ax) + (t.y - ay) * (by - ay)) / l)); d = Math.min(d, Math.hypot(t.x - ax - u * (bx - ax), t.y - ay - u * (by - ay))); [ax, ay] = [bx, by]; } return SPAWNS[n].ground ? 99 : Math.round(d); }));
-    const raid = [L + 1, L + 2].some(l => l <= LEVELS && CREEPS[levelInfo(S, l).k].air); // fliers are coming: anti-air first
+    const raid = [L + 1, L + 2].some(l => l <= len(S) && CREEPS[levelInfo(S, l).k].air); // fliers are coming: anti-air first
     if (raid) { // every anti-air tower under a flight line is brought up to what the level asks for, before anything else is upgraded
       const need = Math.min(MAXLV, 1 + Math.floor(L / 8)), aa = S.towers.filter(t => t.o === p.id && typ(S, t).am && t.lv < need && sky(t) <= 4).sort((a, b) => a.lv - b.lv || a.id - b.id)[0];
       if (aa) { if (p.gold >= upCost(S, aa)) upgrade(S, p, aa, aa.id % 2); return; }
     }
     // The base: upgraded once the gold it brings home and the damage it adds are worth the price.
-    const bc = L > 4 && L < LEVELS && n >= 14 && cnt[3] > L / 7 && baseCost(S, p.id);
-    if (bc && (wood(S, p.id, p.base + 1) - wood(S, p.id)) * (LEVELS - L) * .6 + p.worth * .8 * ((1 + BASE[p.base + 1].dmg) / (1 + BASE[p.base].dmg) - 1) > bc && p.worth > bc * 2) {
+    const bc = L > 4 && L < len(S) && n >= 14 && cnt[3] > L / 7 && baseCost(S, p.id);
+    if (bc && (wood(S, p.id, p.base + 1) - wood(S, p.id)) * (len(S) - L) * .6 + p.worth * .8 * ((1 + BASE[p.base + 1].dmg) / (1 + BASE[p.base].dmg) - 1) > bc && p.worth > bc * 2) {
       if (p.gold >= bc) improve(S, p); else if (L % 2) return; // saves up on odd levels, spends on towers on even ones
     }
     // One thing at a time, at the pace of a person clicking: a tower, a swap or an upgrade.
@@ -479,9 +489,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
 
   function step(S, dt) {
     if (S.over) return; S.n++; S.t += dt;
-    if (S.level < LEVELS) {
+    if (S.level < len(S)) {
       // Nothing left to fight: the next level comes in CLEAR seconds, and the seconds saved pay as if it had been called early. Nobody "rushed".
-      if (S.level && S.next > CLEAR + 1 && !S.creeps.length && !S.queue.length) { const cut = Math.floor(S.next - CLEAR); S.next -= cut; S.cut = (S.cut || 0) + cut; for (const p of S.P) pay(S, p.id, Math.round(cut * (.3 + (S.level + 1) * .04))); }
+      if (S.level && S.next > CLEAR + 1 && !S.creeps.length && !S.queue.length) { const cut = Math.floor(S.next - CLEAR); S.next -= cut; S.cut = (S.cut || 0) + cut; for (const p of S.P) pay(S, p.id, Math.round(cut * hurry(S, S.level + 1))); }
       S.next -= dt; if (S.next <= 0) call(S);
     }
     if (S.queue.length) S.queue = S.queue.filter(q => q.t > S.t || (spawn(S, q), false));
@@ -501,9 +511,10 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       c.sl -= dt; c.sh -= dt; c.fi -= dt;
       if (s.heal) { c.w += dt; if (c.w > 2) { c.w = 0; for (const q of S.creeps) if (q.hp > 0 && !(q.hw > S.t) && Math.hypot(q.x - c.x, q.y - c.y) < 2) { q.hw = S.t + 1.95; q.hp = Math.min(q.mx, q.hp + q.mx * .025); } fx(S, { f: 'heal', x: c.x, y: c.y, r: 2, l: .5, m: .5 }); } }
       if (s.boss && S.rules.trick && !c.part) {
-        c.w += dt; if (c.w > ROAR.every) { c.w = 0; let n = 0; for (const t of S.towers) if (Math.hypot(t.x - c.x, t.y - c.y) <= ROAR.r) { t.cd = Math.max(t.cd, 0) + ROAR.stun; t.zz = S.t + ROAR.stun; n++; } fx(S, { f: 'roar', x: c.x, y: c.y, r: ROAR.r, n, l: .8, m: .8 }, 1); }
-        const T = trick(c.l); if (T.calls && c.hp > 0 && (c.cl || 0) < T.calls && c.hp < c.mx * (1 - ((c.cl || 0) + 1) / (T.calls + 1))) { // the Winter King calls his guard at three quarters, half and a quarter of his health
-          c.cl = (c.cl || 0) + 1; const g = levelInfo(S, LEVELS - 2); for (let i = 0; i < 5; i++) born.push({ ...c, id: S.nid++, k: g.k, hp: g.hp * .45, mx: g.hp * .45, b: 0, part: 1, w: 0, cl: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .3 + i * .22, fi: 0, lf: 1 }); fx(S, { f: 'guard', x: c.x, y: c.y, l: 1.2, m: 1.2 }, 1); }
+        const T = trick(c.k); c.w += dt; if (T.roar && c.w > ROAR.every) { c.w = 0; let n = 0; for (const t of S.towers) if (Math.hypot(t.x - c.x, t.y - c.y) <= ROAR.r) { t.cd = Math.max(t.cd, 0) + ROAR.stun; t.zz = S.t + ROAR.stun; n++; } fx(S, { f: 'roar', x: c.x, y: c.y, r: ROAR.r, n, l: .8, m: .8 }, 1); }
+        if (T.regen && c.hp > 0 && c.hp < c.mx && !(c.pt > 0)) c.hp = Math.min(c.mx, c.hp + c.mx * T.regen * dt); // the troll heals, unless it is poisoned
+        if (T.calls && c.hp > 0 && (c.cl || 0) < T.calls && c.hp < c.mx * (1 - ((c.cl || 0) + 1) / (T.calls + 1))) { // the Winter King calls his guard at three quarters, half and a quarter of his health
+          c.cl = (c.cl || 0) + 1; const g = levelInfo(S, len(S) - 2); for (let i = 0; i < 5; i++) born.push({ ...c, id: S.nid++, k: g.k, hp: g.hp * .45, mx: g.hp * .45, b: 0, part: 1, w: 0, cl: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .3 + i * .22, fi: 0, lf: 1 }); fx(S, { f: 'guard', x: c.x, y: c.y, l: 1.2, m: 1.2 }, 1); }
       }
       if (c.fz > 0) { c.fz -= dt; continue; }
       let step = s.sp * (c.fast || 1) * (c.sl > 0 && !s.free ? 1 - c.sf : 1) * dt;
@@ -533,8 +544,8 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
         if (CREEPS[c.k].boss && !c.part) {
-          if (S.rules.grave && c.l < LEVELS) { S.graves.push([Math.round(c.x), Math.round(c.y)]); grave = 1; fx(S, { f: 'grave', x: Math.round(c.x), y: Math.round(c.y), l: 3, m: 3 }, 1); }
-          const n = S.rules.trick ? trick(c.l).parts : 0; // a late golem breaks into smaller, faster ones that walk on from where it fell
+          if (S.rules.grave && c.l < len(S)) { S.graves.push([Math.round(c.x), Math.round(c.y)]); grave = 1; fx(S, { f: 'grave', x: Math.round(c.x), y: Math.round(c.y), l: 3, m: 3 }, 1); }
+          const n = S.rules.trick ? trick(c.k).parts || 0 : 0; // the colossus breaks into smaller, faster ones that walk on from where it fell
           for (let i = 0; i < n; i++) born.push({ ...c, id: S.nid++, hp: c.mx * .12, mx: c.mx * .12, b: 0, part: 1, sz: .62, fast: 1.2, lf: 1, w: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .25 + i * .3, fi: 0 });
         }
         // Half the bounty goes to whoever landed the kill, half is split across the team.
@@ -550,7 +561,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (born.length) S.creeps.push(...born); if (grave) refresh(S);
     S.fx = S.fx.filter(f => (f.l -= dt) > 0);
     if (S.lives <= 0) S.over = { win: false };
-    else if (S.level >= LEVELS && !S.creeps.length && !S.queue.length) S.over = { win: true };
+    else if (S.level >= len(S) && !S.creeps.length && !S.queue.length) S.over = { win: true };
   }
   // Every player order goes through here, so a match can be replayed identically on a friend's machine.
   // Orders may come from the network: nothing in them is trusted. Returns '' or the reason for a refusal.
@@ -571,7 +582,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (c.a === 'buy') return int(c.to, S.P.length) ? buy(S, p, c.to) : 'No such area';
     if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
     if (c.a === 'town') return c.to === p.base ? improve(S, p) : 'Already upgraded'; // names the level it upgrades from, so a double click buys one
-    if (c.a === 'call') { if (S.level >= LEVELS) return 'That was the last level'; const live = S.creeps.length || S.queue.length, n = locked(S); if (live && n) return `Beat level ${n} first: one early call at a time`; if (S.level) S.early.push([S.level + 1, i, Math.ceil(Math.max(0, S.next))]); call(S); if (live) S.hot = S.level; return ''; } // who called what early, and the seconds skipped
+    if (c.a === 'call') { if (S.level >= len(S)) return 'That was the last level'; const live = S.creeps.length || S.queue.length, n = locked(S); if (live && n) return `Beat level ${n} first: one early call at a time`; if (S.level) S.early.push([S.level + 1, i, Math.ceil(Math.max(0, S.next))]); call(S); if (live) S.hot = S.level; return ''; } // who called what early, and the seconds skipped
     if (c.a === 'give') { const q = int(c.to, S.P.length) && !common(S, c.to) && owner(S, c.to) !== i && purse(S, c.to); return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
     const t = S.towers.find(t => t.id === c.id); if (!t) return 'That tower is gone'; if (!runs(S, t.o, i)) return 'That tower belongs to ' + SLOTS[t.o].n;
     if (c.a === 'up') return upgrade(S, p, t, c.f); if (c.a === 'sell') { sell(S, t); return ''; } if (c.a === 'aim') { t.md = (t.md + 1) % 3; return ''; }
@@ -580,7 +591,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
   function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map); S.fx = []; refresh(S); return S; }
   use('trio');
-  return { V, RULES, GRAVE, GRAVE_R, trick, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
+  return { V, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
     get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
