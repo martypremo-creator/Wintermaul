@@ -91,7 +91,7 @@ const Net = (() => {
         else if (m.t === 'ping' && int(m.who, 9) && Number.isFinite(m.x) && Number.isFinite(m.y)) ui.pinged(m.who, m.x, m.y);
         else if (m.t === 'go') { target = Math.max(target, m.n); orders.push(...m.c); ui.sync(m.p, m.sp, m.pb); }
       });
-      link.on('close', () => fail('The connection to your friend closed.')); link.on('iceStateChanged', s => { if (s === 'failed') fail('The connection to your friend dropped.'); }); });
+      link.on('close', () => fail('Your friend\'s page closed or reloaded. Nothing is lost: this page reconnects by itself when they are back.')); link.on('iceStateChanged', s => { if (s === 'failed') fail('The connection to your friend dropped. This page keeps trying by itself.'); }); });
   }
   // Step the guest's copy towards the step the host has reached, a little faster when it has fallen behind.
   function follow(S, dt, speed, DT) {
@@ -104,7 +104,7 @@ const Net = (() => {
   setInterval(() => {
     const now = Date.now(), beat = { t: 'beat' };
     if (role === 'host') for (const c of [...conns]) { put(c, beat); if (now - c.seen > 9000) { c.close(); c.gone(); } }
-    else if (link && link.open) { put(link, beat); if (now - link.seen > 9000) join.fail('The connection to your friend dropped.'); }
+    else if (link && link.open) { put(link, beat); if (now - link.seen > 9000) join.fail('The connection to your friend dropped. This page keeps trying by itself.'); }
   }, 1000);
   addEventListener('pagehide', () => { try { peer && peer.destroy(); } catch { } });
   function stop() { role = ''; code = ''; conns = []; try { peer && peer.destroy(); } catch { } peer = null; }

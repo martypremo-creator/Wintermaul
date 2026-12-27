@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 24, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 25, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -374,7 +374,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   function downed(S, c) {
     if (!S.sky || S.sky[c.l] == null || --S.sky[c.l] > 0) return; delete S.sky[c.l]; if (S.lost[c.l]) return;
     const n = Math.round((95 + 34 * c.l) / 2 / S.P.length); for (const p of S.P) pay(S, p.id, n);
-    fx(S, { f: 'sky', x: EXIT[0], y: EXIT[1], g: n, lv: c.l, l: 3, m: 3 });
+    fx(S, { f: 'sky', x: EXIT[0], y: EXIT[1], g: n, lv: c.l, l: 3, m: 3 }, 1);
   }
 
   function hurt(S, c, d, T, t) {
@@ -390,7 +390,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (T.shred) { c.sa = Math.max(c.sh > 0 ? c.sa || 0 : 0, T.shred); c.sh = 3; }
     if (T.stun && c.fi <= 0) { c.fz = s.boss ? T.stun / 2 : T.stun; c.fi = 2.5; }
   }
-  const fx = (S, f) => { if (S.fx.length < 160) S.fx.push(f); };
+  const fx = (S, f, must) => { if (must || S.fx.length < 160) S.fx.push(f); }; // must: news the players have to see, however busy the field is
   function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
   function fire(S, t, T) {
     if (T.pays) return false;
