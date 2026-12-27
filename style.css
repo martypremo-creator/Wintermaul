@@ -190,3 +190,5 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 .ro .opts button{pointer-events:none;opacity:.4}.ro .opts .on2{opacity:1}.ro h3{color:var(--gold,#ffd86b)}
 #chat.lob::before{content:'Chat';display:block;font:800 20px/1.2 "Alegreya Sans",sans-serif;color:var(--gold,#ffd86b);margin:0 0 4px}
 .gcol{display:flex;flex-direction:column}.gcol #mapBox{order:5;margin-top:10px}.gcol #diffBox{order:6}
+
+#fresh{margin:0 0 10px;padding:8px 14px;border-radius:10px;background:#f3c64a;color:#1c1606;font-weight:600;font-size:15px;line-height:1.35}#fresh b{font-size:22px;margin-right:10px;white-space:nowrap}

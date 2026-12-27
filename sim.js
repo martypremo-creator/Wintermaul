@@ -79,18 +79,19 @@ const Sim = (() => {
       shut: [span(24, 28, 30), span(24, 8, 10)], paths: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]
     },
     duo: {
-      // Each front area has the main gate. What it lets through crosses the clearing in the middle into the FRIEND's back area,
-      // which also has a smaller gate of its own. Both back areas empty into Gray, the last line, where both players build.
-      name: 'Two sides', d: 'Made for two, with no computers. Your front area has the big gate. What you let through crosses over into your friend’s back area, and theirs comes to yours. What is left meets in Gray, where you both build and where two more gates open at level 4.',
-      W: 45, H: 39, exit: [22, 38], hp: 700, soft: .5, late: .2, packs: 1, start: 260, cross: true, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left side. Your front holds the big gate, your back catches what your friend lets through. Gray is for both of you, with gates of its own from level 4.', 'The right side. Your front holds the big gate, your back catches what your friend lets through. Gray is for both of you, with gates of its own from level 4.'],
+      // Marty's design for two: each holds a side, two areas deep, and both run into one shared Gray. The gates that used to open in the
+      // back areas made a back see more creeps than a front, so both players left their front empty. Those gates now open in Gray:
+      // a front sees its gate first, a back what the front let through, and Gray has a job of its own. They stand in Gray's two doorways, so
+      // what they send takes the same way through Gray as what the sides let through, and one maze there serves both. They send no fliers:
+      // anti-air in Gray would otherwise see more fliers than anti-air anywhere else.
+      name: 'Two sides', d: 'Made for two, with no computers. Each of you holds one side, two areas deep: the front has the big gate and pays full gold for a kill, the back catches what the front lets through and pays a quarter less. Both sides run together into Gray, where you both build and where two more gates open at level 7. Fliers only come from the top.',
+      W: 45, H: 39, exit: [22, 38], hp: 900, soft: .5, late: .2, packs: 1, start: 260, fade: .25, home: [8, 8, 0, 0], prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left side, front and back. Gray is for both of you, with gates of its own from level 7.', 'The right side, front and back. Gray is for both of you, with gates of its own from level 7.'],
       slots: [
-        { n: 'Red', col: '#e0342f', d: 'Left side, front.', x: 1, y: 1, w: 17, h: 11 }, { n: 'Teal', col: '#1fb5a3', d: 'Right side, front.', x: 27, y: 1, w: 17, h: 11 },
-        { n: 'Red back', col: '#e0342f', d: 'Left side, back. Catches what gets past your friend’s front.', x: 1, y: 13, w: 17, h: 11 }, { n: 'Teal back', col: '#1fb5a3', d: 'Right side, back. Catches what gets past your friend’s front.', x: 27, y: 13, w: 17, h: 11 }], // one color for each player: a second one only made them wonder whose it was
-      shared: { n: 'Gray', col: '#8b9499', split: true, x: 8, y: 25, w: 29, h: 13 }, halves: [{ x: 8, y: 25 }, { x: 8, y: 25 }], // computers work on one maze there, together
-      spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 35, y: 0 }, { s: 2, x: 7, y: 26, from: 4, pack: .5, n: 'Gray' }, { s: 3, x: 37, y: 26, from: 4, pack: .5, n: 'Gray' }], // Gray's own gates, beside the corners where the rest comes in: a front sees its gate first, a back only what the friend let through
-      doors: [...block(18, 9, 26, 15), ...span(24, 8, 10), ...span(24, 34, 36)], // into Gray at its far corners, so a stream that crossed over walks the whole back area
-      // Side 0 is Red's stream, 1 is Teal's, 2 the two gates of Gray: each finds its way out of the clearing shut, except the one it is meant to take.
-      shut: [[...wall(26, 9, 11), ...wall(18, 13, 15)], [...wall(18, 9, 11), ...wall(26, 13, 15)], [...wall(18, 13, 15), ...wall(26, 13, 15)]], paths: [[0, 0], [1, 1], [2, 2], [3, 2]]
+        { n: 'Red', col: '#e0342f', d: 'Left side, front. Holds the big gate, and a kill here pays in full.', x: 1, y: 1, w: 17, h: 11 }, { n: 'Teal', col: '#1fb5a3', d: 'Right side, front. Holds the big gate, and a kill here pays in full.', x: 27, y: 1, w: 17, h: 11 },
+        { n: 'Red back', col: '#e0342f', d: 'Left side, back. Catches what your front lets through.', x: 1, y: 13, w: 17, h: 11 }, { n: 'Teal back', col: '#1fb5a3', d: 'Right side, back. Catches what your front lets through.', x: 27, y: 13, w: 17, h: 11 }], // one color for each player: a second one only made them wonder whose it was
+      shared: { n: 'Gray', col: '#8b9499', split: true, x: 11, y: 25, w: 23, h: 13 }, halves: [{ x: 11, y: 25 }, { x: 11, y: 25 }, { x: 11, y: 25 }, { x: 11, y: 25 }], // computers work on one maze there, together
+      spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 35, y: 0 }, { s: 2, x: 14, y: 24, from: 7, pack: .5, n: 'Gray', ground: 1 }, { s: 3, x: 30, y: 24, from: 7, pack: .5, n: 'Gray', ground: 1 }],
+      doors: [...span(12, 2, 4), ...span(12, 40, 42), ...span(24, 14, 16), ...span(24, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
     side: {
       name: 'Side by side', d: 'For two, with no computers. Smaller and quicker than Two sides. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
@@ -153,7 +154,7 @@ const Sim = (() => {
       stops.push(EXIT); const side = ([x, y]) => room(Math.round(x), Math.round(y) - 1) < 0 && room(Math.round(x), Math.round(y) + 1) < 0, l = [];
       for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i], sa = side(a), sb = side(b); if (a[0] !== b[0] && a[1] !== b[1]) { if (sa && !sb) l.push([b[0], a[1]]); else if (!sa && sb) l.push([a[0], b[1]]); else if (sa) { const x = Math.round((a[0] + b[0]) / 2); l.push([x, a[1]], [x, b[1]]); } else { const y = Math.round((a[1] + b[1]) / 2); l.push([a[0], y], [b[0], y]); } } l.push(b); }
       return l; });
-    PLANS = M.plans ||= SLOTS.map((s, i) => { const own = planFor(s, i); const k = M.home || 24; return M.halves?.[i] ? [...own.slice(0, k), ...planFor(M.halves[i], i + SLOTS.length), ...own.slice(k)] : own; }); // a few walls at home, then the shared room, where every tower meets both sides
+    PLANS = M.plans ||= SLOTS.map((s, i) => { const own = planFor(s, i); const k = Array.isArray(M.home) ? M.home[i] : M.home ?? 24; return M.halves?.[i] ? [...own.slice(0, k), ...planFor(M.halves[i], i + SLOTS.length), ...own.slice(k)] : own; }); // a few walls at home, then the shared room, where every tower meets both sides
   }
 
   // Every player has a base in the trees beside their area. Woodcutters carry logs home to it, and each load that arrives pays its owner.
@@ -219,10 +220,10 @@ const Sim = (() => {
 
   const PLAN = {
     trio: [[1,0,1,[4,5,9,10,11,12,6,7,0,1,2,3,8,13,14,15,16,17]],[1,1,0,[4,5,6,7,12,11,10,9,8,0,1,2,16,17,15,14,13,3]],[1,0,0,[4,5,9,10,6,7,11,12,8,13,0,1,2,3,14,15,16,17]]],
-duo: ["g8f8e8c8b8a88878684838280515254555658595a5c5d5e5f5g3f3e3d3c3b3a3938373634333231370718191a1b1c1d1e1f11211193a597a99bad9fa30315251f61736577697b6d7",
-      "0818284858688898a8c8d8e8g3f3e3c3b3a38373634333231301112131415161718191a1b1c1d1e1f1f9dab99a795a391a1415163736f7f6f5d4d5d6b7b6b594953554555677767596",
-      "g2f2e2d2b2a28272624232227a8a99a9b9c8d8e8f713141516171819f6f5f4f9da113a393837363534d4d5d6535455575859b7b6b5a4948466768697787974c3a530517091b0d1f0",
-      "0212223252627292b2d2e2f29a8979695949392819f3f4f5f6f7f8f917dad9d8d7d6d5d4a3a4a5a7a8b9c4168887868433343536471514645456670175b620416081a0c1e0", "s7r7q7p7o7n7m7l7k7j7i7h7g7f7e7c7b7a7978777675747372717dcebfagahaiajakalamanaoapaqar918191a1b05152535455565758595a5b5c4d4e4f4g4h4i4j4k4l4m4n4o5p5q5r5s2r2q2p2o2n2m2l2k2j2i2h2g2f2e2d2c2b2a2928272625242322213d6rbgc1011q0r0", "s7r7q7p7o7n7m7l7k7j7i7h7g7f7e7c7b7a7978777675747372717dcebfagahaiajakalamanaoapaqar918191a1b05152535455565758595a5b5c4d4e4f4g4h4i4j4k4l4m4n4o5p5q5r5s2r2q2p2o2n2m2l2k2j2i2h2g2f2e2d2c2b2a2928272625242322213d6rbgc1011q0r0"],
+duo: ["081828486888a8c8e8g3f3e3c3b3a38373634333231301112131415161718191a1b1c1d1e1f13a592a1415163736f7f6f5d4d5d6b7b6b5949535545556777675f97a9699bad9",
+      "g8f8e8c8a88878684838280313234353638393a3c3d3e3f3g1f1e1d1c1b1a1918171615141312111da19eaf4f5f61716153435365756d7d6d574757655b4b5b6979695b93a597a99",
+      "da30201112e9f8f7f6f5f4f3f2f123242527281904d0d1d2d3d5d6d76a696866646261c8b9a9718191a1b19939b3a39383758595a5b68887a74757493545534341c41689f9",
+      "3ad0e0f1f2291918171615131211f3f4f5f6e7e8e9d9c9b99989796959243444647484a4b4c44837d3d5365556c6c7a8a7a667303132d2535251707172939291b1b0b2g88696", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40"],
 // The mazes Marty and Jamie won with, mirrored for the other side and put in the order that pays off soonest.
 nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596d1d07a8999a9b8c9d9e9f8f7f6f5f4f3f2f185756556d4d5d6d7b79778775758591133f955",
       "817093a38373b3c362d7d4d551d6d8dad991a1b1c1d1e1f2f3f4f5f6f7f8f943325465763130899a79695849392918171615141312118595a5b63435363757779897b7b8b9f1d319b5",
@@ -343,7 +344,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + M.late * Math.max(0, Math.min(L, 30) - 12) / 18) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
   function levelInfo(S, L) {
     const k = L === LEVELS ? 9 : (L > 30 ? LATE : ORDER)[(L - 1) % 10], c = CREEPS[k];
-    const from = SPAWNS.map(s => L < (s.from || 1) ? 0 : c.boss ? 1 : Math.round(c.c * M.packs * (s.pack || 1)));
+    const from = SPAWNS.map(s => L < (s.from || 1) || c.air && s.ground ? 0 : c.boss ? 1 : Math.round(c.c * M.packs * (s.pack || 1)));
     const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * c.hp / n;
     return { k, from, n, hp, gold: Math.max(1, Math.round((95 + 34 * L) / n)) };
   }
@@ -365,7 +366,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * .8 : 0;
-    S.creeps.push({ id: S.nid++, l: q.l, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, ln: M.paths.findIndex(p => p[0] === q.i && p[1] === q.f), cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, wp: 0, w: rnd(S) * 2 });
+    S.creeps.push({ id: S.nid++, l: q.l, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, ln: M.paths.findIndex(p => p[0] === q.i && p[1] === q.f), cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.n ? SLOTS.length : s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, wp: 0, w: rnd(S) * 2 });
   }
 
   function hurt(S, c, d, T, t) {
@@ -469,7 +470,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
         }
         c.rem = S.D[c.f][c.ny * W + c.nx] + Math.hypot(c.nx - c.x, c.ny - c.y);
       }
-      const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at) { if (S.P[c.at]) { S.P[c.at].passed++; if (r < S.P.length && owner(S, r) !== owner(S, c.at)) c.lk = 1; } c.at = r; } // lk: somebody else let it through
+      const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at) { if (S.P[c.at]) { S.P[c.at].passed++; if (r < S.P.length && owner(S, r) !== owner(S, c.at)) c.lk = 1; } c.at = r; c.hop = (c.hop || 0) + 1; } // lk: somebody else let it through
     }
     if (S.creeps.length) for (const t of S.towers) { t.cd -= dt; if (t.cd <= 0) { const T = typ(S, t); t.cd = fire(S, t, T) ? T.cd : .1 + (t.id % 5) * .01; } }
     S.shots = S.shots.filter(s => {
@@ -484,10 +485,11 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
         // Half the bounty goes to whoever landed the kill, half is split across the team.
-        const k = purse(S, c.by); k.kills++; if (c.lk) k.saves++; const here = M.shared && ROOMS[room(Math.round(c.x), Math.round(c.y))] === M.shared, twice = here && M.shared.twice ? c.b : 0, team = here && M.shared.split ? S.P.filter(p => p.human && owner(S, p.id) === p.id) : [];
-        if (team.length > 1) for (const p of team) p.gold += c.b / 2 / team.length; else k.gold += c.b / 2 + twice; // the killer's half. In a shared room it is split between the players, or doubled, as the map says
-        for (const p of S.P) pay(S, p.id, c.b / 2 / S.P.length);
-        fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(c.b / 2 / Math.max(1, team.length) + c.b / 2 / S.P.length + twice)), l: .7, m: .7 }); return false;
+        // Where the map says so (fade), a kill pays in full in the first area a creep walks into and less in each one after: letting it through costs gold.
+        const k = purse(S, c.by), b = c.b * (M.fade ? Math.max(.25, 1 - M.fade * (c.hop || 0)) : 1); k.kills++; if (c.lk) k.saves++; const here = M.shared && ROOMS[room(Math.round(c.x), Math.round(c.y))] === M.shared, twice = here && M.shared.twice ? b : 0, team = here && M.shared.split ? S.P.filter(p => p.human && owner(S, p.id) === p.id) : [];
+        if (team.length > 1) for (const p of team) p.gold += b / 2 / team.length; else k.gold += b / 2 + twice; // the killer's half. In a shared room it is split between the players, or doubled, as the map says
+        for (const p of S.P) pay(S, p.id, b / 2 / S.P.length);
+        fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(b / 2 / Math.max(1, team.length) + b / 2 / S.P.length + twice)), l: .7, m: .7 }); return false;
       }
       if (c.out) { const n = CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; const r = S.lost[c.l] ||= { k: c.k, n: 0, lives: 0 }; r.n++; r.lives += n; S.last = c.k; if (S.P[c.at]) S.P[c.at].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); return false; }
       return true;
