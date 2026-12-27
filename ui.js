@@ -7,7 +7,7 @@
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
   const BUILD = +document.documentElement.dataset.build;
-  const NEWS = 'The last upgrade of every tower is now a choice of two. Two sides: the back gates moved into Gray (from level 7), and a kill pays the most in your front. The wait drops to 10 seconds once the field is clear. New builders and woodcutters, and upgrades you can see.';
+  const NEWS = 'Fixed in 0.0.27.1: every one of the 50 final towers now does what its card says. The last upgrade of every tower is now a choice of two. Two sides: the back gates moved into Gray (from level 7), and a kill pays the most in your front. The wait drops to 10 seconds once the field is clear. New builders and woodcutters, and upgrades you can see.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   $('fresh').innerHTML = `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
