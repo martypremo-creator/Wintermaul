@@ -350,7 +350,7 @@ function welcome() {
   }
   const areasText = () => { const l = SLOTS.filter((s, i) => Sim.owner(S, i) === seat).map(s => s.n); return `You build in <b>${l.join(', ').replace(/, ([^,]*)$/, ' and $1')}</b>${both() ? `, and you both build in <b>${S.both.g.map(i => SLOTS[i].n).join(', ')}</b>` : ''}.${gatesOf(seat)}`; };
   // The opening stays for seven seconds, or until its reader builds or clicks. It never blocks a click on the map.
-  let opened = 0; function opening() { const e = $('open'); if (e.hidden) return; $('openT').textContent = `in ${Math.ceil(S.next)} seconds`; if (!playing || S.level || performance.now() - opened > 7000 || S.towers.some(t => t.o === seat)) { e.className = ''; e.hidden = true; } }
+  let opened = 0; function opening() { const e = $('open'); if (e.hidden) return; e.style.visibility = paused ? 'hidden' : ''; if (paused) { opened = performance.now(); return; } $('openT').textContent = `in ${Math.ceil(S.next)} seconds`; if (!playing || S.level || performance.now() - opened > 7000 || S.towers.some(t => t.o === seat)) { e.className = ''; e.hidden = true; } }
   let wv = -1; function waves() { wv = S.level;
     // On the build buttons: how each tower does against the next level.
     const nx = S.level < Sim.LEVELS ? Sim.levelInfo(S, S.level + 1).k : -1; document.querySelectorAll('[data-b] .vs').forEach((e, i) => { const T = FACTIONS[me().fac].towers[i], q = CREEPS[nx], v = !q || T.pays ? 1 : q.air && !T.air ? 0 : Sim.versus(T, nx); e.textContent = v > 1 ? 'Strong' : v === 0 ? 'Useless' : v < 1 ? 'Weak' : ''; e.title = 'Against the next level'; e.className = 'vs' + (v > 1 ? ' up' : v < 1 ? ' dn' : ''); });
