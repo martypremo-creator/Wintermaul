@@ -38,6 +38,12 @@
     if (!opt.sound || !playing) return; const n = performance.now(); if (n - (last_[f] || 0) < 70) return; last_[f] = n;
     try { ac ||= new AudioContext(); const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(to, ac.currentTime + d); a.gain.setValueAtTime(v, ac.currentTime); a.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(a).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch { }
   }
+  let hiss; function thud(v = .2, d = .5, f0 = 150) {
+    if (!opt.sound || !playing) return;
+    try { ac ||= new AudioContext(); if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const ch = hiss.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
+      const t = ac.currentTime, s = ac.createBufferSource(), lp = ac.createBiquadFilter(), a = ac.createGain(), o = ac.createOscillator(), b = ac.createGain(); s.buffer = hiss; lp.type = 'lowpass'; lp.frequency.setValueAtTime(f0 * 8, t); lp.frequency.exponentialRampToValueAtTime(f0 * .5, t + d); a.gain.setValueAtTime(v * .7, t); a.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(lp).connect(a).connect(ac.destination); s.start(t); s.stop(t + d);
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * .3, t + d); b.gain.setValueAtTime(v, t); b.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(b).connect(ac.destination); o.start(t); o.stop(t + d); } catch { }
+  }
   let toastT; function toast(m, bad = 1) { if (m === 'Not enough gold') { const p = $('purse'); p.classList.remove('short'); void p.offsetWidth; p.classList.add('short'); } const t = $('toast'); t.textContent = m; t.style.background = bad ? '' : '#1b423e'; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1500); if (bad) beep(150, .12, 'square', .03); }
 
   function useMap(id) { Sim.use(id); ({ W, H, SLOTS } = Sim); bgc = 0; routeKey = ''; }
@@ -154,7 +160,7 @@
       if (!b) return; if (S.P[i].lord != null) { crew[i] = null; return; } b.w = 0; b.cheer = Math.max(0, (b.cheer || 0) - dt); if (b.cheer > 0) { b.go = b.load = 0; return; } b.q = b.q.filter(t => rising.has(t.id)); while (b.q.length > 30) rising.delete(b.q.shift().id); const t = b.q[0]; if (!t) { stroll(b, i, dt); return; } // never let a builder fall hopelessly behind
       b.split = 0; const dx = t.x - .7 - b.x, dy = t.y + .12 - b.y, l = Math.hypot(dx, dy), v = (7 + b.q.length * 2.5) * dt; if (Math.abs(dx) > .02) b.f = dx < 0 && l > .3 ? -1 : 1;
       if (l > v) { b.x += dx / l * v; b.y += dy / l * v; b.go = 1; b.load = 1; return; } b.load = 0; b.split = 0; b.x += dx; b.y += dy; b.go = 0; b.f = 1; b.w = 1; const r = rising.get(t.id); r.p += dt / (r.up ? .7 : 1.05) * Math.max(1, b.q.length / 1.5);
-      if (r.p >= 1) { rising.delete(t.id); b.q.shift(); const D = Crew.DONE[S.P[t.o].fac]; burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : D[0], r.up ? 14 : 7); if (!r.up) burst(t.x, t.y, D[1], 5); if (i === seat && playing) beep(r.up ? 880 : 520, .09, 'triangle', .03, r.up ? 1320 : 780); if (r.up) { pops.set(t.id, clock); ups.push({ x: t.x, y: t.y, t: clock, lv: t.lv, col: tint(t.o), vn: t.lv === Sim.MAXLV ? Sim.typ(S, t).vn : '' }); } if (r.up && t.lv === Sim.MAXLV) { b.cheer = 1.3; flares.push({ x: t.x, y: t.y, t: clock, col: Art.hue(S.P[t.o].fac, t.k) }); burst(t.x, t.y, '#ffd86b', 26); if (i === seat && playing) [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .3, 'triangle', .06), j * 90)); } }
+      if (r.p >= 1) { rising.delete(t.id); b.q.shift(); const D = Crew.DONE[S.P[t.o].fac]; burst(t.x, t.y, r.up ? Art.hue(S.P[t.o].fac, t.k) : D[0], r.up ? 6 + t.lv * 4 : 7); if (!r.up) burst(t.x, t.y, D[1], 5); if (i === seat && playing) { if (r.up) { beep(440 + t.lv * 110, .14, 'triangle', .04, 660 + t.lv * 165); thud(.05 + t.lv * .012, .18, 150); } else { beep(520, .09, 'triangle', .03, 780); thud(.05, .12, 110); } } if (r.up) { pops.set(t.id, clock); ups.push({ x: t.x, y: t.y, t: clock, lv: t.lv, col: tint(t.o), vn: t.lv === Sim.MAXLV ? Sim.typ(S, t).vn : '' }); } if (r.up && t.lv === Sim.MAXLV) { b.cheer = 1.3; ascend(t); } }
     });
     for (const [id, r] of rising) if ((r.age += dt) > 6) rising.delete(id);
     puffs = puffs.filter(p => { p.x += p.u * dt; p.y += p.v * dt; p.v += 2.4 * dt; return (p.l -= dt) > 0; });
@@ -183,8 +189,15 @@
   // Reaching level 6: a flash of light and two rings.
   const once = new WeakSet();
   let ups = []; const pops = new Map(); // an upgrade you can see: the tower jumps, a ring spreads, and its new level rises from it
-  function levelUps() { ups = ups.filter(f => clock - f.t < 1.3); for (const f of ups) { const a = (clock - f.t) / 1.3, q = P(f.x, f.y); g.globalAlpha = Math.min(1, (1 - a) * 1.6); ring(f.x, f.y, .45 + a * 1.5, f.col); ring(f.x, f.y, .3 + a * 1.1, '#fff'); label(f.vn || 'Level ' + f.lv, q[0], q[1] - c * (1.25 + a * .9), f.col, .5); g.globalAlpha = 1; } }
-  let flares = []; function flare() { flares = flares.filter(f => clock - f.t < 1.1 && clock >= f.t); for (const f of flares) { const a = (clock - f.t) / 1.1, q = P(f.x, f.y); g.globalAlpha = (1 - a) * .9; Art.line(g, f.col, c * .7 * (1 - a), q[0], q[1], q[0], q[1] - c * 5 * Math.min(1, a * 5)); Art.line(g, '#fff', c * .3 * (1 - a), q[0], q[1], q[0], q[1] - c * 5 * Math.min(1, a * 5)); ring(f.x, f.y, .4 + a * 2.2, '#ffd86b'); ring(f.x, f.y, .2 + a * 1.4, f.col); g.globalAlpha = 1; } }
+  function levelUps() { ups = ups.filter(f => clock - f.t < 1.3); for (const f of ups) { const a = (clock - f.t) / 1.3, q = P(f.x, f.y); g.globalAlpha = Math.min(1, (1 - a) * 1.6); ring(f.x, f.y, .45 + a * (1 + f.lv * .28), f.col); ring(f.x, f.y, .3 + a * (.7 + f.lv * .2), '#fff'); if (!f.vn) label('Level ' + f.lv, q[0], q[1] - c * (1.25 + a * .9), f.col, .5); g.globalAlpha = 1; } }
+  let flares = []; function flare() { flares = flares.filter(f => clock - f.t < (f.big ? 2 : 1.1) && clock >= f.t); for (const f of flares) { const D = f.big ? 2 : 1.1, a = (clock - f.t) / D, q = P(f.x, f.y), h = c * (f.big ? 12 : 5) * Math.min(1, a * 5), w = f.big ? 1.8 : 1, far = f.big ? 3.2 : 1; g.globalAlpha = (1 - a) * .9; Art.line(g, f.col, c * .7 * w * (1 - a), q[0], q[1], q[0], q[1] - h); Art.line(g, '#fff', c * .3 * w * (1 - a), q[0], q[1], q[0], q[1] - h); ring(f.x, f.y, .4 + a * 2.2 * far, '#ffd86b'); ring(f.x, f.y, .2 + a * 1.4 * far, f.col); if (f.big) { g.globalAlpha = (1 - a) * .6; ring(f.x, f.y, .1 + a * 10, '#fff'); } g.globalAlpha = 1; } }
+  // A tower takes its final form: a pillar of light, a wave over the snow, its new name across the screen, and a sound to match.
+  let riseT; function ascend(t) {
+    const T = Sim.typ(S, t), F = S.P[t.o].fac, col = fcol(F, t.k), who = Sim.owner(S, t.o), mine = who === seat;
+    flares.push({ x: t.x, y: t.y, t: clock, col, big: 1 }); burst(t.x, t.y, col, 40); burst(t.x, t.y, '#fff', 20); if (!calm) shake = Math.max(shake, .5); if (!playing || !T.vn) return;
+    const e = $('rise'); e.innerHTML = `<small><i style="background:${tint(t.o)}"></i>${mine ? 'Your' : nm(who) + '’s'} ${T.n} became</small><strong>${T.vn}</strong><span>${T.vd}</span>`; e.style.setProperty('--c', col); e.className = ''; void e.offsetWidth; e.className = 'on'; clearTimeout(riseT); riseT = setTimeout(() => { e.className = ''; }, 3600);
+    thud(mine ? .22 : .1, .9, 120); [392, 523, 659, 784, 1047, 1319].forEach((f, j) => setTimeout(() => beep(f, .5, 'triangle', mine ? .06 : .025), 120 + j * 80));
+  }
   // While you point at a level that flies, or place an anti-air tower: anti-air towers wear a wing, and towers that cannot reach fliers a crossed one.
   function wings(t, T, q) { const z = c * .2, x = q[0] + c * .34, y = q[1] - c * .46, no = !T.air; g.save(); g.translate(x, y); g.scale(z, z); Art.disc(g, '#0b2220', 0, 0, 1.15); Art.disc(g, no ? '#8b9499' : '#4aa8ff', 0, 0, .98); Art.poly(g, '#fff', -.72, .02, -.5, -.42, -.12, -.3, 0, 0, .12, -.3, .5, -.42, .72, .02, .3, -.05, 0, .42, -.3, -.05); if (no) Art.line(g, RED, .3, -.7, .7, .7, -.7); g.restore(); }
   // People in the town: they stroll between the houses, and run about when something gets through.
@@ -196,6 +209,9 @@
   }
 
   // ---- drawing ----
+  // What a final choice does, as the look it wears (Art.finale).
+  const flavor = v => v.pays ? 'coin' : v.buff ? 'bond' : v.air ? 'wing' : v.ramp || v.rampMax ? 'arc' : v.exec ? 'blade' : v.shred ? 'curse' : v.poison && !v.multi ? 'venom' : v.stun || v.slow ? 'bind' : v.multi ? 'orbit' : v.splash ? 'wide' : v.r ? 'reach' : 'power';
+  const fcol = (F, k) => FACTIONS[F].towers[k].el === 'sharp' ? '#ffe08a' : Art.hue(F, k);
   const RED = '#d2323a', elCol = (F, k) => { const e = FACTIONS[F].towers[k].el; return e === 'sharp' ? '#7d8f96' : Sim.EL[e].col; };
   function ring(x, y, r, col, fill) { const p = P(x, y); g.beginPath(); g.arc(p[0], p[1], r * c, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (col) { g.strokeStyle = col; g.lineWidth = Math.max(1.5, c * .05); g.stroke(); } }
   const mineAt = (x, y) => { const r = Sim.room(x, y); return r >= SLOTS.length || r >= 0 && Sim.runs(S, r, seat); };
@@ -230,13 +246,13 @@
         const r = rising.get(o.id); if (r && !r.up) {
           const q = P(o.x, o.y), F = S.P[o.o].fac; g.save(); g.translate(q[0], q[1]); g.scale(c, c); Crew.raise(g, F, r.p, tint(o.o), clock + o.id, sprite(F, o.k, o.lv, o.o), sprite(F, o.k, o.lv, o.o, 1), sprite(F, o.k, o.lv, o.o, 2)); g.restore(); continue;
         }
-        const crown = o.lv === Sim.MAXLV; if (crown) { top6.add(o.id); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); g.restore(); }
-        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id, pp = pops.get(i), ps = pp != null && clock - pp < .5 && !calm ? 1 + Math.sin((clock - pp) / .5 * Math.PI) * .28 : 1;
+        const crown = o.lv === Sim.MAXLV, fin = crown && o.f != null ? FACTIONS[S.P[o.o].fac].towers[o.k].fin[o.f] : null, fk = fin && flavor(fin); if (crown) { top6.add(o.id); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + o.id, fcol(S.P[o.o].fac, o.k), 1); g.restore(); }
+        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id, pp = pops.get(i), ps = (pp != null && clock - pp < .5 && !calm ? 1 + Math.sin((clock - pp) / .5 * Math.PI) * .28 : 1) * (fin ? 1.14 : 1); // a final form stands a little taller
         if (ps !== 1) { g.save(); g.translate(q[0], q[1] + c * .2); g.scale(ps, ps); g.translate(-q[0], -q[1] - c * .2); }
         g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
         g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
-        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
+        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + i, fcol(F, o.k), 0); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
