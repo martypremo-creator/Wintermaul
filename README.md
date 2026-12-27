@@ -1,6 +1,6 @@
 # Rimewall
 
-A cooperative maze tower defense for one player or a few friends. Thirty levels, no player versus player. Computer teammates fill the positions nobody plays. Rimewall is an original game, inspired by the Warcraft 3 maul maps; its name, map, towers, creeps, art and music are its own.
+A cooperative maze tower defense for one player or a few friends. Forty levels, no player versus player. Computer teammates fill the positions nobody plays. Rimewall is an original game, inspired by the Warcraft 3 maul maps; its name, map, towers, creeps, art and music are its own.
 
 **Play:** https://martypremo-creator.github.io/Wintermaul/ or download the repository and open `index.html`.
 
@@ -15,7 +15,7 @@ Four maps:
 
 You build only in your own area, and computers play every position a person does not. You can give a teammate gold, or buy out a computer's area for its towers, its ground and its income.
 
-- Four builders with five towers each, six levels per tower, and a new look at every level
+- Five builders with five towers each, six levels per tower, and a new look at every level
 - Fliers cross walls but keep to their lane, from door to door
 - Every match is recorded. Send playtest opens a GitHub issue with the chat, the scores and the recording; `node tools/replay.js file.txt` plays it again
 - Six damage types. Every creep is weak to two of them (+50%) and may resist others (half), shown under the coming levels

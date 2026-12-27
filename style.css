@@ -175,3 +175,9 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 @media(max-width:1180px){.at{font-size:11px;margin:0}#bTown small{font-size:13px}#bTown canvas{width:34px;height:26px}#bTown{gap:3px}}
 .gain{list-style:none;margin:10px 0 6px;padding:0;display:grid;gap:8px}.gain li{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;font-size:17px;line-height:1.2}.gain b{font-size:28px;line-height:1;color:#9be08a;text-align:right}.sofar{margin:0 0 8px;font-size:15px;color:var(--mute)}
 #bTown canvas{width:50px;height:38px}@media(max-width:1180px){#bTown canvas{width:34px;height:26px}}
+
+/* The menu chat has its own column beside the menu, so it never covers a choice. Without room for one it stands above. */
+#lobby{position:static;bottom:auto;margin:0;background:none}#menu.talk{align-content:start;gap:12px}#menu.talk #lobby{order:-1;width:min(860px,100%)}
+@media(min-width:1080px){#menu.talk{grid-template-columns:minmax(0,860px) minmax(230px,360px);justify-content:center;place-items:start stretch;gap:16px}#menu.talk #lobby{order:0;width:auto;position:sticky;top:0;height:min(560px,calc(100vh - 32px))}#menu.talk #chat.lob{height:100%;display:flex;flex-direction:column}#menu.talk #chat.lob #lines{flex:1;max-height:none;min-height:0}}
+#menu.talk #chat[hidden]{display:none}
+#slots button:not([data-who=""])::after{content:attr(data-who);display:block;font-size:14px;font-weight:800;color:#12302e;background:#ffd86b;border-radius:4px;margin-top:3px}#slots button:not([data-who])::after{display:none}
