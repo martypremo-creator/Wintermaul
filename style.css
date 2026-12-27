@@ -173,3 +173,5 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 @media(max-width:1180px){#bTown canvas{width:40px;height:30px}}
 #bTown kbd{background:#0a1f1e;color:#fff;border:1px solid #4c7f78;border-radius:5px;padding:0 6px;font:700 13px "Alegreya Sans",sans-serif}#bTown small{white-space:nowrap}
 @media(max-width:1180px){.at{font-size:11px;margin:0}#bTown small{font-size:13px}#bTown canvas{width:34px;height:26px}#bTown{gap:3px}}
+.gain{list-style:none;margin:10px 0 6px;padding:0;display:grid;gap:8px}.gain li{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;font-size:17px;line-height:1.2}.gain b{font-size:28px;line-height:1;color:#9be08a;text-align:right}.sofar{margin:0 0 8px;font-size:15px;color:var(--mute)}
+#bTown canvas{width:50px;height:38px}@media(max-width:1180px){#bTown canvas{width:34px;height:26px}}

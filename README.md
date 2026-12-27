@@ -29,7 +29,7 @@ You build only in your own area, and computers play every position a person does
 | `music.js` | Seven generated songs and the wind |
 | `net.js` | Playing with friends |
 | `ui.js` | Drawing, camera, controls, menus, saving |
-| `version.json` | The newest version. An open page compares it with its own and offers a reload. On a release, raise it together with `data-build` and the `?v=` numbers in `index.html` |
+| `version.json` | The newest version, a whole number shown in the game as 0.21. An open page compares it with its own and offers a reload. On a release, raise it together with `data-build` and the `?v=` numbers in `index.html` |
 | `tools/plans.js` | Works out where computers build. Run it after changing a map |
 | `tools/balance.js` | Plays games without graphics: `node tools/balance.js trio normal` |
 
