@@ -416,7 +416,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
         for (const q of S.creeps) if (q.hp > 0 && !hit.has(q.id)) { const e = Math.hypot(q.x - from.x, q.y - from.y); if (e < bd) { bd = e; nx = q; } }
         cur = nx;
       }
-    } else for (let i = 0; i < Math.min(T.multi || 1, list.length); i++) { const q = list[i][1]; S.shots.push({ x: t.x, y: t.y, a: q.x, b: q.y, to: q.id, t: t.id, o: t.o, k: t.k, d }); }
+    } else for (let i = 0; i < Math.min(T.multi || 1, list.length); i++) { const q = list[i][1]; S.shots.push({ x: t.x, y: t.y, a: q.x, b: q.y, to: q.id, t: t.id, o: t.o, k: t.k, f: t.lv >= MAXLV ? t.f : null, d }); }
     return true;
   }
 
@@ -489,7 +489,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (S.creeps.length) for (const t of S.towers) { t.cd -= dt; if (t.cd <= 0) { const T = typ(S, t); t.cd = fire(S, t, T) ? T.cd : .1 + (t.id % 5) * .01; } }
     S.shots = S.shots.filter(s => {
       const c = byId.get(s.to); if (c && c.hp > 0) { s.a = c.x; s.b = c.y; }
-      const dx = s.a - s.x, dy = s.b - s.y, l = Math.hypot(dx, dy), F = S.P[s.o].fac, T = FACTIONS[F].towers[s.k], v = (T.fx === 'lob' ? 7 : 11) * dt;
+      const dx = s.a - s.x, dy = s.b - s.y, l = Math.hypot(dx, dy), F = S.P[s.o].fac, T0 = FACTIONS[F].towers[s.k], T = s.f != null && T0.fin ? final(T0, s.f) : T0, v = (T.fx === 'lob' ? 7 : 11) * dt; // what lands is what the tower had become when it fired
       if (l > v) { s.x += dx / l * v; s.y += dy / l * v; return true; }
       const t = S.towers.find(t => t.id === s.t) || { o: s.o, lv: 1, b: 0, dealt: 0 };
       if (T.splash) { area(S, s.a, s.b, T.splash, s.d, T, t); fx(S, { f: 'boom', F, k: s.k, x: s.a, y: s.b, r: T.splash, l: .3, m: .3 }); }
