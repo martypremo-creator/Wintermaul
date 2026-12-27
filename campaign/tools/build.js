@@ -36,19 +36,27 @@ make('sim.js', [
   // Towers open up hold by hold. M.tier: how many of a builder's five may be built here.
   const allow = (fac, k) => !M.tier || (FACTIONS[fac].id === 'brass' ? [0, 2, 3, 1, 4] : [0, 1, 3, 2, 4]).indexOf(k) < M.tier;
   function refresh`],
+  ['const runs = (S, i, p) => owner(S, i) === p ||', 'const runs = (S, i, p) => !S.fallen?.includes(i) && owner(S, i) === p ||'],
+  ["const at = room(x, y); if (at < SLOTS.length", "const at = room(x, y); if (S.fallen?.includes(at)) return 'This gate has fallen'; if (at < SLOTS.length"],
   ["const T = FACTIONS[p.fac].towers[k];\n    if (p.gold < T.cost)", "const T = FACTIONS[p.fac].towers[k]; if (!allow(p.fac, k)) return 'Not yet';\n    if (p.gold < T.cost)"],
   ['if (cnt[i] < Math.floor(want[i])) { k = i; break; }', 'if (allow(p.fac, i) && cnt[i] < Math.floor(want[i])) { k = i; break; }'],
   // The creeps you let through earlier, and the people you left, walk in with a level.
   ['  function spawn(S, q) {', `  function follow(S) {
     const gates = SPAWNS.map((s, i) => i).filter(i => S.level >= (SPAWNS[i].from || 1)), E = M.waves[S.level - 1][2]; let j = 0;
     for (const q of S.o.camp?.extra || []) if (q.l === S.level) { const c = CREEPS[q.k], hp = pool(S, E) * c.hp * q.hp / (c.boss ? 1 : c.c); for (let n = 0; n < q.n; n++, j++) { const i = gates[j % gates.length]; S.queue.push({ l: S.level, f: sides(i)[j % sides(i).length], t: S.t + 2 + j * .8, i, k: q.k, hp, g: Math.round((95 + 34 * E) / 30), gh: 1, who: q.who }); } }
+    // A gate of your own falls (M.lose: [area, level]): its towers give back half their gold, and nothing can be built there again.
+    for (const [i, l] of M.lose || []) if (S.level === l) { const p = S.P[S.me]; let n = 0; S.towers = S.towers.filter(t => { if (t.o !== i) return true; n += t.spent / 2; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += Math.floor(n); S.P[i].ai = null; (S.fallen ||= []).push(i); refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, own: 1, l: 2, m: 2 }, 1); }
+    // The King takes a share of whatever is unspent, up to a level where he has to give all of it back.
+    if (M.tithe) { const p = S.P[S.me], [part, end] = M.tithe; if (S.level === end) { p.gold += S.taken || 0; fx(S, { f: 'tithe', x: 0, y: 0, g: S.taken || 0, back: 1, l: 2, m: 2 }, 1); S.taken = 0; } else if (!end || S.level < end) { const n = Math.floor(p.gold * part); p.gold -= n; S.taken = (S.taken || 0) + n; fx(S, { f: 'tithe', x: 0, y: 0, g: n, l: 2, m: 2 }, 1); } }
     // The neighbor's hold goes dark: every tower there is gone, and the ground and the gold are yours.
     if (M.fall && S.level === M.fall[1]) { const i = M.fall[0], q = S.P[i], p = S.P[S.me]; S.towers = S.towers.filter(t => { if (t.o !== i) return true; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += q.gold; q.gold = 0; q.worth = 0; q.ai = null; q.lord = S.me; refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, l: 2, m: 2 }, 1); }
   }
   function spawn(S, q) {`],
   ['  function spawn(S, q) {\n    const s = SPAWNS[q.i]', '  function spawn(S, q) {\n    const s = SPAWNS[q.i]'],
   ["b: q.g, wp: 0, w: rnd(S) * 2 });", "b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) });"],
-  ['g: w.gold }); });\n', 'g: w.gold }); }); if (M.waves) follow(S);\n'],
+  ['ug: shelled && plain && j === n - 1 ? 1 : 0 }); });\n', 'ug: 0 }); }); if (M.waves) follow(S);\n'],
+  // The campaign counts its own rules versions, so a release of the main game does not throw away a hold in progress.
+  ['const V = 29,', 'const V = 28,'],
   ['if (!S.sky || S.sky[c.l] == null', 'if (c.gh || !S.sky || S.sky[c.l] == null'],
   ['if (c.out) { const n = c.lf', 'if (c.out) { if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf'],
   ['return { V, RULES,', 'return { open: allow, V, RULES,'],
@@ -87,7 +95,11 @@ make('ui.js', [
   // The returned are pale, and the people among them still have their names.
   ["g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit)", "if (o.gh) g.globalAlpha = .62; g.drawImage(im, -im.width / 2, -im.height * .6); g.globalAlpha = 1; } g.restore(); if (o.who) label(o.who, q[0], q[1] - c * 1.15, '#0f3a5c', .46); if (hit)"],
   ["if (off(q)) continue; Art.disc(g, '#2f4f5a40'", "if (off(q)) continue; if (o.gh) { const r = c * (.62 + (calm ? 0 : Math.sin(clock * 3 + o.id) * .06)) * (o.sz || 1); Art.disc(g, '#5fc7ff38', q[0], q[1], r); Art.disc(g, '#c9efff66', q[0], q[1], r * .6); } Art.disc(g, '#2f4f5a40'"],
-  ["  const EVENT = {", "  const EVENT = {\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note('The neighbor fell'); },"],
+  ["  const EVENT = {", "  const EVENT = {\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
+  ["else if (S.P[o].human) sign(s,", "else if (S.fallen?.includes(i)) sign(s, `Fallen: ${s.n}`, '#46606a'); else if (S.P[o].human) sign(s,"],
+  ["if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true);", "if (play && !wide()) goTo(S.level ? seat : MAPS[S.map].look ?? seat, true);"],
+  // The last boss of part two is somebody the player has met.
+  ["<b>${k.n}${l.length > 1", "<b>${MAPS[S.map].boss || k.n}${l.length > 1"], ["<strong>${k.n}</strong><span>One at every gate. Each one through costs ${k.life} lives</span>", "<strong>${MAPS[S.map].boss && w.k === 9 ? MAPS[S.map].boss : k.n}</strong><span>If it gets through, it costs ${k.life} lives</span>"],
   ["Creeps will also come in at YOUR ${own.map(s => SLOTS[s.s].n).join(' and ')} gate next level", "The side gate opens next level"],
   ["const title = `Playtest: ", "const title = `Campaign playtest: "], ["`Version ${ver(BUILD)}\\n${logText()}`", "`Campaign, version ${ver(BUILD)}\\n${logText()}`"],
   ["`Your area has ${SLOTS[seat].n.toLowerCase()} marks at its corners${common_() ? `, and you both build in ${common_().n} at the bottom` : ''}. Pick a tower,", "`Pick a tower,"],

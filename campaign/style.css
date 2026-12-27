@@ -245,3 +245,5 @@ body.attract #held{display:none}
 #bNote{min-width:40px;font-size:20px;padding:0 8px}
 nav{flex:none;margin-left:auto}nav button{flex:none}#next{min-width:0;flex-shrink:1}#next b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stage.lost canvas{filter:grayscale(.85) brightness(.75);transition:filter 2.6s}
+h1{flex:none}
+#ember{position:relative}#bFire{position:absolute;left:50%;top:.44em;width:.24em;height:.24em;transform:translate(-50%,0);border-radius:50%;background:none;border:0;padding:0;min-width:0;cursor:default;-webkit-text-fill-color:initial}#bFire:hover,#bFire:focus-visible{background:radial-gradient(#fff3b0 0,#ffb347 35%,#ff6a2f 60%,#ff6a2f00 72%);box-shadow:0 0 .22em #ff9a3c;cursor:pointer}#menu:not(.title) #bFire{display:none}
