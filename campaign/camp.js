@@ -49,7 +49,10 @@ const Camp = (() => {
     box.querySelectorAll('[data-who]').forEach(e => { const [i, s] = e.dataset.who.split(',').map(Number), p = PEOPLE[i][s], g = e.getContext('2d'); g.translate(110, 176); g.scale(150, 150); Crew.show(g, [0, 3, 2, 1, 4][i], p.job, 'idle', 0, LIST[i].col, 150); });
   }
   function show() {
-    const e = $('camp'); e.hidden = false; $('verse').className = ''; if (sel == null || !opened(sel)) sel = Math.min(run.at || 0, front()); if (mode === 'seat' || mode === 'end') return; const h = LIST[sel], w = waiting(), held = run.won[sel], again = held && sel < 5, kinds = [...new Set(h.waves.map(v => v[0]))];
+    const e = $('camp'); e.hidden = false; $('verse').className = ''; if (sel == null || !opened(sel)) sel = Math.min(run.at || 0, front()); if (mode === 'end') return;
+    // Someone still has to be picked: the sled comes back every time until it is done, also after a reload.
+    const due = PEOPLE.findIndex((p, i) => p && run.won[i] && run.seat[i] == null); if (due >= 0 && !(Camp.kept && Camp.kept())) { seat(due); return; }
+    mode = ''; const h = LIST[sel], w = waiting(), held = run.won[sel], again = held && sel < 5, kinds = [...new Set(h.waves.map(v => v[0]))];
     e.innerHTML = `<div class="pass">${pass(sel)}</div><div class="page">
       <h1>The Last Fire</h1>${!Object.keys(run.won).length ? '<p class="note">Six holds, one road down to the last warm town. You are alone, and you hold each one until morning.</p>' : ''}
       <h2 style="--h:${h.col}">${h.name}</h2><p class="tale">${held ? h.won : h.tale}</p><p class="job">${h.job}</p>
@@ -84,7 +87,7 @@ const Camp = (() => {
       if (d.h) { if (mode || !opened(+d.h)) return; sel = +d.h; run.at = sel; keep(); show(); } else if (d.fac) { run.fac = +d.fac; keep(); show(); } else if (d.d) { run.diff = d.d; keep(); show(); }
       else if (d.seat) { const [i, s] = d.seat.split(',').map(Number); run.seat[i] = s; sel = run.at = i + 1; keep(); mode = ''; show(); $('camp').scrollTop = 0; }
       else if (d.go === 'play') play(sel); else if (d.go === 'retry') play(+d.i); else if (d.go === 'resume') { mode = ''; Camp.resume(); } else if (d.go === 'next') { sel = run.at = sel + 1; keep(); show(); }
-      else if (d.go === 'seat') { const i = +d.i; Camp.menu(); if (run.seat[i] == null) seat(i); else { sel = run.at = i + 1; keep(); show(); } } else if (d.go === 'end') { Camp.menu(); ending(); } else if (d.go === 'map') { mode = ''; Camp.menu(); } else if (d.go === 'look') Camp.map();
+      else if (d.go === 'seat') { const i = +d.i; mode = ''; Camp.menu(); if (run.seat[i] == null) seat(i); else { sel = run.at = i + 1; keep(); show(); } } else if (d.go === 'end') { Camp.menu(); ending(); } else if (d.go === 'map') { mode = ''; Camp.menu(); } else if (d.go === 'look') Camp.map();
       else if (d.go === 'wipe') { if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = 'Press again to lose all progress'; return; } sure = 0; run = { ...fresh(), fac: run.fac, diff: run.diff }; keep(); Camp.drop(); sel = 0; mode = ''; show(); } });
   }
 
