@@ -196,3 +196,22 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 #banner.lv.air strong{color:#7fd0ff;letter-spacing:.04em}#banner.lv.air{background:radial-gradient(closest-side,#0a2a4ad8,#0a2a4a00)}#stage.raid:after{animation:raid 2.4s}@keyframes raid{0%,40%,80%{box-shadow:inset 0 0 140px 34px #2f7de0cc}20%,60%,100%{box-shadow:inset 0 0 90px #0b222066}}#callW.held #callB{opacity:.45;text-decoration:line-through}#callW.held #callR{color:#ffd86b}
 @media(prefers-reduced-motion:reduce){#stage.raid:after{animation:none}}
 #fresh a{color:inherit}#bOld{background:#7fd0ff;color:#06202e;border-color:#fff;font-weight:700}
+
+/* The title screen: the battle fills the page, the setup waits behind one button */
+#chosen{display:none;align-items:center;gap:12px;margin:14px 0 0;font-weight:700;color:#d5e3df;flex-wrap:wrap}#chosen button{min-height:34px}
+body.attract header,body.attract #dock,body.attract #team,body.attract #meter,body.attract #coach,body.attract #tag,body.attract #banner,body.attract #toast,body.attract #open,body.attract #info,body.attract #offer{display:none!important}
+#menu.title{background:linear-gradient(100deg,#04100fee 0,#04100fb8 30%,#04100f33 58%,#04100f00 75%),linear-gradient(0deg,#04100fcc 0,#04100f00 34%),linear-gradient(180deg,#04100f88 0,#04100f00 22%);place-items:end start;padding:clamp(22px,5vw,72px);overflow:hidden}
+#menu.title .card{width:min(640px,100%);background:none;box-shadow:none;padding:0}
+#menu.title .cols,#menu.title .how,#menu.title #crowd,#menu.title #joinNote,#menu.title #lobby{display:none!important}
+#menu.title #chosen{display:flex}
+#menu.title .big{font-size:clamp(72px,12.5vw,168px);line-height:.86;letter-spacing:-.01em;margin:0 0 10px -4px;background:linear-gradient(180deg,#fff 0,#e9f7ff 38%,#8fd3f5 62%,#3f8fc0 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 5px 0 #06202e) drop-shadow(0 0 34px #7fd0ff73);animation:rise 1.1s cubic-bezier(.2,.9,.2,1) both}
+#menu.title .lede{font-size:clamp(18px,1.7vw,23px);max-width:34ch;margin:0 0 16px;color:#eef3f1;text-shadow:0 2px 0 #0008;animation:rise 1.1s .12s cubic-bezier(.2,.9,.2,1) both}
+#menu.title #fresh{max-width:560px;font-size:14px;padding:6px 12px;animation:rise 1.1s .2s cubic-bezier(.2,.9,.2,1) both}#menu.title #fresh b{font-size:17px}
+#menu.title .go{position:static;background:none;padding:0;margin-top:14px;animation:rise 1.1s .28s cubic-bezier(.2,.9,.2,1) both}
+#menu.title #bStart{font-size:30px;padding:16px 30px;border-radius:12px;box-shadow:0 0 0 3px #ffd86b,0 10px 34px #d2323a88;animation:lure 2.6s ease-in-out infinite}
+#menu.title #bFriend{font-size:20px;padding:14px 20px;border-radius:12px;background:#12302ecc;border-color:#7fd0ff;backdrop-filter:blur(6px)}
+#menu.title .go button:not(.prime):not(#bFriend),#menu.title #chosen button{background:#12302eb3;backdrop-filter:blur(6px)}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes lure{0%,100%{box-shadow:0 0 0 3px #ffd86b,0 10px 34px #d2323a88}50%{box-shadow:0 0 0 5px #ffe9a8,0 10px 54px #ff5a62cc}}
+@media(prefers-reduced-motion:reduce){#menu.title .big,#menu.title .lede,#menu.title #fresh,#menu.title .go,#menu.title #bStart{animation:none}}
+#menu.title .card{display:flex;flex-direction:column;align-items:flex-start}#menu.title .lede{order:1;max-width:40ch}#menu.title .go{order:2}#menu.title #chosen{order:3}#menu.title #fresh{order:4;margin:16px 0 0}#menu.title #ver{display:none}

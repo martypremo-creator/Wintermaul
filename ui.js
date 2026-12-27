@@ -631,7 +631,7 @@ function welcome() {
   const fsText = () => { $('bWide').hidden = !document.fullscreenEnabled; $('bWide').textContent = `Full screen: ${opt.fs === false ? 'off' : 'on'}`; $('bWide').setAttribute('aria-pressed', opt.fs !== false); }; $('bWide').onclick = () => { opt.fs = opt.fs === false; fsText(); keep_(); }; const keep_ = () => store.set('opt4', JSON.stringify(opt)); fsText();
   $('bFull').hidden = !document.fullscreenEnabled; $('bFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast('This browser did not allow full screen')); };
   document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
-  $('bMenu').onclick = () => menu();
+  $('bMenu').onclick = () => menu(); $('bSetup').onclick = () => setup(true);
   // WASD and the arrow keys slide the camera for as long as they are held.
   const MOVE = { W: [0, -1], A: [-1, 0], S: [0, 1], D: [1, 0], ARROWUP: [0, -1], ARROWLEFT: [-1, 0], ARROWDOWN: [0, 1], ARROWRIGHT: [1, 0] }, held = new Set();
   addEventListener('keyup', e => held.delete(e.key.toUpperCase())); addEventListener('blur', () => held.clear());
@@ -659,6 +659,7 @@ function welcome() {
     $('maps').innerHTML = Object.entries(MAPS).filter(([, m]) => !m.base && !m.of).map(([k, m]) => `<button data-m="${k}" class="${(L.of || L.base || opt.map) === k ? 'on2' : ''}">${m.name}</button>`).join(''); $('mapNote').textContent = L.d; { const b = MAPS[L.base] || L; const e = $('side3'); e.hidden = !b.plus; if (b.plus) { const ids = [L.base || opt.map, b.plus, b.plus2], at = ids.indexOf(opt.map); e.children[1].innerHTML = ['Top row only', '+ Purple, Orange', '+ Green, Pink'].map((n, i) => `<button data-m="${ids[i]}" class="${i === at ? 'on2' : ''}">${n}</button>`).join(''); e.children[2].textContent = ['Creeps come in at Red, Blue and Teal only.', 'Purple and Orange also get a gate of their own, from level 5. Whoever holds it is paid for it.', `Purple and Orange get a gate from level 5, Green and Pink a ${L.of ? 'gate from level 2' : 'small one from level 7'}. Whoever holds one is paid for it.`][at]; } }
     { const e = $('split'), at = L.base || opt.map, end = opt.map.slice(at.length); e.hidden = !['thirds', 'rows'].includes(at); e.children[1].innerHTML = [['thirds', 'Columns, top to bottom'], ['rows', 'Rows, side to side']].map(([k, n]) => `<button data-m="${k + (byHand || k === at ? end : k === 'rows' ? 'All' : 'Plus')}" class="${k === at ? 'on2' : ''}">${n}</button>`).join(''); }
     { const e = $('third'), word = L.of ? 'row' : 'column'; e.children[0].textContent = `A ${word} nobody picked`; e.hidden = !(L.group && L.group.length === 3); e.children[1].innerHTML = ['Computer plays it', 'You two build it'].map((n, i) => `<button data-h="${i}" class="${i === (shared_() ? 1 : 0) ? 'on2' : ''}">${n}</button>`).join(''); e.children[2].textContent = shared_() ? 'With two players, no computer builds there. You both do, and you split what it earns.' : `A computer builds in every ${word} nobody picked.`; }
+    $('picked').textContent = [L.name || MAPS[L.base || L.of]?.name || '', L.group ? '' : SLOTS[opt.slot].n, FACTIONS[opt.fac]?.name || '', DIFF[opt.diff]?.name || ''].filter(Boolean).join(' · ');
     document.querySelectorAll('[data-p]').forEach(e => e.classList.toggle('on2', opt.slot === +e.dataset.p)); $('slotNote').textContent = L.notes ? L.notes[opt.slot] : SLOTS[opt.slot].d;
     $('diffs').innerHTML = Object.entries(DIFF).map(([k, d]) => `<button data-d="${k}" class="${(Net.role === 'guest' && room && DIFF[room.diff] ? room.diff : opt.diff) === k ? 'on2' : ''}" title="${d.lives} lives, creeps at ${Math.round(d.hp * 100)}% health">${d.name}</button>`).join('');
     document.querySelectorAll('[data-f]').forEach((e, i) => e.classList.toggle('on2', opt.fac === i)); keep(); Net.pick();
@@ -666,23 +667,42 @@ function welcome() {
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}" title="${f.blurb}"><canvas></canvas><b>${f.name}<em></em></b><span>${f.towers.slice(1).map(t => t.role).join(', ')}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (Net.role === 'guest' && b.closest('.ro')) return; if (d.m) { if (b.closest('#side3')) gated = byHand = true; else chose = true; pickMap(d.m === 'thirds' && b.closest('#maps') && lobbied() && !byHand ? 'thirdsPlus' : d.m); return; } if (d.h) { opt.share = +d.h; opts(); return; } if (d.f) opt.fac = +d.f; if (d.p) { const was = opt.slot; opt.slot = +d.p; Net.claim(was); } if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
+  function begin(s, play, as) { if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
   // A match does not begin while a friend is still choosing. The host can press Play to go ahead anyway.
   let hold = false, waived = false;
+  // The title screen: a battle between computers plays behind three buttons. The setup opens on a click or when a friend is
+  // here, and stays open for the rest of the visit.
+  let titled = true, attract = false; try { titled = !sessionStorage.getItem('rimewall.setup'); } catch { }
+  const demo = () => { try { return window.DEMO ? Sim.load(window.DEMO) : null; } catch { return null; } };
+  function setup(open) { if (titled === !open) return; titled = !open; try { sessionStorage.setItem('rimewall.setup', open ? '1' : ''); } catch { } if (!playing) menu(); }
   function holding() {
     if (Net.role !== 'host' || !playing || S.over) return; const choosing = Net.choosing > 0;
     if (choosing && !hold && !waived && !S.level) { hold = true; pause(true); toast('Your friend is choosing a color. The match starts when they are in, or press Play to go ahead', 0); }
     else if (hold && !choosing) { hold = false; pause(false); Net.flush(true); toast('Everyone is in. Build!', 0); }
   }
+  // The title battle is a show, not a match: its creeps are made tough enough to be seen deep in the mazes (the toughness
+  // finds its own level: up when they fall early, down when they reach the town), and the next level never keeps the field waiting.
+  let tough = 150, deep = 0, lv0 = -1, town0 = 0;
+  function showtime() {
+    if (S.level !== lv0) { if (lv0 >= 0) tough = Math.max(4, Math.min(4000, tough * (S.lives < town0 ? .6 : deep < H * .45 ? 1.7 : deep < H * .7 ? 1.2 : 1))); lv0 = S.level; deep = 0; town0 = S.lives; }
+    for (const k of S.creeps) { if (!k.show) { k.show = 1; k.hp *= tough; k.mx *= tough; } if (k.y > deep) deep = k.y; }
+    if (S.creeps.length + S.queue.length < 6 && S.next > 1.5 && S.level < Sim.LEVELS) S.next = 1.5; S.lives = Math.max(S.lives, 500);
+  }
+  let driftT = Math.random() * 60; function drift(dt) { // the camera of the title screen floats after the thick of the fight
+    driftT += dt; let n = 0, x = 0, y = 0, lead = null; for (const k of S.creeps) if (!CREEPS[k.k].air && (!lead || k.y > lead.y)) lead = k; if (lead) for (const k of S.creeps) if (Math.abs(k.x - lead.x) < 9 && Math.abs(k.y - lead.y) < 8) { n++; x += k.x; y += k.y; }
+    const tx = (n ? x / n : (W - 1) / 2) + Math.sin(driftT * .09) * 5 - 5, ty = (n ? y / n : H * .3) + Math.sin(driftT * .06 + 1.3) * 3, k = dt ? Math.min(1, dt * .25) : 1; // a little left of the fight, which leaves the title its room
+    cam.z = fit * 2.1; cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; camera(); }
   function menu() {
     const was = playing; if (playing) stash(); sendable();
     if (playing && !S.over) { autosave(); }
     const s = store.get('save' + Sim.V); $('bResume').hidden = !s; { const was = KEPT ? null : Object.entries(OLD).find(([v]) => store.get('save' + v)), e = $('bOld'); e.hidden = !was || !!s; if (was) { e.textContent = `Resume your match from version ${ver(was[1])}`; e.onclick = () => { location.href = `old/${was[1]}/`; }; } } opts(); hold = waived = false;
-    begin(Sim.create({ map: opt.map, diff: 'easy', demo: 1 }), false); // the empty map: nothing is built or moves until a match starts
+    const show = titled && !lobbied() && Net.role !== 'guest' && !KEPT ? demo() : null; attract = !!show; $('menu').classList.toggle('title', attract); document.body.classList.toggle('attract', attract);
+    begin(show || Sim.create({ map: opt.map, diff: 'easy', demo: 1 }), false); // behind the setup: the empty map, where nothing is built or moves until a match starts
+    if (attract) { cam.z = fit * 2.1; drift(0); }
     if (was && Net.role === 'host') Net.lobby(); invite();
   }
   function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
-  $('bStart').onclick = () => { if (Net.role !== 'guest') for (const v of Object.keys(OLD)) store.set('save' + v, null); if (Net.role !== 'guest' || Net.linked) big(); if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
+  $('bStart').onclick = () => { if (Net.role !== 'guest') for (const v of Object.keys(OLD)) store.set('save' + v, null); if (Net.role !== 'guest' || Net.linked) big(); if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; attract = false; document.body.classList.remove('attract'); begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
   $('bResume').onclick = () => { big(); let s = null; try { s = Sim.load(store.get('save' + Sim.V)); } catch { } if (s) { const here = Net.role === 'host' ? Net.seats() : []; s.P.forEach(p => { if (p.human && p.id !== s.me && !here.includes(p.id)) Sim.exec(s, p.id, { a: 'leave' }); }); for (const i of here) if (i !== s.me && !s.P[i].human) Sim.exec(s, i, { a: 'take' }); } s ? (begin(s, true), Net.started(), pause(true, seat)) : toast('That save could not be read'); };
   addEventListener('pagehide', autosave); document.addEventListener('visibilitychange', () => { if (Music.state.ctx) music(); if (document.hidden) { autosave(); if (playing && !S.over && !together()) pause(true); } });
   // What cost the most lives, and what to do about it.
@@ -750,6 +770,7 @@ function welcome() {
   function seatChat() { const on = lobbied(), at = on ? $('lobby') : document.body, c = $('chat'); $('lobby').hidden = !on; $('menu').classList.toggle('talk', on); if (c.parentNode !== at) { at === document.body ? at.insertBefore(c, $('tip')) : at.append(c); c.classList.toggle('lob', on); $('lines').scrollTop = 1e6; } $('say').placeholder = nameless() ? 'First, type your name here and press Enter' : on ? 'Talk to your friend. Enter sends' : 'Enter: chat'; c.classList.toggle('ask', nameless()); }
   const together = () => Net.role === 'guest' || (Net.role === 'host' && Net.count > 0);
   function invite() {
+    if (attract && !playing && (lobbied() || Net.role === 'guest')) { setup(true); return; } // a friend is here: the title makes way for the lobby
     seatChat(); owed(); if (!playing) crowd(); $('chat').hidden = !together() && !playing && !lobbied(); holding(); { const l = Net.looks; document.querySelectorAll('[data-f] em').forEach((e, i) => { e.textContent = lobbied() ? l.filter(q => q.f === i).map(q => q.n || 'Your friend').join(', ') : ''; }); }
     const guest = Net.role === 'guest', b = $('bStart'); $('bFriend').hidden = guest || !Net.able(); $('bInvite').hidden = guest || !playing || !Net.able(); for (const id of ['mapBox', 'diffBox']) { const e = $(id); e.hidden = false; e.classList.toggle('ro', guest); e.querySelector('h3').textContent = (id === 'mapBox' ? 'Map' : 'Difficulty') + (guest ? `, picked by ${hostName()}` : ''); } $('mapBox').parentNode.classList.toggle('gcol', guest);
     if (Net.role === 'host' && Net.waiting && !playing && !chose) forTwo();
@@ -763,7 +784,7 @@ function welcome() {
   }
   // Two players start on the map made for two, unless the host picked something else by hand. Three zones each comes with its side gates.
   function forTwo() { const at = MAPS[opt.map].base || opt.map; if (playing || chose && at !== 'thirds' && at !== 'rows') return; const id = !chose ? 'duo' : (at === 'rows' ? 'rows' : 'thirds') + (gated ? opt.map.slice(at.length) : at === 'rows' ? 'All' : 'Plus'); chose = gated = true; if (id !== opt.map) pickMap(id); }
-  $('bFriend').onclick = () => { forTwo(); Net.host(); $('inv').hidden = false; invite(); };
+  $('bFriend').onclick = () => { setup(true); forTwo(); Net.host(); $('inv').hidden = false; invite(); };
   $('bInvite').onclick = () => { Net.host(); $('inv').hidden = false; invite(); };
   $('invClose').onclick = () => { $('inv').hidden = true; };
   $('invCopy').onclick = async () => { $('invUrl').select(); try { await navigator.clipboard.writeText($('invUrl').value); $('invCopy').textContent = 'Copied'; } catch { $('invCopy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('invCopy').textContent = 'Copy link'; }, 1500); };
@@ -785,9 +806,9 @@ function welcome() {
   function frame(now, hiddenTick) {
     const real = (now - last) / 1000 || 0, dt = Math.min(together() ? 1.5 : .1, (now - last) / 1000 || 0); last = now; let al = 0;
     if (playing && Net.role === 'guest') { clock += paused ? 0 : dt; if (S.over) Net.follow.acc = 0; else al = Net.follow(S, dt, speed, DT); }
-    else { if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : 0; while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
+    else { if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : attract ? dt : 0; if (attract) showtime(); while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
     if (hiddenTick) return;
-    slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al);
+    if (attract && !playing) drift(real); slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al);
     if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } if (now - noteT > 4000) { noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} lives left`); } $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(`${CREEPS[S.last].n} got through: −${hurtL - S.lives} ${hurtL - S.lives === 1 ? 'life' : 'lives'}`); } lives = S.lives; if (S.over && $('end').hidden && !seen) finish(); }
     else if (S.over) menu();
     if (now - hudT > 120) { hudT = now; hud(); } if (now - saveT > 10000) { saveT = now; autosave(); }
