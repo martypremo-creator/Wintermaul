@@ -186,3 +186,7 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 #askBox input,#askBox textarea{width:100%;font:inherit;font-size:17px;padding:8px 10px;margin-bottom:8px;border-radius:7px;border:2px solid #8aa5a9;background:#f0f5f4;color:#12302e;resize:vertical;user-select:text;-webkit-user-select:text}#askBox .go{display:flex;gap:8px;margin:0}#askGo{flex:1}#lines .wish{box-shadow:inset 3px 0 #ffd86b}
 
 #banner.lv{top:34%}#banner.lv strong{font-size:76px;line-height:1;color:#ffd86b}#banner.lv span{font-size:24px;font-weight:800}#score .hot{color:#ffd86b}#score .hot b{color:#ffd86b;display:inline-block;transform:scale(1.25)}
+
+.ro .opts button{pointer-events:none;opacity:.4}.ro .opts .on2{opacity:1}.ro h3{color:var(--gold,#ffd86b)}
+#chat.lob::before{content:'Chat';display:block;font:800 20px/1.2 "Alegreya Sans",sans-serif;color:var(--gold,#ffd86b);margin:0 0 4px}
+.gcol{display:flex;flex-direction:column}.gcol #mapBox{order:5;margin-top:10px}.gcol #diffBox{order:6}

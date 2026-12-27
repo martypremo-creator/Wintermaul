@@ -10,14 +10,14 @@ const Net = (() => {
   const int = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
   // Names come from the network and end up inside the page, so only plain letters, digits and a few signs survive.
   const clean = v => String(v ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 14);
-  let told = {}, seen = [], busy = false; const card = c => ({ n: c.name || '', f: c.look ? c.look.f : -1, s: c.seat >= 0 ? c.seat : c.look ? c.look.s : -1, r: c.seat >= 0 ? 1 : 0 }); // name, builder, seat, and whether they pressed Ready
+  let told = {}, seen = [], busy = false; const card = c => ({ n: c.name || '', f: c.look ? c.look.f : -1, s: c.seat >= 0 ? c.seat : c.look ? c.look.s : -1, r: c.seat >= 0 ? 1 : 0, old: c.old ? 1 : 0 }); // name, builder, seat, and whether they pressed Ready
   const looks = () => role === 'host' ? conns.map(card) : role === 'guest' && link ? seen : []; // which builder everybody else has picked in the menu
-  let shown = ''; function pick() { const k = [clean(ui.name()), ui.fac(), ui.seat()].join('/'); if (k === shown) return; if (role === 'host') { shown = k; lobby(); } else if (link && link.open) { shown = k; put(link, { t: 'look', slot: ui.seat(), fac: ui.fac(), name: clean(ui.name()) }); } }
+  let shown = ''; function pick() { const k = [clean(ui.name()), ui.fac(), ui.seat(), role === 'host' ? ui.diff() + ui.share() : ''].join('/'); if (k === shown) return; if (role === 'host') { shown = k; lobby(); } else if (link && link.open) { shown = k; put(link, { t: 'look', v: Sim.V, slot: ui.seat(), fac: ui.fac(), name: clean(ui.name()) }); } }
   const names = () => { if (role !== 'host') return told; const n = {}; for (const c of conns) if (c.seat >= 0 && c.name) n[c.seat] = c.name; return n; };
   const why = e => ({ 'peer-unavailable': 'That game is not open any more. Ask your friend for a new link.', 'browser-incompatible': 'This browser cannot connect to other players.', network: 'Lost the matchmaking server. Check your connection.' })[e.type] || 'Could not connect (' + e.type + ').';
 
   // ---- host ----
-  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, b: ui.build, names: { ...names(), [ui.seat()]: clean(ui.name()) }, map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, { ...m, looks: [{ n: clean(ui.name()), f: ui.fac(), s: ui.seat(), r: 1 }, ...conns.filter(d => d !== c).map(card)] })); ui.changed(); }
+  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, b: ui.build, names: { ...names(), [ui.seat()]: clean(ui.name()) }, map: ui.map(), diff: ui.diff(), share: ui.share(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, { ...m, looks: [{ n: clean(ui.name()), f: ui.fac(), s: ui.seat(), r: 1 }, ...conns.filter(d => d !== c).map(card)] })); ui.changed(); }
   function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
   function free(want, c) { const S = ui.playing() && ui.state(), used = new Set([ui.seat(), ...(S ? S.P.filter(p => p.lord != null).map(p => p.id) : []), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].prefer.includes(want) && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
   // The host took a place or changed the map: whoever is in the way moves, into the host's old place if that is free.
@@ -44,8 +44,9 @@ const Net = (() => {
       if (conns.length >= Sim.MAPS[ui.map()].prefer.length - 1) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
-        if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, Sim.FACTIONS.length)) { c.seat = free(m.slot, c); c.fac = m.fac; c.name = clean(m.name); if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take', f: m.fac }); flush(true); conns.forEach(d => d === c && full(d)); ui.say((c.name || Sim.SLOTS[c.seat].n) + ' joined', 0); } else if (c.seat >= 0) ui.say((c.name || 'Your friend') + ' is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
-        else if (m.t === 'look' && int(m.fac, Sim.FACTIONS.length)) { c.look = { n: clean(m.name), f: m.fac, s: int(m.slot, 9) ? m.slot : -1 }; c.name = c.look.n; if (!ui.playing()) { c.fac = m.fac; if (c.seat >= 0 && int(m.slot, 9)) c.seat = free(m.slot, c); } lobby(); } // what a friend is looking at in the menu
+        if ((m.t === 'hello' || m.t === 'look') && m.v !== Sim.V && !(m.v == null && Sim.V === 22)) { /* pages older than 0.0.26 do not say which rules they have: 22 is the last they can be on */ c.seat = -1; c.name = clean(m.name); if (!c.old) { c.old = true; setTimeout(() => { if (!conns.includes(c)) return; put(c, { t: 'chat', who: -1, x: 'This game has been updated. Refresh this page (F5) to play.', by: 'Rimewall' }); ui.say((c.name || 'Your friend') + ' has an older version of the game and has to refresh their page (F5)', 0); }, 5000); } lobby(); } // a page in the menu fetches the new version by itself within seconds, so this waits
+        else if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, Sim.FACTIONS.length)) { c.seat = free(m.slot, c); c.fac = m.fac; c.name = clean(m.name); if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take', f: m.fac }); flush(true); conns.forEach(d => d === c && full(d)); ui.say((c.name || Sim.SLOTS[c.seat].n) + ' joined', 0); } else if (c.seat >= 0) ui.say((c.name || 'Your friend') + ' is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
+        else if (m.t === 'look' && int(m.fac, Sim.FACTIONS.length)) { c.look = { n: clean(m.name), f: m.fac, s: int(m.slot, 9) ? m.slot : -1 }; c.name = c.look.n; if (!ui.playing()) { c.fac = m.fac; const was = c.seat; c.seat = free(int(m.slot, 9) ? m.slot : -1, c); if (was < 0 && c.seat >= 0) ui.say((c.name || 'Your friend') + ' is in as ' + Sim.SLOTS[c.seat].n, 0); } lobby(); } // what a friend is looking at in the menu
         else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'town', 'clean'].includes(m.c.a)) ui.act(c.seat, m.c);
         else if (m.t === 'chat' && typeof m.x === 'string' && m.x.trim()) { const now = Date.now(); c.said = (c.said || []).filter(t => now - t < 5000); if (c.said.length < 8) { c.said.push(now); tell(c.seat, m.x.trim().slice(0, 200), c.name || ''); } }
         else if (m.t === 'ping' && c.in && c.seat >= 0 && Number.isFinite(m.x) && Number.isFinite(m.y)) { const now = Date.now(); c.pung = (c.pung || []).filter(t => now - t < 4000); if (c.pung.length < 6) { c.pung.push(now); point(c.seat, m.x, m.y); } }
@@ -83,7 +84,7 @@ const Net = (() => {
       link.on('data', raw => {
         link.seen = Date.now(); const m = JSON.parse(raw);
         if (m.t === 'lobby') { told = {}; for (const [i, n] of Object.entries(m.names || {})) if (int(+i, 9)) told[i] = clean(n); seen = (Array.isArray(m.looks) ? m.looks : []).filter(l => l && typeof l === 'object').map(l => ({ n: clean(l.n), f: int(l.f, Sim.FACTIONS.length) ? l.f : -1, s: int(l.s, 9) ? l.s : -1, r: l.r ? 1 : 0 })); }
-        if (m.t === 'lobby') m.v === Sim.V || m.b > ui.build ? ui.lobby(m) : fail('You and your friend have different versions of the game. Both of you should reload the page (the menu shows the version), then open the link again.');
+        if (m.t === 'lobby') m.v === Sim.V || m.b > ui.build ? ui.lobby(m) : fail('Your friend has an older version of the game. They have to refresh their page (F5), then this one connects by itself.');
         else if (m.t === 'seat' && int(m.s, 9)) ui.moved(m.s);
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
         else if (m.t === 'chat' && typeof m.x === 'string') ui.heard(Number.isInteger(m.who) ? m.who : -1, m.x.slice(0, 200), clean(m.by));
@@ -110,8 +111,8 @@ const Net = (() => {
   return {
     init(u) { ui = u; }, able, host, join, chat, ping, order, flush, follow, guests, started, lobby, stop,
     clean, pick, claim, get looks() { return looks(); }, get names() { return names(); }, get busy() { return busy; }, get known() { return !!mine(); },
-    hello: (slot, fac, name) => link && put(link, { t: 'hello', slot, fac, name: clean(name) }), send: c => link && put(link, { t: 'order', c }), ask: o => link && put(link, { t: 'ui', ...o }),
-    get role() { return role; }, get ready() { return !!(peer && peer.open); }, get count() { return conns.filter(c => c.seat >= 0).length; }, get waiting() { return conns.length; }, get linked() { return !!(link && link.open); },
+    hello: (slot, fac, name) => link && put(link, { t: 'hello', v: Sim.V, slot, fac, name: clean(name) }), send: c => link && put(link, { t: 'order', c }), ask: o => link && put(link, { t: 'ui', ...o }),
+    get role() { return role; }, get ready() { return !!(peer && peer.open); }, get count() { return conns.filter(c => c.seat >= 0).length; }, get waiting() { return conns.length; }, get choosing() { return conns.filter(c => !c.old && c.seat < 0).length; }, get stale() { return conns.filter(c => c.old).map(c => c.name || 'Your friend'); }, get linked() { return !!(link && link.open); },
     seats: () => conns.filter(c => c.seat >= 0).map(c => c.seat), get target() { return target; },
     get url() { return (location.protocol.startsWith('http') ? location.href.split('#')[0] : SITE) + '#join-' + code; }
   };
