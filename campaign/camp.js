@@ -3,6 +3,17 @@ const Camp = (() => {
   const $ = i => document.getElementById(i), { LIST, PEOPLE } = Holds, F = Sim.FACTIONS, C = Sim.CREEPS, KEY = 'rimewall.lastfire.run';
   const fresh = () => ({ won: {}, seat: [], tries: [], fac: 0, diff: 'normal', at: 0 });
   let run = fresh(); try { run = { ...run, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { } if (!F[run.fac]) run.fac = 0; if (!Sim.DIFF[run.diff]) run.diff = 'normal';
+  // On the game's site there is a way back to it. Anywhere else, a link takes the progress along to the site, in the address.
+  // What comes in that way is rebuilt number by number, because an address can hold anything.
+  const SITE = 'https://martypremo-creator.github.io/Wintermaul/campaign/', home = /\/campaign\/(index\.html)?$/.test(location.pathname), int = (v, max) => Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+  const carry = () => SITE + '#run-' + btoa(JSON.stringify(run)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  try {
+    const m = /^#run-([\w-]+)$/.exec(location.hash); if (m) {
+      const q = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))), r = fresh(); r.fac = int(q.fac, 4) ?? 0; r.at = int(q.at, LIST.length - 1) ?? 0; if (['easy', 'normal', 'hard'].includes(q.diff)) r.diff = q.diff;
+      LIST.forEach((h, i) => { const w = q.won && q.won[i], s = q.seat && int(q.seat[i], 1), n = w && int(w.lives, 99); if (n != null) { r.won[i] = { lives: n, got: {}, diff: ['easy', 'normal', 'hard'].includes(w.diff) ? w.diff : 'normal' }; C.forEach((c, k) => { const g = w.got && int(w.got[k], 99); if (g) r.won[i].got[k] = g; }); if (s != null) r.seat[i] = s; } });
+      if (Object.keys(r.won).length >= Object.keys(run.won).length) { run = r; localStorage.setItem(KEY, JSON.stringify(run)); } history.replaceState(null, '', location.pathname);
+    }
+  } catch { }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(run)); } catch { } };
   // The next hold opens once the one before it is held and its seat on the sled is taken.
   const opened = i => i === 0 || !!run.won[i - 1] && run.seat[i - 1] != null, done = () => !!run.won[5], front = () => { let i = 0; while (i < 5 && opened(i + 1)) i++; return i; };
@@ -47,6 +58,7 @@ const Camp = (() => {
       ${facs()}<div class="diff" role="group" aria-label="Difficulty">${['easy', 'normal', 'hard'].map(k => `<button data-d="${k}" class="${run.diff === k ? 'on' : ''}">${Sim.DIFF[k].name}</button>`).join('')}</div>
       <div class="go">${Camp.kept && Camp.kept() ? '<button class="prime" data-go="resume">Go back to the hold in progress</button>' : ''}<button class="${Camp.kept && Camp.kept() ? '' : 'prime'}" data-go="play">${again ? `Defend ${h.name} again` : `Defend ${h.name}`}</button>${again && opened(sel + 1) ? `<button data-go="next">Go down to ${LIST[sel + 1].name}</button>` : ''}${done() ? '<button data-go="end">Read the ending</button>' : ''}</div>
       ${riders().length ? `<h3>On the sled</h3><ul>${riders().map(p => `<li><b>${p.n}.</b> ${p.d}</li>`).join('')}</ul>` : ''}${w.length && sel < 5 ? `<h3>Waiting at Gray Hold</h3><p>${list(w.map(([k, n]) => one(n, k)))}</p>` : ''}
+      ${home ? '<a class="quiet" href="../">Back to Rimewall</a>' : Object.keys(run.won).length ? `<a class="quiet" href="${carry()}">Carry on with this progress on the Rimewall site</a>` : ''}
       ${Object.keys(run.won).length ? '<button class="quiet" data-go="wipe">Start the campaign over</button>' : ''}</div>`; paint(e); bind(e);
   }
   // After a hold: two people, one seat.
