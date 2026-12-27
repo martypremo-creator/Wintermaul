@@ -9,7 +9,10 @@
   const BUILD = +document.documentElement.dataset.build;
   const NEWS = 'The last upgrade of every tower is now a choice of two. Two sides: the back gates moved into Gray (from level 7), and a kill pays the most in your front. The wait drops to 10 seconds once the field is clear. New builders and woodcutters, and upgrades you can see.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
-  $('fresh').innerHTML = `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
+  // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
+  // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
+  const OLD = { 22: 26, 23: 27 }, KEPT = /\/old\/\d+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
+  $('fresh').innerHTML = KEPT ? `<b>Version ${ver(BUILD)}</b>An older version, kept so that a match in progress can be finished. <a href="../../">Open the current version</a>` : `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
@@ -674,12 +677,12 @@ function welcome() {
   function menu() {
     const was = playing; if (playing) stash(); sendable();
     if (playing && !S.over) { autosave(); }
-    const s = store.get('save' + Sim.V); $('bResume').hidden = !s; opts(); hold = waived = false;
+    const s = store.get('save' + Sim.V); $('bResume').hidden = !s; { const was = KEPT ? null : Object.entries(OLD).find(([v]) => store.get('save' + v)), e = $('bOld'); e.hidden = !was || !!s; if (was) { e.textContent = `Resume your match from version ${ver(was[1])}`; e.onclick = () => { location.href = `old/${was[1]}/`; }; } } opts(); hold = waived = false;
     begin(Sim.create({ map: opt.map, diff: 'easy', demo: 1 }), false); // the empty map: nothing is built or moves until a match starts
     if (was && Net.role === 'host') Net.lobby(); invite();
   }
   function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
-  $('bStart').onclick = () => { if (Net.role !== 'guest' || Net.linked) big(); if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
+  $('bStart').onclick = () => { if (Net.role !== 'guest') for (const v of Object.keys(OLD)) store.set('save' + v, null); if (Net.role !== 'guest' || Net.linked) big(); if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
   $('bResume').onclick = () => { big(); let s = null; try { s = Sim.load(store.get('save' + Sim.V)); } catch { } if (s) { const here = Net.role === 'host' ? Net.seats() : []; s.P.forEach(p => { if (p.human && p.id !== s.me && !here.includes(p.id)) Sim.exec(s, p.id, { a: 'leave' }); }); for (const i of here) if (i !== s.me && !s.P[i].human) Sim.exec(s, i, { a: 'take' }); } s ? (begin(s, true), Net.started(), pause(true, seat)) : toast('That save could not be read'); };
   addEventListener('pagehide', autosave); document.addEventListener('visibilitychange', () => { if (Music.state.ctx) music(); if (document.hidden) { autosave(); if (playing && !S.over && !together()) pause(true); } });
   // What cost the most lives, and what to do about it.
@@ -775,7 +778,7 @@ function welcome() {
     moved(i) { if (playing || !MAPS[opt.map].slots[i]) return; const was = opt.slot; opt.slot = i; opts(); if (was !== i) toast(`Your friend took ${MAPS[opt.map].slots[was]?.n || 'that place'}. You now have ${MAPS[opt.map].slots[i].n}`, 0); },
     full(s, as) { if (as != null) { opt.slot = as; begin(s, true, as); $('joinNote').hidden = true; return; } if (!playing) return; s.fx = S.fx; S = s; },
     sync(p, sp, by) { if (p !== paused || by != null && by !== pauser) pause(p, by); if (sp !== speed) setSpeed(sp); },
-    heard, pinged, build: BUILD, name: () => opt.name, fac: () => opt.fac, lost(m) { const again = playing || room && (room.asked || room.again) ? 1 : 0; if (playing) opt.slot = seat; room = { lost: m, again }; if (playing && !S.over) menu(); invite(); } // again: was in, so goes straight back in
+    heard, pinged, goOld, build: BUILD, name: () => opt.name, fac: () => opt.fac, lost(m) { const again = playing || room && (room.asked || room.again) ? 1 : 0; if (playing) opt.slot = seat; room = { lost: m, again }; if (playing && !S.over) menu(); invite(); } // again: was in, so goes straight back in
   });
 
   let noteT = 0, hurtL = 0, hudT = 0, saveT = 0;

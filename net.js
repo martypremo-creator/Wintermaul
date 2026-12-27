@@ -84,7 +84,7 @@ const Net = (() => {
       link.on('data', raw => {
         link.seen = Date.now(); const m = JSON.parse(raw);
         if (m.t === 'lobby') { told = {}; for (const [i, n] of Object.entries(m.names || {})) if (int(+i, 9)) told[i] = clean(n); seen = (Array.isArray(m.looks) ? m.looks : []).filter(l => l && typeof l === 'object').map(l => ({ n: clean(l.n), f: int(l.f, Sim.FACTIONS.length) ? l.f : -1, s: int(l.s, 9) ? l.s : -1, r: l.r ? 1 : 0 })); }
-        if (m.t === 'lobby') m.v === Sim.V || m.b > ui.build ? ui.lobby(m) : fail('Your friend has an older version of the game. They have to refresh their page (F5), then this one connects by itself.');
+        if (m.t === 'lobby') { if (m.v === Sim.V || m.b > ui.build) ui.lobby(m); else if (!(m.on && ui.goOld(m.b))) fail('Your friend has an older version of the game. They have to refresh their page (F5), then this one connects by itself.'); } /* a friend still in a match on an older version: this page moves to that version's kept copy and joins there */
         else if (m.t === 'seat' && int(m.s, 9)) ui.moved(m.s);
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
         else if (m.t === 'chat' && typeof m.x === 'string') ui.heard(Number.isInteger(m.who) ? m.who : -1, m.x.slice(0, 200), clean(m.by));
