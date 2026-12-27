@@ -7,7 +7,7 @@
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
   const BUILD = +document.documentElement.dataset.build;
-  const NEWS = 'House rules, all on, each with its own switch in the setup: pushback (hold clean levels and the creeps grow tougher), team strikes (two players on one creep crack it), golem graves (towers beside a fallen boss hit harder), boss tricks (roars, golems that break apart, the Winter King and his guard) and heavy fliers. New title screen, a look for every final upgrade, boss bar.';
+  const NEWS = 'House rules: pushback, team strikes, golem graves, boss tricks and heavy fliers. All on, each can be switched off in the setup. Music now has a button here and a ♪ in the top bar.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -204,14 +204,14 @@
       beep(660, .12, 'triangle', .03); setTimeout(() => beep(880 + Math.min(8, f.c) * 40, .2, 'triangle', .035), 110);
       if (S.rules.push && f.p > 0) first('push', 'Pushback: every level held without a leak makes the creeps 2% tougher, up to 30%. Losing lives eases them.');
     },
-    crack(f) { cracks.push({ x: f.x, y: f.y, t: clock, a: f.a }); burst(f.x, f.y, '#fff', 8); beep(1900, .07, 'square', .02, 320); thud(.06, .12, 240); first('strike', 'Team strike: towers of two players hit one creep within 3 seconds, and it cracked for a fifth of its health.'); },
+    crack(f) { cracks.push({ x: f.x, y: f.y, t: clock, a: f.a, w: ++cracked <= 4 }); burst(f.x, f.y, '#fff', 8); beep(1900, .07, 'square', .02, 320); thud(.06, .12, 240); first('strike', 'Team strike: towers of two players hit one creep within 3 seconds, and it cracked for a fifth of its health.'); },
     grave(f) { flares.push({ x: f.x, y: f.y, t: clock + .5, col: '#b9c4c9', big: 1 }); first('grave', 'A golem grave: towers within 2.5 tiles of it hit 25% harder for the rest of the match.'); },
     roar(f) { roars.push({ x: f.x, y: f.y, r: f.r, t: clock }); beep(92, .6, 'sawtooth', .06, 48); thud(.12, .5, 70); if (!calm) shake = Math.max(shake, .35); if (f.n) first('roar', 'The golem roars: the towers beside it stop for a moment.'); },
     guard(f) { roars.push({ x: f.x, y: f.y, r: 3.4, t: clock, col: '#9fe3ff' }); for (const t of [0, 160, 320]) setTimeout(() => beep(196, .5, 'sawtooth', .05, 392), t); first('guard', 'The Winter King calls his guard.'); } };
-  let cracks = [], roars = [];
+  let cracks = [], roars = [], cracked = 0;
   function rules_() { // drawn over the towers: cracks, roars, and sleep over the towers a roar has stopped
     cracks = cracks.filter(k => clock - k.t < .6); roars = roars.filter(k => clock - k.t < .8);
-    for (const k of cracks) { const a = (clock - k.t) / .6, q = P(k.x, k.y), y = q[1] - (k.a ? .55 : .1) * c; g.globalAlpha = 1 - a; for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4 + .3, r0 = c * (.15 + a * .3), r1 = c * (.45 + a * 1.1) * (i % 2 ? .7 : 1); Art.line(g, i % 2 ? '#ffd86b' : '#fff', c * .09 * (1 - a), q[0] + Math.cos(w) * r0, y + Math.sin(w) * r0, q[0] + Math.cos(w) * r1, y + Math.sin(w) * r1); } label('Team strike', q[0], y - c * (.7 + a * .7), '#8a5a00', .42); g.globalAlpha = 1; }
+    for (const k of cracks) { const a = (clock - k.t) / .6, q = P(k.x, k.y), y = q[1] - (k.a ? .55 : .1) * c; g.globalAlpha = 1 - a; for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4 + .3, r0 = c * (.15 + a * .3), r1 = c * (.45 + a * 1.1) * (i % 2 ? .7 : 1); Art.line(g, i % 2 ? '#ffd86b' : '#fff', c * .09 * (1 - a), q[0] + Math.cos(w) * r0, y + Math.sin(w) * r0, q[0] + Math.cos(w) * r1, y + Math.sin(w) * r1); } if (k.w) label('Team strike', q[0], y - c * (.7 + a * .7), '#8a5a00', .42); g.globalAlpha = 1; }
     for (const k of roars) { const a = (clock - k.t) / .8; g.globalAlpha = (1 - a) * .9; ring(k.x, k.y, k.r * Math.min(1, a * 1.6), k.col || '#ff5a55'); ring(k.x, k.y, k.r * Math.min(1, a * 1.6) * .82, '#fff'); g.globalAlpha = (1 - a) * .18; ring(k.x, k.y, k.r * Math.min(1, a * 1.6), null, k.col || '#ff5a55'); g.globalAlpha = 1; }
     for (const t of S.towers) if (t.zz > S.t) { const q = P(t.x, t.y); g.globalAlpha = .55; Art.disc(g, '#1a2a3a', q[0], q[1] - c * .2, c * .5); g.globalAlpha = 1; for (let i = 0; i < 3; i++) { const w = clock * 3 + i * 2.1; Art.disc(g, i ? '#ffd86b' : '#fff', q[0] + Math.cos(w) * c * .32, q[1] - c * .75 + Math.sin(w) * c * .1, c * .07); } }
   }
@@ -264,7 +264,8 @@
     const s = S.towers.find(t => t.id === (sel || (hover && !drag ? towerAt(hover) : 0)));
     if (s) { const T = Sim.typ(S, s); ring(s.x, s.y, T.r + (s.lv - 1) * Sim.REACH, RED, '#d2323a1c'); if (eye && s.lv < Sim.MAXLV) { g.setLineDash([c * .3, c * .2]); ring(s.x, s.y, T.r + s.lv * Sim.REACH, '#2f9e4a'); g.setLineDash([]); } if (T.buff) ring(s.x, s.y, 2.01, '#3f8a50'); }
     drawn++; tracks(); graves(); const items = [], air = antiAir(), top6 = new Set();
-    for (const t of S.towers) items.push([P(t.x, t.y)[1], 0, t]);
+    const off = q => q[0] < -c * 2 || q[1] < -c * 2 || q[0] > cv.width + c * 2 || q[1] > cv.height + c * 3; // nothing off the screen is drawn
+    for (const t of S.towers) { const q = P(t.x, t.y); if (!off(q)) items.push([q[1], 0, t]); }
     for (const k of S.creeps) { const x = k.px + (k.x - k.px) * al, y = k.py + (k.y - k.py) * al, q = P(x, y); items.push([q[1] + (CREEPS[k.k].air ? 1e5 : 0), 1, k, q]); }
     crew.forEach((b, i) => { if (b) { b.i = i; items.push([P(b.x, b.y)[1] + c * .1, 2, b]); } }); for (const b of cutters()) items.push([P(b.x, b.y)[1] + c * .1, 2, b]);
     Sim.BASES.forEach((b, i) => { if (b) items.push([P(b[0], b[1])[1] + c * 1.7, 3, i, P(b[0] + 1, b[1] + 1)]); });
@@ -290,14 +291,14 @@
         g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (o.gv) { Art.poly(g, '#5b4312', .34, .2, .42, .08, .5, .2, .42, .32); Art.poly(g, '#ffd86b', .36, .2, .42, .11, .48, .2, .42, .29); } if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + i, fcol(F, o.k), 0); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
-        Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
+        if (off(q)) continue; Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
         g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if (o.sz) g.scale(o.sz, o.sz); if ((o.x - o.px) < -.001) g.scale(-1, 1); if (!calm && !f.air) g.rotate(beat * .07); const hit = Math.max(0, 1 - (clock - v.t) / .14); if (hit) g.scale(1 + hit * .12, 1 - hit * .12); { const im = walker(o.k, clock + o.id * .37), z = 1 / (c * .82); g.scale(z, z); g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit) { g.globalAlpha = hit * .55; Art.disc(g, '#fff', q[0], q[1] - (lift + hop + .08) * c, c * .26 * z); g.globalAlpha = 1; } if (f.air && !calm && clock - v.t < .32) { const s = (clock - v.t) / .32, w = o.id * 1.7 + Math.floor(v.t * 9), fx_ = q[0] + Math.cos(w) * c * .28, fy = q[1] - (lift + hop + .1) * c + Math.sin(w) * c * .2; g.globalAlpha = (1 - s) * .8; Art.disc(g, '#39464d', fx_, fy, c * (.1 + s * .2)); Art.disc(g, '#ffd27a', fx_, fy, c * .09 * (1 - s)); g.globalAlpha = 1; }
         const top = q[1] - (lift + .48 * z) * c, bw = c * .62 * Math.min(1.5, z);
         if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
         if (o.hp < o.mx) { g.fillStyle = '#16302f'; g.fillRect(q[0] - bw / 2 - 1, top - c * .05 - 1, bw + 2, c * .1 + 2); g.fillStyle = o.hp > o.mx * .4 ? '#6fbf5a' : RED; g.fillRect(q[0] - bw / 2, top - c * .05, bw * Math.max(0, o.hp / o.mx), c * .1); }
       }
     }
-    fallen(); gates(); flare(); levelUps(); surge(); rules_();
+    fallen(); gates(); flare(); levelUps(); surge(); rules_(); if (rockets.length) fireworks();
     for (const h of S.shots) { const q = P(h.x, h.y), F = S.P[h.o].fac, T = FACTIONS[F].towers[h.k], big = top6.has(h.t) ? 1.7 : 1, z = c * (T.splash ? .13 : .075) * big, y = q[1] - c * .2; if (T.am && !calm) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1, dx = (e[0] - q[0]) / l, dy = (e[1] - q[1]) / l; g.globalAlpha = .3; Art.line(g, '#ffb347', z * 1.5, q[0] - dx * c * .8, y - dy * c * .8, q[0], y); g.globalAlpha = .9; Art.line(g, '#fff3b0', z * .55, q[0] - dx * c * .8, y - dy * c * .8, q[0], y); g.globalAlpha = 1; } if (big > 1) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1; g.globalAlpha = .55; Art.line(g, elCol(F, h.k), z * 1.3, q[0] - (e[0] - q[0]) / l * c * .7, y - (e[1] - q[1]) / l * c * .7, q[0], y); g.globalAlpha = 1; } Art.disc(g, '#ffffffb0', q[0], y, z * 1.33); Art.disc(g, elCol(F, h.k), q[0], y, z); }
     for (const f of S.fx) {
       if (EVENT[f.f] && !once.has(f)) { once.add(f); if (playing) EVENT[f.f](f); }
@@ -677,9 +678,9 @@ function welcome() {
   Music.first(Math.floor(Math.random() * 99)); Music.onsong(n => { $('song').textContent = 'Now playing: ' + n; if (playing) toast('♪ ' + n, 0); });
   const breeze = () => Music.wind(opt.sound && !document.hidden ? .35 + Math.min(1, sky[3]) * .65 : 0);
   $('bSound').onclick = () => { opt.sound = !opt.sound; breeze(); $('bSound').setAttribute('aria-pressed', opt.sound); keep(); };
-  const music = () => { $('bMusic').setAttribute('aria-pressed', opt.music); Music.set(opt.music && !document.hidden); breeze(); };
-  $('bMusic').onclick = e => { e.stopPropagation(); opt.music = !opt.music; music(); keep(); };
-  addEventListener('pointerdown', e => { if (!Music.state.on && opt.music && !e.target.closest('#bMusic')) music(); });
+  const music = () => { $('bMusic').setAttribute('aria-pressed', opt.music); $('bNote').setAttribute('aria-pressed', opt.music); $('bTune').textContent = `Music: ${opt.music ? 'on' : 'off'}`; Music.set(opt.music && !document.hidden); breeze(); };
+  $('bMusic').onclick = $('bNote').onclick = $('bTune').onclick = e => { e.stopPropagation(); opt.music = !opt.music; music(); keep(); };
+  addEventListener('pointerdown', e => { if (!Music.state.on && opt.music && !e.target.closest('#bMusic,#bNote,#bTune')) music(); });
   addEventListener('click', e => { if (opt.music && Music.state.ctx !== 'running') music(); });
   const toggles = () => { $('bPath').setAttribute('aria-pressed', opt.path); $('bTeam').setAttribute('aria-pressed', opt.team); $('team').hidden = $('meter').hidden = !opt.team; if (opt.team) putMeter(); };
   const motion = () => $('bCalm').setAttribute('aria-pressed', !calm); $('bCalm').onclick = () => { calm = opt.calm = !calm; motion(); keep(); }; motion();
@@ -728,7 +729,7 @@ function welcome() {
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}" title="${f.blurb}"><canvas></canvas><b>${f.name}<em></em></b><span>${f.towers.slice(1).map(t => t.role).join(', ')}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (Net.role === 'guest' && b.closest('.ro')) return; if (d.m) { if (b.closest('#side3')) gated = byHand = true; else chose = true; pickMap(d.m === 'thirds' && b.closest('#maps') && lobbied() && !byHand ? 'thirdsPlus' : d.m); return; } if (d.h) { opt.share = +d.h; opts(); return; } if (d.r) { if (Net.role === 'guest') return; opt.rules[d.r] = opt.rules[d.r] ? 0 : 1; ruleAt = d.r; opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.f) opt.fac = +d.f; if (d.p) { const was = opt.slot; opt.slot = +d.p; Net.claim(was); } if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { said = new Set(); cracks = []; roars = []; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
+  function begin(s, play, as) { said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
   // A match does not begin while a friend is still choosing. The host can press Play to go ahead anyway.
   let hold = false, waived = false;
   // The title screen: a battle between computers plays behind three buttons. The setup opens on a click or when a friend is
@@ -776,13 +777,35 @@ function welcome() {
   // Put the score away and look over the final board. The button in the header brings it back.
   function showMap() { $('end').hidden = true; seen = true; $('bScore').hidden = false; whole(); }
   $('bScore').onclick = () => { $('end').hidden = false; };
-  let seen = false;
+  let seen = false, endT = 0, rockets = [], duskT = 0;
+  // Fireworks in the players' colors, sized to the screen and not to the zoom.
+  function fireworks() {
+    rockets = rockets.filter(k => clock - k.t < 1.9); if (!rockets.length) return; const end = Math.max(...rockets.map(k => k.t)) + 1.9;
+    g.fillStyle = '#061018'; g.globalAlpha = .55 * Math.min(1, (clock - duskT) / .5, (end - clock) / .5); g.fillRect(0, 0, cv.width, cv.height); g.lineCap = 'round'; // night falls for a moment, so the colors carry
+    for (const k of rockets) { const a = clock - k.t;
+      if (a < .38) { const p = a / .38, y = cv.height - (cv.height - k.y) * (1 - (1 - p) * (1 - p)); g.globalAlpha = .9; Art.line(g, '#fff', 3, k.x, y, k.x, y + 26 * (1 - p) + 6); continue; }
+      const p = (a - .38) / 1.52, e = 1 - Math.pow(1 - p, 3), fade = 1 - p * p;
+      for (let i = 0; i < 34; i++) { const an = i / 34 * 6.283 + k.r, d = k.r * (i % 2 ? 1 : .62) * e, x = k.x + Math.cos(an) * d, y = k.y + Math.sin(an) * d + p * p * k.r * .45, x0 = k.x + Math.cos(an) * d * .82, y0 = k.y + Math.sin(an) * d * .82 + p * p * k.r * .36; g.globalAlpha = fade * .35; Art.line(g, k.col, 9 * fade + 2, x0, y0, x, y); g.globalAlpha = fade; Art.line(g, i % 3 ? k.col : '#fff', 3.6 * fade + 1, x0, y0, x, y); }
+      if (p < .12) { g.globalAlpha = 1 - p / .12; Art.disc(g, '#fff', k.x, k.y, k.r * .3); }
+    } g.globalAlpha = 1; g.lineCap = 'butt';
+  }
+  // The last creep falls, or the last life goes: the map gets its moment before the report covers it.
+  function curtain() {
+    const won = S.over.win, e = $('rise'), st = $('stage'); whole(); sel = 0; pick = -1; clearTimeout(riseT);
+    e.innerHTML = won ? `<small>All ${Sim.LEVELS} levels</small><strong>The wall held</strong><span>${S.lives} ${S.lives === 1 ? 'life' : 'lives'} left · ${mmss(S.t)}</span>` : `<small>Level ${S.level}</small><strong>The wall fell</strong><span>${CREEPS[S.last] ? CREEPS[S.last].n + ' broke through' : ''}</span>`;
+    e.style.setProperty('--c', won ? '#ffd86b' : '#d2323a'); e.className = ''; void e.offsetWidth; e.className = 'on'; riseT = setTimeout(() => { e.className = ''; }, 4300);
+    if (!won) { st.classList.add('lost'); thud(.3, 1.6, 70); beep(196, 1.8, 'sawtooth', .05, 49); setTimeout(() => beep(147, 2, 'triangle', .06, 55), 500); return; }
+    duskT = clock; crew.forEach(b => { if (b) b.cheer = 5; }); if (!calm) { st.classList.remove('cine'); void st.offsetWidth; st.classList.add('cine'); }
+    const cols = sides().map(p => tint(p.id));
+    for (let i = 0; i < (calm ? 5 : 20); i++) setTimeout(() => { if (!S.over) return; const col = cols[i % cols.length]; rockets.push({ x: cv.width * (.1 + Math.random() * .8), y: cv.height * (.14 + Math.random() * .42), t: clock, col, r: cv.height * (.13 + Math.random() * .1) }); setTimeout(() => thud(.07, .25, 320), 380); beep(1500 + Math.random() * 600, .25, 'sine', .02, 500); }, 200 + i * 190 + Math.random() * 120);
+    thud(.25, 1.2, 110); [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .3, 'triangle', .07), j * 140)); setTimeout(() => [523, 659, 784, 1047, 1319].forEach(f => beep(f, 2.2, 'triangle', .045)), 620);
+  }
   // Every job gets its credit, not only the front line's.
   const medals = p => [['dealt', 'Most damage'], ['kills', 'Most kills'], ['saves', 'Goalie']].filter(([k]) => p[k] > 0 && p[k] === Math.max(...sides().map(q => q[k]))).map(([, n]) => `<i class="medal">${n}</i>`).join('');
   function finish() { $('bScore').hidden = true;
     const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();
     e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.LEVELS} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${report()}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td><b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`;
-    e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; } beep(won ? 440 : 220, .7, 'triangle', .08, won ? 880 : 90);
+    e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; }
   }
 
   // ---- sending a playtest: a public issue on GitHub, filled in here and submitted by the player ----
@@ -867,10 +890,10 @@ function welcome() {
   function frame(now, hiddenTick) {
     const real = (now - last) / 1000 || 0, dt = Math.min(together() ? 1.5 : .1, (now - last) / 1000 || 0); last = now; let al = 0;
     if (playing && Net.role === 'guest') { clock += paused ? 0 : dt; if (S.over) Net.follow.acc = 0; else al = Net.follow(S, dt, speed, DT); }
-    else { if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : attract ? dt : 0; if (attract) showtime(); while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
+    else { if (S.over && !paused) clock += dt; if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : attract ? dt : 0; if (attract) showtime(); while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
     if (hiddenTick) return;
     if (attract && !playing) drift(real); slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al);
-    if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } if (now - noteT > 4000) { noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} lives left`); } $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(`${CREEPS[S.last].n} got through: −${hurtL - S.lives} ${hurtL - S.lives === 1 ? 'life' : 'lives'}`); } lives = S.lives; if (S.over && $('end').hidden && !seen) finish(); }
+    if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } if (now - noteT > 4000) { noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} lives left`); } $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(`${CREEPS[S.last].n} got through: −${hurtL - S.lives} ${hurtL - S.lives === 1 ? 'life' : 'lives'}`); } lives = S.lives; if (S.over && $('end').hidden && !seen) { if (!endT) { endT = now; curtain(); } else if (now - endT > (S.over.win ? 4400 : 3400)) finish(); } }
     else if (S.over) menu();
     if (now - hudT > 120) { hudT = now; hud(); } if (now - saveT > 10000) { saveT = now; autosave(); }
     requestAnimationFrame(t => frame(t));

@@ -56,7 +56,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,
 #purse.short{animation:short .5s}@keyframes short{0%,60%{background:var(--red)}30%,100%{background:var(--deep)}}
 #callR{color:#ff9b97;font-weight:700;font-size:13px}#score .low b{color:#ff8d8a}#score b{font-size:26px}
 nav button{white-space:nowrap}
-@media(max-width:1240px){header{gap:12px;padding:6px 10px}nav{gap:4px}nav button{padding:4px 7px}#score{gap:9px}#score .tm{display:none}h1{font-size:28px}}
+@media(max-width:1500px){header{gap:12px;padding:6px 10px}nav{gap:4px}nav button{padding:4px 7px}#score{gap:9px}h1{font-size:28px}}@media(max-width:1240px){#score .tm{display:none}}
 @media(max-width:1090px){h1{display:none}nav button{padding:4px 5px;font-size:15px}}
 @media(max-width:980px){
   #team{width:110px}#meter{width:196px;font-size:14px}#banner{top:32%}#banner strong{font-size:34px}#chat{bottom:auto;top:46%}
@@ -242,3 +242,6 @@ body.attract #boss{display:none}
 @media(prefers-reduced-motion:reduce){#held.on{animation:none;opacity:1}}
 #banner.lv.boss em{font-style:normal;font-weight:800;font-size:22px;color:#ffd86b;margin-top:4px}
 body.attract #held{display:none}
+#bNote{min-width:40px;font-size:20px;padding:0 8px}
+nav{flex:none;margin-left:auto}nav button{flex:none}#next{min-width:0;flex-shrink:1}#next b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage.lost canvas{filter:grayscale(.85) brightness(.75);transition:filter 2.6s}
