@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 26, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 27, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -46,11 +46,11 @@ const Sim = (() => {
     { n: 'Frost rats', sp: 1.9, c: 9, hp: .8, weak: ['fire', 'poison'], res: [], d: 'A big, weak swarm' },
     { n: 'Snow wolves', sp: 2.7, c: 6, hp: .75, weak: ['storm', 'fire'], res: ['frost'], d: 'Very fast' },
     { n: 'Raiders', sp: 1.6, c: 6, hp: 1, weak: ['poison', 'frost'], res: [], d: 'Sturdy' },
-    { n: 'Ice bats', sp: 1.8, c: 6, hp: .34, air: 1, weak: ['storm', 'fire'], res: ['frost'], d: 'Fly straight to the town, over everything' },
+    { n: 'Ice bats', sp: 1.8, c: 6, hp: .42, air: 1, weak: ['storm', 'fire'], res: ['frost'], d: 'Fly over everything, from opening to opening' },
     { n: 'Brutes', sp: 1.35, c: 4, hp: .85, weak: ['storm', 'shadow'], res: ['sharp'], d: 'Plated in iron' },
     { n: 'Shades', sp: 2, c: 5, hp: .85, free: 1, weak: ['fire', 'storm'], res: ['shadow'], d: 'Cannot be slowed or frozen for long' },
     { n: 'Bone shamans', sp: 1.5, c: 5, hp: .9, heal: 1, weak: ['shadow', 'fire'], res: ['poison'], d: 'Heal each other. More of them do not heal faster' },
-    { n: 'Wyverns', sp: 1.6, c: 3, hp: .34, air: 1, weak: ['frost', 'sharp'], res: ['fire'], d: 'Tough fliers' },
+    { n: 'Wyverns', sp: 1.6, c: 3, hp: .42, air: 1, weak: ['frost', 'sharp'], res: ['fire'], d: 'Tough fliers' },
     { n: 'Stone golem', sp: 1.1, c: 1, hp: 1.6, life: 3, boss: 1, weak: ['storm', 'frost'], res: ['sharp', 'poison'], d: 'Boss, one at every gate. Costs 3 lives' },
     { n: 'The Winter King', sp: 1, c: 1, hp: 1.4, life: 6, boss: 1, weak: ['fire', 'shadow'], res: ['frost'], d: 'Last boss, one at every gate. Costs 6 lives' }];
   // How well a damage type works on a creep: 1.5, 1 or .5. T.pierce towers are never resisted.
@@ -147,8 +147,13 @@ const Sim = (() => {
     BASES = SLOTS.map((s, i) => M.group && !M.group.some(q => q[0] === i) ? null : [s.x + s.w / 2 > W * .6 ? s.x + s.w + 1 : s.x - 4, s.y + (s.y === 1 ? 4 : 8)]);
     // Every opening once, as a middle point: tiles that touch belong together.
     const left = DOORS.map(d => [...d]), gaps = []; while (left.length) { const q = [left.pop()]; for (const [x, y] of q) for (let i = left.length; i--;) if (Math.abs(left[i][0] - x) + Math.abs(left[i][1] - y) < 2) q.push(...left.splice(i, 1)); gaps.push({ q, c: [0, 1].map(k => q.reduce((a, d) => a + d[k], 0) / q.length) }); }
-    // Fliers fly: one straight line from their gate to the town, over walls, trees and everything built. A lane is the stops after the gate.
-    LANES = M.lanes ||= M.paths.map(() => [EXIT]);
+    // Fliers fly over walls, trees and everything built, but through the same openings as the creeps on the ground, in the same order:
+    // from their gate straight to the middle of each opening on the way, then to the town. A lane is the stops after the gate.
+    LANES = M.lanes ||= M.paths.map(([n, side]) => {
+      const bare = new Array(W * H).fill(0), D = flow(bare, side), lane = [], seen = new Set(); let [x, y] = [SPAWNS[n].x, SPAWNS[n].y];
+      for (let i = 0; i < W * H && (x !== EXIT[0] || y !== EXIT[1]); i++) { const k = gaps.findIndex(g => g.q.some(d => d[0] === x && d[1] === y)); if (k >= 0 && !seen.has(k)) { seen.add(k); lane.push(gaps[k].c); } [x, y] = next(D, bare, x, y); }
+      return [...lane, EXIT];
+    });
     PLANS = M.plans ||= SLOTS.map((s, i) => { const own = planFor(s, i); const k = Array.isArray(M.home) ? M.home[i] : M.home ?? 24; return M.halves?.[i] ? [...own.slice(0, k), ...planFor(M.halves[i], i + SLOTS.length), ...own.slice(k)] : own; }); // a few walls at home, then the shared room, where every tower meets both sides
   }
 
