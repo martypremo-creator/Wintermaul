@@ -107,9 +107,11 @@ const Sim = (() => {
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, nine } = MAPS; delete MAPS.duo; delete MAPS.nine;
   MAPS.nine = nine; MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. A computer plays any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  // The same, shared out in rows. The bottom one sees the fewest creeps, so it is paid more.
+  MAPS.rows = { ...MAPS.thirds, of: 'thirds', name: 'Three zones each, in rows', d: 'The nine-player map divided by three, in rows. Each player runs a whole row, from side to side. A computer plays any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
   MAPS.duo = duo; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
-  for (const id of ['nine', 'thirds']) {
+  for (const id of ['nine', 'thirds', 'rows']) {
     const m = MAPS[id], side = [{ s: 3, x: 0, y: 18, from: 5, pack: .7 }, { s: 5, x: 62, y: 18, from: 5, pack: .7 }], low = [{ s: 6, x: 0, y: 30, from: 7, pack: .4 }, { s: 8, x: 62, y: 30, from: 7, pack: .4 }];
     m.plus = id + 'Plus'; m.plus2 = id + 'All'; MAPS[m.plus] = { ...m, base: id, hp: Math.round(m.hp * 1.3), spawns: [...m.spawns, ...side], paths: [...m.paths, [3, 0], [4, 1]] };
     MAPS[m.plus2] = { ...m, base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
@@ -239,7 +241,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
 
   // A computer's area can be bought. Its gold, towers and income then belong to the buyer, its "lord".
   const owner = (S, i) => S.P[i].lord ?? i, purse = (S, i) => S.P[owner(S, i)];
-  // A computer plays every column no person picked. Only if the host asked for it (o.share), two people on a map of three columns
+  // A computer plays every column no person picked. Only if the host asked for it (o.share), two people on a map of three columns or rows
   // get the third one together instead: both build in it, and what it earns is split.
   // S.both holds its areas and the two players, or null. runs: whether player p may build, upgrade and sell in area i.
   const common = (S, i) => !!S.both && S.both.g.includes(i);

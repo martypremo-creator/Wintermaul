@@ -165,3 +165,5 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 @media(max-width:620px){#open .cue{font-size:54px}#open .team div{min-width:120px}#crowd{grid-auto-flow:row}#crowd b{font-size:20px}}
 @media(max-height:620px){#open canvas{width:64px;height:64px}#open .cue{font-size:52px}}
 #open:not([hidden])~#coach{display:none}#menu .go{bottom:-16px}#lobby{bottom:70px}#chat.lob #lines{height:auto;min-height:30px;max-height:88px}
+#chat.lob.ask #say{border:2px solid #ffd86b}#chat.lob.ask #say::placeholder{color:#ffd86b;font-weight:700}
+#split h3{margin:8px 0 4px}#split .opts button{font-size:15px;padding:4px 8px}#slots.rows{grid-template-columns:1fr}#slots.rows button{min-height:40px}#slots.rows br{display:none}
