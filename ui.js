@@ -7,7 +7,7 @@
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
   const BUILD = +document.documentElement.dataset.build;
-  const NEWS = 'House rules: pushback, team strikes, golem graves, boss tricks and heavy fliers. All on, each can be switched off in the setup. Music now has a button here and a ♪ in the top bar.';
+  const NEWS = 'House rules: pushback, team strikes, golem graves, boss tricks and heavy fliers. All on, each can be switched off in the setup. Music has a button here and a ♪ in the top bar.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -678,7 +678,8 @@ function welcome() {
   Music.first(Math.floor(Math.random() * 99)); Music.onsong(n => { $('song').textContent = 'Now playing: ' + n; if (playing) toast('♪ ' + n, 0); });
   const breeze = () => Music.wind(opt.sound && !document.hidden ? .35 + Math.min(1, sky[3]) * .65 : 0);
   $('bSound').onclick = () => { opt.sound = !opt.sound; breeze(); $('bSound').setAttribute('aria-pressed', opt.sound); keep(); };
-  const music = () => { $('bMusic').setAttribute('aria-pressed', opt.music); $('bNote').setAttribute('aria-pressed', opt.music); $('bTune').textContent = `Music: ${opt.music ? 'on' : 'off'}`; Music.set(opt.music && !document.hidden); breeze(); };
+  const tune = () => { $('bMusic').setAttribute('aria-pressed', opt.music); $('bNote').setAttribute('aria-pressed', opt.music); $('bTune').textContent = `Music: ${opt.music ? 'on' : 'off'}`; }; tune(); // the buttons say what is saved, from the first moment
+  const music = () => { tune(); Music.set(opt.music && !document.hidden); breeze(); };
   $('bMusic').onclick = $('bNote').onclick = $('bTune').onclick = e => { e.stopPropagation(); opt.music = !opt.music; music(); keep(); };
   addEventListener('pointerdown', e => { if (!Music.state.on && opt.music && !e.target.closest('#bMusic,#bNote,#bTune')) music(); });
   addEventListener('click', e => { if (opt.music && Music.state.ctx !== 'running') music(); });
