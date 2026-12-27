@@ -35,11 +35,11 @@ const Net = (() => {
       if (conns.length >= Sim.MAPS[ui.map()].prefer.length - 1) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
-        if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, 4)) { c.seat = free(m.slot, c); c.fac = m.fac; c.name = clean(m.name); if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take', f: m.fac }); flush(true); conns.forEach(d => d === c && full(d)); ui.say((c.name || Sim.SLOTS[c.seat].n) + ' joined', 0); } else if (c.seat >= 0) ui.say((c.name || 'Your friend') + ' is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
+        if (m.t === 'hello' && int(m.slot, 9) && int(m.fac, Sim.FACTIONS.length)) { c.seat = free(m.slot, c); c.fac = m.fac; c.name = clean(m.name); if (ui.playing() && c.seat >= 0) { ui.act(c.seat, { a: 'take', f: m.fac }); flush(true); conns.forEach(d => d === c && full(d)); ui.say((c.name || Sim.SLOTS[c.seat].n) + ' joined', 0); } else if (c.seat >= 0) ui.say((c.name || 'Your friend') + ' is ready as ' + Sim.SLOTS[c.seat].n, 0); lobby(); }
         else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'town', 'clean'].includes(m.c.a)) ui.act(c.seat, m.c);
         else if (m.t === 'chat' && typeof m.x === 'string' && m.x.trim()) { const now = Date.now(); c.said = (c.said || []).filter(t => now - t < 5000); if (c.said.length < 8) { c.said.push(now); tell(c.seat, m.x.trim().slice(0, 200)); } }
         else if (m.t === 'ping' && c.in && c.seat >= 0 && Number.isFinite(m.x) && Number.isFinite(m.y)) { const now = Date.now(); c.pung = (c.pung || []).filter(t => now - t < 4000); if (c.pung.length < 6) { c.pung.push(now); point(c.seat, m.x, m.y); } }
-        else if (m.t === 'ui' && c.in) { if (typeof m.p === 'boolean') ui.pause(m.p); if ([1, 2, 3].includes(m.sp)) ui.setSpeed(m.sp); }
+        else if (m.t === 'ui' && c.in) { if (typeof m.p === 'boolean') ui.pause(m.p, c.seat); if ([1, 2, 3].includes(m.sp)) ui.setSpeed(m.sp); }
       });
       const gone = () => { if (!conns.includes(c)) return; conns.splice(conns.indexOf(c), 1); if (c.seat >= 0 && c.in && ui.playing()) { ui.act(c.seat, { a: 'leave' }); ui.say(Sim.SLOTS[c.seat].n + ' left. Click ' + Sim.SLOTS[c.seat].n + ' in the meter to take over for free, or the computer starts building there in a moment.'); } lobby(); };
       c.gone = gone; c.on('close', gone); c.on('error', gone);
@@ -57,7 +57,7 @@ const Net = (() => {
   function flush(now) {
     if (role !== 'host' || !conns.some(c => c.in)) { log = []; return; }
     const t = performance.now(), S = ui.state(); if (!now && t - sent < 50 && !log.length) return; sent = t;
-    all({ t: 'go', n: S.n, c: log, p: ui.paused(), sp: ui.speed() }); log = [];
+    all({ t: 'go', n: S.n, c: log, p: ui.paused(), pb: ui.pauser(), sp: ui.speed() }); log = [];
     if (S.n - lastFull >= FULL || S.n < lastFull) { lastFull = S.n; all({ t: 'full', s: Sim.save(S), p: ui.paused(), sp: ui.speed() }); }
   }
   // Seats of friends who are ready when the host starts a new match.
@@ -77,7 +77,7 @@ const Net = (() => {
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
         else if (m.t === 'chat' && typeof m.x === 'string') ui.heard(Number.isInteger(m.who) ? m.who : -1, m.x.slice(0, 200));
         else if (m.t === 'ping' && int(m.who, 9) && Number.isFinite(m.x) && Number.isFinite(m.y)) ui.pinged(m.who, m.x, m.y);
-        else if (m.t === 'go') { target = Math.max(target, m.n); orders.push(...m.c); ui.sync(m.p, m.sp); }
+        else if (m.t === 'go') { target = Math.max(target, m.n); orders.push(...m.c); ui.sync(m.p, m.sp, m.pb); }
       });
       link.on('close', () => fail('The connection to your friend closed.')); link.on('iceStateChanged', s => { if (s === 'failed') fail('The connection to your friend dropped.'); }); });
   }

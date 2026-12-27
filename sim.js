@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 18, MAXLV = 6, LEVELS = 50, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 19, MAXLV = 6, LEVELS = 50, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -31,7 +31,14 @@ const Sim = (() => {
       { n: 'Root snare', role: 'Slows one', el: 'poison', cost: 35, dmg: 8, cd: .8, r: 2.8, fx: 'bolt', air: 0, slow: .55, st: 1.6, spread: 1, d: 'Venomous roots that slow one ground creep by 55%.' },
       { n: 'Storm totem', role: 'Zaps four', el: 'storm', cost: 60, dmg: 24, cd: 1.5, r: 3, fx: 'chain', air: 1, multi: 4, d: 'Lightning that jumps to four creeps.' },
       { n: 'Hornet hive', role: 'Kills fliers', el: 'poison', cost: 50, dmg: 7, cd: 1, r: 3.8, fx: 'bolt', air: 1, am: 2.5, multi: 3, d: 'Three hornets at once. Deadly to fliers.' },
-      { n: 'Elder oak', role: 'Boosts neighbors', el: 'sharp', cost: 200, dmg: 112, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .25, d: 'Towers within 2 tiles deal 25% more.' }] }];
+      { n: 'Elder oak', role: 'Boosts neighbors', el: 'sharp', cost: 200, dmg: 112, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .25, d: 'Towers within 2 tiles deal 25% more.' }] },
+    // pays: gold a level, by tower level. most: how many one player may own. ramp: share added per hit on the same creep, up to rampMax.
+    { id: 'brass', name: 'Brassworks', blurb: 'Machines and money. Presses that mint gold, and an arc that burns hotter the longer it holds.', towers: [
+      { n: 'Nail gun', role: 'Cheap wall', el: 'sharp', cost: 10, dmg: 8, cd: 1, r: 2.6, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler.' },
+      { n: 'Coin press', role: 'Makes gold', el: 'sharp', cost: 60, dmg: 0, cd: 1, r: 1, fx: 'none', air: 0, pays: [0, 6, 11, 19, 32, 52, 80], most: 4, d: 'Does not shoot. Pays you gold every time a level starts. You can own four.' },
+      { n: 'Arc welder', role: 'Melts one', el: 'storm', cost: 60, dmg: 9, cd: .4, r: 2.6, fx: 'beam', air: 1, ramp: .12, rampMax: 2, d: 'Holds its arc on one creep. Every hit is stronger than the last, up to three times the damage. Made for bosses.' },
+      { n: 'Harpoon gun', role: 'Kills fliers', el: 'sharp', cost: 50, dmg: 12, cd: 1, r: 4, fx: 'bolt', air: 1, am: 3, slow: .3, st: 1.5, d: 'Triple damage to fliers, and its rope slows what it hits by 30%.' },
+      { n: 'Thunder engine', role: 'Zaps six', el: 'storm', cost: 200, dmg: 92, cd: 1.6, r: 3.3, fx: 'chain', air: 1, multi: 6, d: 'A great bolt that jumps through six creeps.' }] }];
 
   const CREEPS = [
     { n: 'Frost rats', sp: 1.9, c: 9, hp: .8, weak: ['fire', 'poison'], res: [], d: 'A big, weak swarm' },
@@ -134,8 +141,8 @@ const Sim = (() => {
   // One upgrade raises everything: another woodcutter, more gold a load, and more damage for every tower its owner has. That last part
   // costs more for a player who runs more areas (each). load: gold a trip. dmg: share on top. A trip takes TRIP steps.
   const TRIP = 340, BASE = [
-    { n: 'Camp', load: 3, dmg: 0 }, { n: 'Longhouse', cost: 130, each: 80, load: 6, dmg: .1 }, { n: 'Town hall', cost: 220, each: 140, load: 8, dmg: .2 },
-    { n: 'Keep', cost: 350, each: 230, load: 11, dmg: .3 }, { n: 'Castle', cost: 540, each: 350, load: 15, dmg: .4 }, { n: 'Citadel', cost: 800, each: 520, load: 20, dmg: .5 }];
+    { n: 'Camp', load: 3, dmg: 0 }, { n: 'Longhouse', cost: 130, each: 80, load: 6, dmg: .12 }, { n: 'Town hall', cost: 220, each: 140, load: 8, dmg: .26 },
+    { n: 'Keep', cost: 350, each: 230, load: 11, dmg: .42 }, { n: 'Castle', cost: 540, each: 350, load: 15, dmg: .62 }, { n: 'Citadel', cost: 800, each: 520, load: 20, dmg: .9 }];
   const areas = (S, i) => S.P.filter(p => owner(S, p.id) === i).length;
   // How far along its trip woodcutter j of area i is, from 0 to 1. Home, and paid, at 0.
   const trip = (S, i, j) => (S.n + j * 57 + i * 13) % TRIP / TRIP;
@@ -292,7 +299,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   }
   function build(S, p, k, x, y) {
     const T = FACTIONS[p.fac].towers[k];
-    if (p.gold < T.cost) return 'Not enough gold';
+    if (p.gold < T.cost) return 'Not enough gold'; if (T.most && S.towers.filter(t => t.o === p.id && t.k === k).length >= T.most) return `You can own ${T.most} of these`;
     const e = why(S, p, x, y); if (e) return e;
     const t = { id: S.nid++, o: p.id, x, y, k, lv: 1, cd: 1.2, md: 0, spent: T.cost, dealt: 0, b: 0 };
     p.gold -= T.cost; p.worth += T.cost; S.towers.push(t); S.grid[y * W + x] = t.id; refresh(S); return '';
@@ -328,6 +335,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.rush = early && (S.creeps.length || S.queue.length) ? S.rush + 1 : Math.max(0, S.rush - 1);
     S.level++; S.next = GAP;
     for (const p of S.P) pay(S, p.id, extra(p.id, S.level) + 10 + 2 * S.level + Math.round(early * (.3 + S.level * .04)));
+    for (const t of S.towers) { const T = typ(S, t); if (T.pays) { const n = T.pays[t.lv]; pay(S, t.o, n); fx(S, { f: 'wood', x: t.x, y: t.y, o: owner(S, t.o), g: n, l: 1.1, m: 1.1 }); } }
     const w = levelInfo(S, S.level), hp = w.hp * (1 + RUSH * S.rush);
     w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85), i, k: w.k, hp, g: w.gold }); });
   }
@@ -351,6 +359,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const fx = (S, f) => { if (S.fx.length < 160) S.fx.push(f); };
   function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
   function fire(S, t, T) {
+    if (T.pays) return false;
     const r = T.r + (t.lv - 1) * REACH, d = T.dmg * LV[t.lv] * (1 + boost(S, t)), list = [];
     for (const c of S.creeps) {
       const dx = c.x - t.x, dy = c.y - t.y; if (dx > r || dx < -r || dy > r || dy < -r || c.hp <= 0) continue;
@@ -362,9 +371,10 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     }
     if (!list.length) return false;
     list.sort((a, b) => a[0] - b[0]);
-    const c = list[0][1], F = S.P[t.o].fac;
+    // An arc stays on its creep for as long as it can reach it.
+    const c = T.ramp && list.find(l => l[1].id === t.on)?.[1] || list[0][1], F = S.P[t.o].fac;
     if (T.fx === 'nova') { area(S, t.x, t.y, r, d, T, t); fx(S, { f: 'nova', F, k: t.k, x: t.x, y: t.y, r, l: .35, m: .35 }); }
-    else if (T.fx === 'beam') { hurt(S, c, d, T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: c.x, b: c.y, l: .28, m: .28 }); }
+    else if (T.fx === 'beam') { if (T.ramp) { t.hot = t.on === c.id ? Math.min(T.rampMax, t.hot + T.ramp) : 0; t.on = c.id; } hurt(S, c, d * (1 + (t.hot || 0)), T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: c.x, b: c.y, l: .28, m: .28 }); }
     else if (T.fx === 'chain') {
       let from = t, cur = c, m = d; const hit = new Set();
       for (let i = 0; i < T.multi && cur; i++) {
@@ -392,7 +402,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     // One thing at a time, at the pace of a person clicking: a tower, a swap or an upgrade.
     const open = plan.filter(([x, y]) => !S.grid[y * W + x]), up = plan.length - open.length;
     // Swap a cheap tower in a busy spot for a specialist. Flier defense comes first, the rest once a second wall is on its way.
-    const q = Math.max(0, up - 8), want = [0, q / 8, q / 6, up / 11 + (L > 1 ? 1 : 0), L > 7 ? q / 7 : 0];
+    const q = Math.max(0, up - 8), want = [0, Math.min(q / 8, tw[1].most || 99), q / 6, up / 11 + (L > 1 ? 1 : 0), L > 7 ? q / 7 : 0];
     let k = 0; if (up >= 8) for (const i of [3, ...[4, 2, 1].sort((a, b) => fits(tw[b]) - fits(tw[a]))]) if (cnt[i] < Math.floor(want[i])) { k = i; break; }
     if (k) {
       if (p.gold < tw[k].cost) return;
@@ -401,7 +411,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     }
     if (open.length && (up < 18 || p.worth / up > 18 + (up - 18) * .8)) { if (p.gold < 10) return; if (open.slice(0, 6).some(([x, y]) => !build(S, p, 0, x, y))) return; }
     let best = null, bv = 0;
-    for (const t of S.towers) { if (t.o !== p.id) continue; const c = upCost(S, t); if (!c) continue; const u = seen(t); if (!u && !typ(S, t).am) continue; const v = (.2 + u * .06) * fits(typ(S, t)) * (t.k ? 1.5 : 1) / Math.pow(c, .6); if (v > bv) { bv = v; best = t; } }
+    for (const t of S.towers) { if (t.o !== p.id) continue; const c = upCost(S, t); if (!c) continue; const u = seen(t); if (!u && !typ(S, t).am || typ(S, t).pays) continue; const v = (.2 + u * .06) * fits(typ(S, t)) * (t.k ? 1.5 : 1) / Math.pow(c, .6); if (v > bv) { bv = v; best = t; } }
     if (best) upgrade(S, p, best);
   }
 
@@ -459,7 +469,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // Every player order goes through here, so a match can be replayed identically on a friend's machine.
   // Orders may come from the network: nothing in them is trusted. Returns '' or the reason for a refusal.
   // Everything built in these areas before tower number upto turns back into all the gold it cost.
-  const OFFER = 60; function clear(S, p, mine, upto, f) { for (const t of S.towers.filter(t => mine.includes(t.o) && t.id < upto)) { p.gold += t.spent; S.P[t.o].worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; } if (Number.isInteger(f) && f >= 0 && f < 4 && !S.towers.some(t => t.o === p.id)) p.fac = f; refresh(S); }
+  const OFFER = 60; function clear(S, p, mine, upto, f) { for (const t of S.towers.filter(t => mine.includes(t.o) && t.id < upto)) { p.gold += t.spent; S.P[t.o].worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; } if (Number.isInteger(f) && f >= 0 && f < FACTIONS.length && !S.towers.some(t => t.o === p.id)) p.fac = f; refresh(S); }
   function exec(S, i, c) { const n = S.n, e = order(S, i, c); if (!e) S.rec.push([n, i, c]); return e; }
   function order(S, i, c) {
     const p = S.P[i], int = (v, n) => Number.isInteger(v) && v >= 0 && v < n; if (!p || S.over) return 'The game is over';
