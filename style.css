@@ -222,3 +222,14 @@ body.attract header,body.attract #dock,body.attract #team,body.attract #meter,bo
 @keyframes riseIn{0%{opacity:0;transform:translate(-50%,14px) scale(.55)}7%{opacity:1;transform:translate(-50%,0) scale(1.1)}13%{transform:translate(-50%,0) scale(1)}86%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-12px) scale(1)}}
 @media(prefers-reduced-motion:reduce){#rise.on{animation:none;opacity:1;transform:translate(-50%,0)}}
 body.attract #rise{display:none}
+/* Bosses: a bar while one walks, dark bars and a red title when one comes, a flash when one falls */
+#boss{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:12px;padding:7px 16px 8px;border-radius:10px;background:#1a0b0de6;border:2px solid #d2323a;box-shadow:0 0 22px #d2323a66;pointer-events:none;white-space:nowrap}
+#boss b{font:800 24px/1 "Grenze Gotisch",Georgia,serif;color:#fff}#boss b i{font:800 16px "Alegreya Sans",sans-serif;color:#ffb3b0;margin-left:4px}#boss span{width:min(380px,36vw);height:16px;border-radius:8px;background:#3a1216;overflow:hidden;box-shadow:inset 0 0 0 2px #0006}#boss u{display:block;height:100%;background:linear-gradient(180deg,#ff7a70,#d2323a 55%,#9c1c24);transition:width .15s linear}#boss em{font-style:normal;font-weight:800;min-width:44px;text-align:right;color:#ffd8d6}
+#boss:not([hidden])~#tag{top:58px}
+#banner.lv.boss{background:radial-gradient(closest-side,#2a0a0ef0,#2a0a0e00);padding:18px 110px}#banner.lv.boss strong{color:#ff5a55;font-size:92px;letter-spacing:.02em;text-shadow:0 0 30px #d2323a,0 4px 0 #000}#banner.lv.boss small{color:#ffd8d6;font-size:20px;letter-spacing:.14em;text-transform:uppercase}#banner.lv.boss.on{animation:slam .5s cubic-bezier(.2,1.5,.4,1)}
+@keyframes slam{0%{transform:translate(-50%,0) scale(2.2);opacity:0}100%{transform:translate(-50%,0) scale(1);opacity:1}}
+#stage:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 0 0 #000}
+#stage.cine:before{animation:cine 3.4s ease-in-out}@keyframes cine{0%,100%{box-shadow:inset 0 0 0 0 #04100f}12%,84%{box-shadow:inset 0 70px 0 0 #04100f,inset 0 -70px 0 0 #04100f}}
+#stage.flash:before{animation:flash .7s ease-out}@keyframes flash{0%{background:#fff}100%{background:#fff0}}
+@media(prefers-reduced-motion:reduce){#stage.cine:before,#stage.flash:before,#banner.lv.boss.on{animation:none}}
+body.attract #boss{display:none}

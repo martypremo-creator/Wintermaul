@@ -7,7 +7,7 @@
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
   const BUILD = +document.documentElement.dataset.build;
-  const NEWS = 'Air levels are an event now: a horn, fliers that fly one straight line from the top to the town, tracers and falling bats, and gold for the whole team when none gets through. One early call at a time. An update can no longer lock you out of a running match.';
+  const NEWS = 'A title screen with a battle behind it. Each of the 50 final upgrades now has its own look, and taking one is a moment. Bosses get a health bar, an entrance and a fall. Since 0.0.28: air raids, clear-skies gold, one early call at a time.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -176,9 +176,16 @@
   }
   // A creep that is gone but was not at the exit has been killed: it topples and sinks into the snow.
   function fallen() {
-    for (const [id, v] of seenHp) if (v.n !== drawn) { seenHp.delete(id); if (v.x != null && Math.hypot(v.x - Sim.EXIT[0], v.y - Sim.EXIT[1]) > 1.2 && bodies.length < 60) { bodies.push({ ...v, t: clock }); if (CREEPS[v.k].boss) { burst(v.x, v.y, '#fff', 26); burst(v.x, v.y, '#f3cf73', 26); shake = 1; } } }
+    for (const [id, v] of seenHp) if (v.n !== drawn) { seenHp.delete(id); if (v.x != null && Math.hypot(v.x - Sim.EXIT[0], v.y - Sim.EXIT[1]) > 1.2 && bodies.length < 60) { bodies.push({ ...v, t: clock }); if (CREEPS[v.k].boss) { burst(v.x, v.y, '#fff', 26); burst(v.x, v.y, '#f3cf73', 40); shake = 1.2; flares.push({ x: v.x, y: v.y, t: clock, col: '#ffd86b', big: 1 }); thud(.3, 1.3, 58); setTimeout(() => thud(.16, .9, 90), 180); if (playing && !calm) { const e = $('stage'); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } downBoss(v.k); } } }
     bodies = bodies.filter(b => clock - b.t < .7 && clock >= b.t); if (calm) return;
     for (const b of bodies) { const a = (clock - b.t) / .7, q = P(b.x, b.y); g.save(); g.globalAlpha = 1 - a * a; g.translate(q[0], q[1] + c * .1 * a); g.scale(c * .82, c * .82); g.rotate(Math.min(1, a * 2.2) * 1.5); g.scale(1, 1 - a * .4); Art.creep(g, b.k, 0); g.restore(); }
+  }
+  // The last boss of a level is down: say so, with what it cost.
+  function downBoss(k) {
+    if (!playing || S.creeps.some(c => CREEPS[c.k].boss && c.hp > 0) || S.queue.some(q => CREEPS[q.k].boss)) return;
+    const L = Object.keys(S.lost).map(Number).filter(l => CREEPS[Sim.levelInfo(S, l).k].boss).pop(), lost = S.lost[S.level] && CREEPS[S.lost[S.level].k].boss ? S.lost[S.level].lives : 0, e = $('rise');
+    e.innerHTML = `<small>${CREEPS[k].n}</small><strong>Boss down</strong><span>${lost ? `${lost} ${lost === 1 ? 'life' : 'lives'} lost to it` : 'Not one got through'}</span>`; e.style.setProperty('--c', '#ffd86b'); e.className = ''; void e.offsetWidth; e.className = 'on'; clearTimeout(riseT); riseT = setTimeout(() => { e.className = ''; }, 3600);
+    [262, 330, 392, 523, 659, 784].forEach((f, j) => setTimeout(() => beep(f, .55, 'triangle', .06), 250 + j * 110));
   }
   function gates() {
     Sim.SPAWNS.forEach((s, i) => { const q = P(s.x, s.y), shut_ = S.level < (s.from || 0), busy = !shut_ && S.queue.some(o => o.i === i); g.save(); g.translate(q[0], q[1]); g.scale(c, c);
@@ -396,8 +403,8 @@ function welcome() {
     document.querySelectorAll('.wv').forEach((e, i) => { const n = S.level + 1 + i, on = n <= Sim.LEVELS; e.style.visibility = on ? '' : 'hidden'; if (!on) return; const k = Sim.levelInfo(S, n).k; Art.icon(e.firstChild, q => { q.translate(0, -.08); Art.creep(q, k, 0); }, 1.45 / Art.SIZE[k] * (k ? 1 : 1.25)); const q = CREEPS[k]; e.children[1].innerHTML = `<small>${i ? 'Level ' + n : 'NEXT: LEVEL ' + n}</small>${i ? '' : Sim.levelInfo(S, n).n + ' '}${q.n}`; e.classList.toggle('boss', !!q.boss); e.classList.toggle('fly', !!q.air); e.dataset.w = n; e.lastChild.innerHTML = (q.air ? '<i>Flies</i>' : q.boss ? '<i class="bo">Boss</i>' : '') + q.weak.map(e => gem(e)).join('') + q.res.map(e => gem(e, 1)).join(''); }); }
   // ---- level banner ----
   let told = 0, bannerT, lvT = -9e9; function banner() { // the gates themselves announce a level: gateTalk
-    outL = S.level; outT = clock; if (CREEPS[Sim.levelInfo(S, S.level).k].boss) { beep(70, 1.6, 'sawtooth', .07, 42); setTimeout(() => beep(98, 1.4, 'sawtooth', .05, 55), 260); } else if (CREEPS[Sim.levelInfo(S, S.level).k].air) { for (const t of [0, 700, 1400]) setTimeout(() => beep(330, .6, 'sawtooth', .05, 520), t); if (!calm) { $('stage').classList.remove('raid'); void $('stage').offsetWidth; $('stage').classList.add('raid'); } } else { beep(196, .5, 'triangle', .06, 147); setTimeout(() => beep(294, .6, 'triangle', .06, 262), 180); }
-    const w = Sim.levelInfo(S, S.level), k = CREEPS[w.k], b = $('banner'); lvT = performance.now(); b.innerHTML = k.air ? `<strong>Air raid</strong><span>Level ${S.level}: ${w.n} ${k.n}, straight for the town</span>` : `<strong>${S.level === Sim.LEVELS ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}${k.boss ? ', boss' : ''}</span>`; b.className = k.air ? 'on lv air' : 'on lv'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = 'lv'; }, 2200);
+    outL = S.level; outT = clock; if (CREEPS[Sim.levelInfo(S, S.level).k].boss) { beep(70, 1.6, 'sawtooth', .07, 42); setTimeout(() => beep(98, 1.4, 'sawtooth', .05, 55), 260); for (const t of [0, 420, 840]) setTimeout(() => thud(.22, .5, 62), t); if (!calm) { const e = $('stage'); e.classList.remove('cine'); void e.offsetWidth; e.classList.add('cine'); setTimeout(() => { shake = Math.max(shake, .5); }, 840); } } else if (CREEPS[Sim.levelInfo(S, S.level).k].air) { for (const t of [0, 700, 1400]) setTimeout(() => beep(330, .6, 'sawtooth', .05, 520), t); if (!calm) { $('stage').classList.remove('raid'); void $('stage').offsetWidth; $('stage').classList.add('raid'); } } else { beep(196, .5, 'triangle', .06, 147); setTimeout(() => beep(294, .6, 'triangle', .06, 262), 180); }
+    const w = Sim.levelInfo(S, S.level), k = CREEPS[w.k], b = $('banner'); lvT = performance.now(); b.innerHTML = k.air ? `<strong>Air raid</strong><span>Level ${S.level}: ${w.n} ${k.n}, straight for the town</span>` : k.boss ? `<small>${S.level === Sim.LEVELS ? 'Last level' : 'Level ' + S.level} · boss</small><strong>${k.n}</strong><span>One at every gate. Each one through costs ${k.life} lives</span>` : `<strong>${S.level === Sim.LEVELS ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}</span>`; b.className = k.air ? 'on lv air' : k.boss ? 'on lv boss' : 'on lv'; clearTimeout(bannerT); bannerT = setTimeout(() => { b.className = 'lv'; }, k.boss ? 3400 : 2200);
   }
   let markGate = [], goldWas = 0;
   // Joining late: keep what the computer built, or swap it for gold.
@@ -405,7 +412,15 @@ function welcome() {
   let no_ = 0, fac_ = -1;
   // The next level, always in words at the top: how many of what, whether they fly, and when.
   function coming() { if (!playing || S.over || S.level >= Sim.LEVELS) return ''; const w = Sim.levelInfo(S, S.level + 1), k = CREEPS[w.k]; return `<span id="next" class="${k.air ? 'fly' : k.boss ? 'boss' : ''}">Next<b>${w.n} ${k.n}</b>${k.air ? '<i>flying</i>' : k.boss ? '<i>boss</i>' : ''}<em>${Math.ceil(Math.max(0, S.next))}s</em></span>`; }
+  // While a boss walks, a bar at the top holds its name and how much of it is left.
+  let bossMax = 0, bossL = -1;
+  function bossBar() {
+    const e = $('boss'), l = playing && !S.over ? S.creeps.filter(c => CREEPS[c.k].boss && c.hp > 0) : []; if (!l.length) { if (!e.hidden) e.hidden = true; bossL = -1; return; }
+    const lv = Math.max(...l.map(c => c.l)), now = l.reduce((a, c) => a + c.hp, 0), full = l.reduce((a, c) => a + c.mx, 0) + S.queue.filter(q => CREEPS[q.k].boss).reduce((a, q) => a + q.hp, 0); if (lv !== bossL) { bossL = lv; bossMax = 0; } bossMax = Math.max(bossMax, full);
+    const k = CREEPS[l[0].k], left = now + (full - l.reduce((a, c) => a + c.mx, 0)); e.hidden = false; e.innerHTML = `<b>${k.n}${l.length > 1 ? ` <i>×${l.length}</i>` : ''}</b><span><u style="width:${Math.max(0, Math.min(100, left / bossMax * 100)).toFixed(1)}%"></u></span><em>${Math.ceil(left / bossMax * 100)}%</em>`;
+  }
   function hud() {
+    bossBar();
     const p = me(); if (wv !== S.level) waves();
     if (S.level !== told) { if (playing && S.level > told && S.level) { banner(); if (S.level > 1 && S.level % 3 === 1) Music.next(40); /* a new song every third level */ const k = Sim.SPAWNS.filter(s => s.from === S.level + 1); if (k.length) { const own = k.filter(s => Sim.owner(S, s.s) === seat); setTimeout(() => { toast(k[0].n ? `Two gates open in ${k[0].n} next level` : own.length ? `Creeps will also come in at YOUR ${own.map(s => SLOTS[s.s].n).join(' and ')} gate next level` : 'Side gates open next level: ' + k.map(s => SLOTS[s.s].n).join(' and ')); markGate = own.length ? own.map(s => [s.x, s.y]) : []; markGate.forEach(q => pinged(seat, ...q)); }, 3200); } } told = S.level; } { const n = Math.floor(p.gold); $('gold').textContent = money(n); if (n > goldWas && playing) { const e = $('purse'); if (n - goldWas > 4 && !calm) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); } } goldWas = n; } const bonus = n => S.P.reduce((a, p) => a + (Sim.runs(S, p.id, seat) ? (10 + 2 * n + Sim.extra(p.id, n)) / (Sim.common(S, p.id) ? 2 : 1) : 0), 0); $('inc').textContent = S.level < Sim.LEVELS ? `+${Math.round(bonus(S.level + 1))} next level` : 'last level';
     $('score').innerHTML = `${playing ? `<span id="who" style="--s:${SLOTS[seat].col}">${called(seat) || 'You are ' + SLOTS[seat].n}</span>` : ''}<span class="${S.lives <= 10 ? 'low' : ''}">Lives<b>${S.lives}</b></span><span class="${performance.now() - lvT < 2600 ? 'hot' : ''}">Level<b>${S.level}/${Sim.LEVELS}</b></span><span class="tm">${mmss(S.t)}</span>${coming()}`;
