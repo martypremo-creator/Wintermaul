@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 19, MAXLV = 6, LEVELS = 50, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 20, MAXLV = 6, LEVELS = 50, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
@@ -106,7 +106,7 @@ const Sim = (() => {
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, nine } = MAPS; delete MAPS.duo; delete MAPS.nine;
-  MAPS.nine = nine; MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. With two players, you both build in the column nobody took.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.nine = nine; MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. A computer plays any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   MAPS.duo = duo; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds']) {
@@ -239,14 +239,15 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
 
   // A computer's area can be bought. Its gold, towers and income then belong to the buyer, its "lord".
   const owner = (S, i) => S.P[i].lord ?? i, purse = (S, i) => S.P[owner(S, i)];
-  // With exactly two people on a map of three columns, nobody owns the third one: both build in it, and what it earns is split.
+  // A computer plays every column no person picked. Only if the host asked for it (o.share), two people on a map of three columns
+  // get the third one together instead: both build in it, and what it earns is split.
   // S.both holds its areas and the two players, or null. runs: whether player p may build, upgrade and sell in area i.
   const common = (S, i) => !!S.both && S.both.g.includes(i);
   const runs = (S, i, p) => owner(S, i) === p || common(S, i) && S.both.by.includes(p);
   const pay = (S, i, n) => { if (common(S, i)) for (const p of S.both.by) S.P[p].gold += n / 2; else purse(S, i).gold += n; };
   function share(S) {
     const G = M.group; if (!G || G.length !== 3) return; const by = G.filter(g => S.P[g[0]].human).map(g => g[0]), g = G.find(g => !S.P[g[0]].human && S.P[g[0]].lord == null);
-    if (by.length === 2 && g) {
+    if (S.o.share && by.length === 2 && g) {
       if (S.both) return; const fresh = S.level <= FRESH && g.every(j => !S.P[j].was); let n = 0;
       for (const j of g) { const q = S.P[j]; n += q.gold; q.gold = 0; q.ai = null; q.lord = j === g[0] ? null : g[0]; q.left = 0; if (fresh) { for (const t of S.towers.filter(t => t.o === j)) { n += t.spent; q.worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; } } }
       for (const p of by) S.P[p].gold += n / 2; S.both = { g, by }; refresh(S);
@@ -270,7 +271,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     use(o.map);
     const S = { v: V, map: mapId, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0, lost: {}, last: 0,
       // What it takes to play this match again: how it was set up, and every order that worked as [step, player, order].
-      o: { map: mapId, diff: o.diff, seed: o.seed || 1, slot: o.slot, fac: o.fac, guests: o.guests, demo: o.demo }, rec: [] };
+      o: { map: mapId, diff: o.diff, seed: o.seed || 1, slot: o.slot, fac: o.fac, guests: o.guests, demo: o.demo, share: o.share ? 1 : 0 }, rec: [] };
     const slot = o.slot == null ? M.prefer[0] : o.slot;
     const spare = [0, 1, 2, 3]; let n = 0; for (let i = 3; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [spare[i], spare[j]] = [spare[j], spare[i]]; } // a sort with a random order differs between browsers
     SLOTS.forEach((s, i) => {
