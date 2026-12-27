@@ -622,9 +622,15 @@
   function sendable() { $('bSend').hidden = $('bSend2').hidden = !worth() && !store.get('last'); }
   async function sendIt() {
     let m; try { m = worth() ? await parcel() : JSON.parse(store.get('last')); } catch { toast('This browser cannot pack the match. Use Copy chat and report instead.'); return; } if (!m) return;
-    const body = `${m.text}\n\nReplay:\n\`\`\`\n${m.code}\n\`\`\``, url = (b, t) => `${ISSUES}?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`; let u = url(body, m.title);
-    if (u.length > 7500) { let ok = true; try { await navigator.clipboard.writeText(body); } catch { ok = false; } u = url(ok ? 'The report is on your clipboard. Click here, select all, and paste (Ctrl+V).' : m.text.slice(0, 3000), m.title); toast(ok ? 'Long match: paste the report into the page that opened (Ctrl+V), then submit' : 'The match was too long to send whole. Its chat and scores are in the page that opened', 0); }
-    else toast('Press the green button on GitHub to send it', 0); if (!open(u, '_blank', 'noopener')) { /* noopener always returns null */ }
+    // An address holds about 7,500 characters. The chat always goes in, so submitting is one press. A recording that does not fit
+    // is left on the clipboard for whoever wants to paste it, and a very long chat loses its oldest lines.
+    const url = (b, t) => `${ISSUES}?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`, rec = `Replay:\n\`\`\`\n${m.code}\n\`\`\``, fits = b => url(b, m.title).length <= 7500; let b = `${m.text}\n\n${rec}`, whole = fits(b);
+    if (!whole) {
+      const [head, ...rest] = m.text.split('\n\nChat and events:\n'), lines = rest.join('\n\nChat and events:\n').split('\n'), make = () => `${head}\n\nChat and events:\n${lines.join('\n')}\n\nThe recording did not fit. Paste it here if you like (Ctrl+V):\n`; let cut = 0;
+      while (!fits(make()) && lines.length > 1) { const old = lines.findIndex(l => l.includes('] * ')); lines.splice(Math.max(0, old), 1); cut++; } // events go before anything a player wrote
+      b = make(); if (cut) b += `\n(${cut} older lines left out)`; try { await navigator.clipboard.writeText(rec); } catch { }
+    }
+    toast('Press the green button on GitHub to send it. Your chat is already in it', 0); const u = url(b, m.title); if (!open(u, '_blank', 'noopener')) { /* noopener always returns null */ }
   }
   $('bSend').onclick = $('bSend2').onclick = sendIt;
 
