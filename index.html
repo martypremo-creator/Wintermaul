@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-build="23">
+<html lang="en" data-build="24">
 <head>
 <meta charset="utf-8">
 <title>Rimewall maze defense</title>
 <meta name="claude:search" content="An original cooperative tower defense game inspired by the maul maps of Warcraft 3, played with computer teammates. The player picks a two-player, side-by-side or nine-player snowy map and a color, builds a maze of towers and holds fifty levels of creeps with the team. Dark spruce frame with lingonberry red accents. Also known as maul, mazing TD or co-op TD.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <header>
@@ -20,6 +20,7 @@
     <button id="bOpt" aria-expanded="false" aria-controls="opts">Options</button>
     <button id="bScore" hidden>Final score</button>
     <button id="bInvite" hidden>Invite</button>
+    <button id="bAsk" title="Ask for a change or say what is wrong">Tell Claude</button>
     <button id="bMenu">Menu</button><claude-share></claude-share>
   </nav>
   <div id="opts" hidden>
@@ -65,19 +66,20 @@
     </div>
     <p class="how">Computers play every position a person does not, and you can take one over: click its name in the score meter. The computer stops there and you play on. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Every creep is weak to two damage types, shown under the coming levels. Bosses come through every gate at once. Your base stands in the trees beside your area. Woodcutters carry logs home to it, each load is gold, and upgrading the base brings more woodcutters, bigger loads and stronger towers. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
     <p id="joinNote" hidden></p>
-    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bWide" title="Fill the whole screen when a match starts"></button><button id="bResume" hidden>Resume saved game</button><button id="bSend2" hidden title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send last playtest</button><span id="ver"></span><button id="bNew" class="prime" hidden></button></div>
+    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bWide" title="Fill the whole screen when a match starts"></button><button id="bResume" hidden>Resume saved game</button><button id="bAsk2">Tell Claude</button><button id="bSend2" hidden title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send last playtest</button><span id="ver"></span><button id="bNew" class="prime" hidden></button></div>
   </div>
   <div id="lobby" hidden></div>
 </div>
 <div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
+<div id="askBox" hidden role="dialog" aria-label="Tell Claude"><button id="askX" aria-label="Close">×</button><h3>Tell Claude</h3><p>What is wrong, missing or annoying? Claude builds the game from what you two write here.</p><input id="askName" maxlength="14" placeholder="Your name" autocomplete="off" aria-label="Your name"><textarea id="askText" maxlength="800" rows="4" placeholder="Write it however you like" aria-label="What to tell Claude"></textarea><div class="go"><button id="askGo" class="prime">Send</button><button id="askCopy">Copy for Discord</button></div><p id="askOut" role="status"></p></div>
 <div id="end" hidden></div>
 <div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
-<script src="sim.js?v=23"></script>
-<script src="art.js?v=23"></script>
+<script src="sim.js?v=24"></script>
+<script src="art.js?v=24"></script>
 <script src="vendor/peerjs.min.js"></script>
-<script src="net.js?v=23"></script>
-<script src="music.js?v=23"></script>
-<script src="ui.js?v=23"></script>
+<script src="net.js?v=24"></script>
+<script src="music.js?v=24"></script>
+<script src="ui.js?v=24"></script>
 </body>
 </html>
