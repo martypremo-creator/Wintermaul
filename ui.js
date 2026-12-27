@@ -7,11 +7,11 @@
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
   const BUILD = +document.documentElement.dataset.build;
-  const NEWS = 'A different boss every time: Stone golem, Bone colossus, Rime troll, and a Winter King who looks the part. Nine players is now 30 bigger levels with bosses at 8, 15, 22 and 30; Length in the setup switches any map between 30 and 40.';
+  const NEWS = 'Nine players: the levels after the third boss are much tougher, and Gray has work from level 2. The last creep from each gate wears a shell of ice that only breaks in Gray (a house rule, with its own switch).';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
-  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
+  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31, 28: 32 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
   $('fresh').innerHTML = KEPT ? `<b>Version ${ver(BUILD)}</b>An older version, kept so that a match in progress can be finished. <a href="../../">Open the current version</a>` : `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -209,6 +209,7 @@
     crack(f) { cracks.push({ x: f.x, y: f.y, t: clock, a: f.a, w: ++cracked <= 4 }); burst(f.x, f.y, '#fff', 8); beep(1900, .07, 'square', .02, 320); thud(.06, .12, 240); first('strike', 'Team strike: towers of two players hit one creep within 3 seconds, and it cracked for a fifth of its health.'); },
     grave(f) { flares.push({ x: f.x, y: f.y, t: clock + .5, col: '#b9c4c9', big: 1 }); first('grave', 'A boss grave: towers within 2.5 tiles of it hit 25% harder for the rest of the match.'); },
     roar(f) { roars.push({ x: f.x, y: f.y, r: f.r, t: clock }); beep(92, .6, 'sawtooth', .06, 48); thud(.12, .5, 70); if (!calm) shake = Math.max(shake, .35); if (f.n) first('roar', 'The Stone golem roars: the towers beside it stop for a moment.'); },
+    shell(f) { burst(f.x, f.y, '#bfefff', 14); burst(f.x, f.y, '#fff', 6); beep(1500, .12, 'triangle', .03, 2600); thud(.05, .12, 500); },
     guard(f) { roars.push({ x: f.x, y: f.y, r: 3.4, t: clock, col: '#9fe3ff' }); for (const t of [0, 160, 320]) setTimeout(() => beep(196, .5, 'sawtooth', .05, 392), t); first('guard', 'The Winter King calls his guard.'); } };
   let cracks = [], roars = [], cracked = 0;
   function rules_() { // drawn over the towers: cracks, roars, and sleep over the towers a roar has stopped
@@ -298,6 +299,7 @@
         const top = q[1] - (lift + .48 * z) * c, bw = c * .62 * Math.min(1.5, z);
         if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
         if (o.k === 11 && S.rules.trick && o.hp < o.mx && playing) { first('regen', 'The Rime troll heals all the time. Poison stops the healing.'); if (!(o.pt > 0) && !calm) for (let i = 0; i < 3; i++) { const a = mod(clock * .9 + i / 3), x = q[0] + (i - 1) * c * .34, y = top - a * c * .7; g.globalAlpha = 1 - a; Art.line(g, '#5fe0a0', c * .07, x - c * .1, y, x + c * .1, y); Art.line(g, '#5fe0a0', c * .07, x, y - c * .1, x, y + c * .1); } g.globalAlpha = 1; }
+        if (o.ug) { if (playing) first('shell', 'A shelled straggler: the last creep from each gate cannot be hurt until it reaches Gray, where its shell breaks.'); const r = c * .42 * z; g.globalAlpha = .55; Art.disc(g, '#bfefff', q[0], q[1] - (lift + .08) * c, r, .92); g.globalAlpha = .9; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, c * .05); g.beginPath(); g.ellipse(q[0], q[1] - (lift + .08) * c, r, r * .92, 0, 0, 7); g.stroke(); Art.line(g, '#ffffff', c * .05, q[0] - r * .5, q[1] - (lift + .3) * c, q[0] - r * .2, q[1] - (lift + .42) * c); g.globalAlpha = 1; }
         if (o.part && o.k === 10 && playing) first('split', 'The Bone colossus broke into three smaller ones. Each one through costs 1 life.');
         if (o.hp < o.mx) { g.fillStyle = '#16302f'; g.fillRect(q[0] - bw / 2 - 1, top - c * .05 - 1, bw + 2, c * .1 + 2); g.fillStyle = o.hp > o.mx * .4 ? '#6fbf5a' : RED; g.fillRect(q[0] - bw / 2, top - c * .05, bw * Math.max(0, o.hp / o.mx), c * .1); }
       }

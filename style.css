@@ -245,3 +245,4 @@ body.attract #held{display:none}
 #bNote{min-width:40px;font-size:20px;padding:0 8px}
 nav{flex:none;margin-left:auto}nav button{flex:none}#next{min-width:0;flex-shrink:1}#next b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stage.lost canvas{filter:grayscale(.85) brightness(.75);transition:filter 2.6s}
+h1{flex:none}
