@@ -20,6 +20,12 @@ const Net = (() => {
   function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, b: ui.build, names: { ...names(), [ui.seat()]: clean(ui.name()) }, map: ui.map(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, { ...m, looks: [{ n: clean(ui.name()), f: ui.fac(), s: ui.seat(), r: 1 }, ...conns.filter(d => d !== c).map(card)] })); ui.changed(); }
   function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
   function free(want, c) { const S = ui.playing() && ui.state(), used = new Set([ui.seat(), ...(S ? S.P.filter(p => p.lord != null).map(p => p.id) : []), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].prefer.includes(want) && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
+  // The host took a place or changed the map: whoever is in the way moves, into the host's old place if that is free.
+  function claim(was) {
+    if (role !== 'host' || ui.playing()) return; const ok = Sim.MAPS[ui.map()].prefer;
+    for (const c of conns) if (c.seat >= 0 && (c.seat === ui.seat() || !ok.includes(c.seat))) { c.seat = free(was, c); if (c.look) c.look.s = c.seat; put(c, { t: 'seat', s: c.seat }); }
+    lobby();
+  }
   function host(cb) {
     if (role === 'host') return; role = 'host'; code = mine() || fresh(); open(0);
   }
@@ -78,6 +84,7 @@ const Net = (() => {
         link.seen = Date.now(); const m = JSON.parse(raw);
         if (m.t === 'lobby') { told = {}; for (const [i, n] of Object.entries(m.names || {})) if (int(+i, 9)) told[i] = clean(n); seen = (Array.isArray(m.looks) ? m.looks : []).filter(l => l && typeof l === 'object').map(l => ({ n: clean(l.n), f: int(l.f, Sim.FACTIONS.length) ? l.f : -1, s: int(l.s, 9) ? l.s : -1, r: l.r ? 1 : 0 })); }
         if (m.t === 'lobby') m.v === Sim.V || m.b > ui.build ? ui.lobby(m) : fail('You and your friend have different versions of the game. Both of you should reload the page (the menu shows the version), then open the link again.');
+        else if (m.t === 'seat' && int(m.s, 9)) ui.moved(m.s);
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
         else if (m.t === 'chat' && typeof m.x === 'string') ui.heard(Number.isInteger(m.who) ? m.who : -1, m.x.slice(0, 200), clean(m.by));
         else if (m.t === 'ping' && int(m.who, 9) && Number.isFinite(m.x) && Number.isFinite(m.y)) ui.pinged(m.who, m.x, m.y);
@@ -102,7 +109,7 @@ const Net = (() => {
   function stop() { role = ''; code = ''; conns = []; try { peer && peer.destroy(); } catch { } peer = null; }
   return {
     init(u) { ui = u; }, able, host, join, chat, ping, order, flush, follow, guests, started, lobby, stop,
-    clean, pick, get looks() { return looks(); }, get names() { return names(); }, get busy() { return busy; }, get known() { return !!mine(); },
+    clean, pick, claim, get looks() { return looks(); }, get names() { return names(); }, get busy() { return busy; }, get known() { return !!mine(); },
     hello: (slot, fac, name) => link && put(link, { t: 'hello', slot, fac, name: clean(name) }), send: c => link && put(link, { t: 'order', c }), ask: o => link && put(link, { t: 'ui', ...o }),
     get role() { return role; }, get ready() { return !!(peer && peer.open); }, get count() { return conns.filter(c => c.seat >= 0).length; }, get waiting() { return conns.length; }, get linked() { return !!(link && link.open); },
     seats: () => conns.filter(c => c.seat >= 0).map(c => c.seat), get target() { return target; },

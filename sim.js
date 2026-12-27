@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 21, MAXLV = 6, LEVELS = 50, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 22, MAXLV = 6, LEVELS = 40, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -52,7 +52,7 @@ const Sim = (() => {
     { n: 'Bone shamans', sp: 1.5, c: 5, hp: .9, heal: 1, weak: ['shadow', 'fire'], res: ['poison'], d: 'Heal each other. More of them do not heal faster' },
     { n: 'Wyverns', sp: 1.6, c: 3, hp: .3, air: 1, weak: ['frost', 'sharp'], res: ['fire'], d: 'Tough fliers' },
     { n: 'Stone golem', sp: 1.1, c: 1, hp: 1.6, life: 3, boss: 1, weak: ['storm', 'frost'], res: ['sharp', 'poison'], d: 'Boss, one at every gate. Costs 3 lives' },
-    { n: 'The Winter King', sp: 1, c: 1, hp: 1, life: 6, boss: 1, weak: ['fire', 'shadow'], res: ['frost'], d: 'Last boss, one at every gate. Costs 6 lives' }];
+    { n: 'The Winter King', sp: 1, c: 1, hp: 1.4, life: 6, boss: 1, weak: ['fire', 'shadow'], res: ['frost'], d: 'Last boss, one at every gate. Costs 6 lives' }];
   // How well a damage type works on a creep: 1.5, 1 or .5. T.pierce towers are never resisted.
   const versus = (T, k, el = T.el) => CREEPS[k].weak.includes(el) ? WEAK : CREEPS[k].res.includes(el) && !T.pierce ? RESIST : 1;
   const ORDER = [0, 1, 2, 3, 4, 0, 5, 7, 6, 8], LATE = [5, 1, 7, 2, 6, 3, 4, 5, 7, 8]; // LATE: from level 31, the hard ones come more often
