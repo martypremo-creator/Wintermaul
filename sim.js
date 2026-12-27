@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 20, MAXLV = 6, LEVELS = 50, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 21, MAXLV = 6, LEVELS = 40, GAP = 34, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
