@@ -327,7 +327,7 @@
   const names = l => l.map(e => `${gem(e)}<b style="color:${Sim.EL[e].col}">${Sim.EL[e].n}</b>`).join(' and ');
   const matchup = k => `<p class="mu">${k.weak.length ? `Weak to ${names(k.weak)}: +${Math.round((Sim.WEAK - 1) * 100)}% damage` : ''}</p>${k.res.length ? `<p class="mu">Resists ${names(k.res)}: half damage</p>` : ''}${k.air ? '<p class="mu"><b>Flies.</b> It ignores your maze, and ground-only towers cannot hit it.</p>' : ''}${k.free ? '<p class="mu"><b>Cannot be slowed.</b></p>' : ''}`;
   // What a tower can shoot at, said the same way everywhere.
-  const reach = T => T.pays ? ['bo', 'Does not shoot', 'Nothing. It makes gold'] : !T.air ? ['gr', 'Ground only', 'Ground only, never fliers'] : T.am ? ['ai', `Ground + air ×${T.am}`, `Ground and air, ${T.am}× to air`] : ['bo', 'Ground + air', 'Ground and air'];
+  const reach = T => T.pays ? ['bo', 'Does not shoot', 'Nothing. It makes gold'] : !T.air ? ['gr', 'Ground only', 'Ground only, never fliers'] : T.am ? ['ai', `Ground + air ×${T.am}`, `Ground and air, ${T.am}× to air`] : T.fly ? ['bo', 'Ground + air ×½', 'Ground and air, half to air'] : ['bo', 'Ground + air', 'Ground and air'];
   const cost = n => `<span class="c">${n}</span>`;
   function panels() {
     const p = me(), F = FACTIONS[p.fac];
@@ -390,7 +390,7 @@ function welcome() {
   function stats(T, lv, b, next) {
     const row = (n, f, u = '') => { const a = f(lv), b = next && f(lv + 1); return `<tr><th>${n}</th><td>${num2(a, n)}${u}</td>${next ? `<td class="up">${num2(b, n)}${u}</td><td class="up">+${num2(b - a, n)}</td>` : ''}</tr>`; }, num2 = (v, n) => n === 'Range' ? v.toFixed(2) : num(v);
     if (T.pays) return `<table>${next ? '<tr><th></th><td>Now</td><td class="up">Next</td><td class="up">Gain</td></tr>' : ''}${row('Gold each level', l => T.pays[l])}</table>`;
-    return `<p class="mu hits ${reach(T)[0]}"><span class="k">Attacks</span>${reach(T)[2]}</p><p class="mu"><span class="k">Damage type</span>${gem(T.el)}<b style="color:${Sim.EL[T.el].col}">${Sim.EL[T.el].n}</b></p><table>${next ? '<tr><th></th><td>Now</td><td class="up">Next</td><td class="up">Gain</td></tr>' : ''}${row('Damage', l => T.dmg * Sim.LV[l] * (1 + b))}${T.poison ? row('Poison', l => T.poison * Sim.LV[l] * (1 + b), '/s') : ''}${row('Range', l => T.r + (l - 1) * Sim.REACH)}<tr><th>Fires every</th><td>${T.cd}s</td></tr></table>`;
+    return `<p class="mu hits ${reach(T)[0]}"><span class="k">Attacks</span>${reach(T)[2]}</p><p class="mu"><span class="k">Damage type</span>${gem(T.el)}<b style="color:${Sim.EL[T.el].col}">${Sim.EL[T.el].n}</b></p><table>${next ? '<tr><th></th><td>Now</td><td class="up">Next</td><td class="up">Gain</td></tr>' : ''}${row('Damage', l => Sim.power(T, l) * (1 + b))}${T.poison ? row('Poison', l => T.poison * Sim.LV[l] * (1 + b), '/s') : ''}${row('Range', l => T.r + (l - 1) * Sim.REACH)}<tr><th>Fires every</th><td>${T.cd}s</td></tr></table>`;
   }
   function towerTip(t) {
     const T = Sim.typ(S, t), up = Sim.upCost(S, t), own = ours(t);
