@@ -167,3 +167,9 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 #open:not([hidden])~#coach{display:none}#menu .go{bottom:-16px}#lobby{bottom:70px}#chat.lob #lines{height:auto;min-height:30px;max-height:88px}
 #chat.lob.ask #say{border:2px solid #ffd86b}#chat.lob.ask #say::placeholder{color:#ffd86b;font-weight:700}
 #split h3{margin:8px 0 4px}#split .opts button{font-size:15px;padding:4px 8px}#slots.rows{grid-template-columns:1fr}#slots.rows button{min-height:40px}#slots.rows br{display:none}
+
+/* The base is as much a thing to buy as the towers beside it, so its button shows the building. */
+#bTown{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;padding:3px 6px;border-width:2px;text-align:left}#bTown canvas{width:58px;height:44px;flex:none}#bTown kbd{position:absolute;left:-2px;top:-8px}#bTown.can{background:#5b4312}#bTown.can small{color:#fff}
+@media(max-width:1180px){#bTown canvas{width:40px;height:30px}}
+#bTown kbd{background:#0a1f1e;color:#fff;border:1px solid #4c7f78;border-radius:5px;padding:0 6px;font:700 13px "Alegreya Sans",sans-serif}#bTown small{white-space:nowrap}
+@media(max-width:1180px){.at{font-size:11px;margin:0}#bTown small{font-size:13px}#bTown canvas{width:34px;height:26px}#bTown{gap:3px}}

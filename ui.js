@@ -489,7 +489,7 @@ function welcome() {
   let raised = 0, townKey = '', townOn = false; const showTown = v => { townOn = v; townKey = ''; if (v) sel = 0; hud(); };
   function townPanel() {
     const p = me(), n = Sim.baseCost(S, seat), l = p.base, B = Sim.BASE, key = [playing, townOn, l, n, n <= p.gold, seat].join(); if (key === townKey) return; townKey = key;
-    const b = $('bTown'); b.hidden = !playing; b.className = n && n <= p.gold ? 'can' : ''; b.innerHTML = `Base: ${B[l].n} (G)<small>${n ? `Upgrade <span class="c">${money(n)}</span>` : 'Fully upgraded'}</small>`; b.setAttribute('aria-expanded', townOn);
+    const b = $('bTown'); b.hidden = !playing; b.className = n && n <= p.gold ? 'can' : ''; b.innerHTML = `<kbd>G</kbd><canvas width="160" height="120"></canvas><span>Your base<small>${n ? `Upgrade <span class="c">${money(n)}</span>` : 'Fully upgraded'}</small></span>`; { const x = b.querySelector('canvas'), q = x.getContext('2d'); q.translate(80, 86); q.scale(40, 40); Art.hall(q, l, SLOTS[seat].col, 1); Art.relief(x, 0); } b.setAttribute('aria-expanded', townOn);
     const e = $('town'); e.hidden = !townOn || !playing; document.body.classList.toggle('townOn', !e.hidden); if (e.hidden) return;
     const row = (t, now, then) => `<tr><td>${t}</td><td>${now}</td>${n ? `<td class="up">${then}</td>` : ''}</tr>`, m = B[l + 1], per = k => money(Sim.wood(S, seat, k)), pc = k => `+${Math.round(B[k].dmg * 100)}%`;
     e.innerHTML = `<h3><span>Your base</span><button id="tX" aria-label="Close">×</button></h3><div class="hall"><figure><canvas></canvas><figcaption>${B[l].n}</figcaption></figure>${n ? `<b>→</b><figure><canvas></canvas><figcaption>${m.n}</figcaption></figure>` : ''}</div>
