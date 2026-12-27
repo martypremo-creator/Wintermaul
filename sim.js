@@ -83,9 +83,19 @@ const Sim = (() => {
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left side, front.', x: 1, y: 1, w: 17, h: 11 }, { n: 'Teal', col: '#1fb5a3', d: 'Right side, front.', x: 27, y: 1, w: 17, h: 11 },
         { n: 'Purple', col: '#7d43b5', d: 'Left side, back. A side gate opens here at level 6.', x: 1, y: 13, w: 17, h: 11 }, { n: 'Orange', col: '#ee7f1d', d: 'Right side, back. A side gate opens here at level 6.', x: 27, y: 13, w: 17, h: 11 }],
-      shared: { n: 'Gray', col: '#8b9499', x: 11, y: 25, w: 23, h: 13 }, halves: [{ x: 11, y: 25 }, { x: 11, y: 25 }], // computers work on one maze there, together
+      shared: { n: 'Gray', col: '#8b9499', twice: true, x: 11, y: 25, w: 23, h: 13 }, halves: [{ x: 11, y: 25 }, { x: 11, y: 25 }], // computers work on one maze there, together
       spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 35, y: 0 }, { s: 2, x: 0, y: 18, from: 6, pack: .5 }, { s: 3, x: 44, y: 18, from: 6, pack: .5 }],
       doors: [...span(12, 2, 4), ...span(12, 40, 42), ...span(24, 14, 16), ...span(24, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
+    },
+    side: {
+      name: 'Side by side', d: 'Two lanes next to each other, two areas deep. Both meet in the Crossing at the bottom, where you and your friend build together.',
+      W: 33, H: 31, exit: [16, 30], hp: 600, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you.', 'The right lane, two areas deep. The Crossing is for both of you.'],
+      slots: [
+        { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
+        { n: 'Orange', col: '#ee7f1d', d: 'Left lane, back. A side gate opens here at level 6.', x: 1, y: 13, w: 15, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'Right lane, back. A side gate opens here at level 6.', x: 17, y: 13, w: 15, h: 9 }],
+      shared: { n: 'the Crossing', col: '#8b9499', x: 1, y: 23, w: 31, h: 7 }, halves: [{ x: 1, y: 23, w: 15, h: 7 }, { x: 17, y: 23, w: 15, h: 7 }],
+      spawns: [{ s: 0, x: 8, y: 0 }, { s: 1, x: 24, y: 0 }, { s: 2, x: 0, y: 17, from: 6, pack: .5 }, { s: 3, x: 32, y: 17, from: 6, pack: .5 }],
+      doors: [...span(12, 11, 13), ...span(12, 19, 21), ...span(22, 2, 4), ...span(22, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
     nine: {
       name: 'Nine players', d: 'The big map. Three gates at the top, three rows deep, and Gray as the last line.',
@@ -107,11 +117,11 @@ const Sim = (() => {
     }
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
-  const { duo, nine } = MAPS; delete MAPS.duo; delete MAPS.nine;
+  const { duo, side, nine } = MAPS; delete MAPS.duo; delete MAPS.side; delete MAPS.nine;
   MAPS.nine = nine; MAPS.thirds = { ...nine, plan: 'nine', name: 'Three zones each', d: 'The nine-player map divided by three. Each player runs a whole column, from its gate to the bottom. A computer plays any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   // The same, shared out in rows. The bottom one sees the fewest creeps, so it is paid more.
   MAPS.rows = { ...MAPS.thirds, of: 'thirds', name: 'Three zones each, in rows', d: 'The nine-player map divided by three, in rows. Each player runs a whole row, from side to side. A computer plays any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
-  MAPS.duo = duo; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
+  MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds', 'rows']) {
     const m = MAPS[id], side = [{ s: 3, x: 0, y: 18, from: 5, pack: .7 }, { s: 5, x: 62, y: 18, from: 5, pack: .7 }], own = id === 'rows', low = [6, 8].map(s => ({ s, x: s === 6 ? 0 : 62, y: 30, from: own ? 2 : 7, pack: own ? .7 : .4 })); // in rows one player holds the bottom, so its gates are bigger and open early
@@ -465,7 +475,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
         // Half the bounty goes to whoever landed the kill, half is split across the team.
-        const k = purse(S, c.by); k.kills++; if (c.lk) k.saves++; const twice = M.shared && ROOMS[room(Math.round(c.x), Math.round(c.y))] === M.shared ? c.b : 0; k.gold += c.b / 2 + twice; // a kill in the shared room pays double
+        const k = purse(S, c.by); k.kills++; if (c.lk) k.saves++; const twice = M.shared?.twice && ROOMS[room(Math.round(c.x), Math.round(c.y))] === M.shared ? c.b : 0; k.gold += c.b / 2 + twice; // a kill in the shared room pays double
         for (const p of S.P) pay(S, p.id, c.b / 2 / S.P.length);
         fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / S.P.length + twice)), l: .7, m: .7 }); return false;
       }
