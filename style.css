@@ -184,3 +184,5 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 
 #askBox{position:fixed;z-index:6;right:16px;top:64px;width:min(400px,calc(100vw - 24px));padding:14px 16px;background:var(--spruce);border:2px solid #ffd86b;border-radius:10px;box-shadow:0 10px 30px #000a}#askBox[hidden]{display:none}#askBox h3{margin:0 0 4px;font-size:22px}#askBox p{margin:0 0 8px;color:#d5e3df}#askOut{margin:8px 0 0!important;font-weight:700;color:#9be08a!important}#askOut:empty{display:none}#askX{position:absolute;right:10px;top:10px;padding:0 10px;font-size:20px;line-height:1.3}
 #askBox input,#askBox textarea{width:100%;font:inherit;font-size:17px;padding:8px 10px;margin-bottom:8px;border-radius:7px;border:2px solid #8aa5a9;background:#f0f5f4;color:#12302e;resize:vertical;user-select:text;-webkit-user-select:text}#askBox .go{display:flex;gap:8px;margin:0}#askGo{flex:1}#lines .wish{box-shadow:inset 3px 0 #ffd86b}
+
+#banner.lv{top:34%}#banner.lv strong{font-size:76px;line-height:1;color:#ffd86b}#banner.lv span{font-size:24px;font-weight:800}#score .hot{color:#ffd86b}#score .hot b{color:#ffd86b;display:inline-block;transform:scale(1.25)}

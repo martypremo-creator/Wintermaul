@@ -78,14 +78,14 @@ const Sim = (() => {
       shut: [span(24, 28, 30), span(24, 8, 10)], paths: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]
     },
     duo: {
-      name: 'Side by side', d: 'Two lanes next to each other, two areas deep. Both meet in the Crossing at the bottom, where you and your friend build together.',
-      W: 33, H: 31, exit: [16, 30], hp: 400, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep, and half of the Crossing.', 'The right lane, two areas deep, and half of the Crossing.'],
+      name: 'Two sides', d: 'Made for two players. Each of you holds one side, two areas deep. Both sides run together into Gray at the bottom middle. You both build there, and every kill there pays double.',
+      W: 45, H: 39, exit: [22, 38], hp: 700, soft: .5, late: .2, packs: 1, start: 260, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left side, Red and Purple. Gray is for both of you.', 'The right side, Teal and Orange. Gray is for both of you.'],
       slots: [
-        { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
-        { n: 'Orange', col: '#ee7f1d', d: 'Left lane, back. A side gate opens here at level 6.', x: 1, y: 13, w: 15, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'Right lane, back. A side gate opens here at level 6.', x: 17, y: 13, w: 15, h: 9 }],
-      shared: { n: 'the Crossing', x: 1, y: 23, w: 31, h: 7 }, halves: [{ x: 1, y: 23, w: 15, h: 7 }, { x: 17, y: 23, w: 15, h: 7 }],
-      spawns: [{ s: 0, x: 8, y: 0 }, { s: 1, x: 24, y: 0 }, { s: 2, x: 0, y: 17, from: 6, pack: .5 }, { s: 3, x: 32, y: 17, from: 6, pack: .5 }],
-      doors: [...span(12, 11, 13), ...span(12, 19, 21), ...span(22, 2, 4), ...span(22, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
+        { n: 'Red', col: '#e0342f', d: 'Left side, front.', x: 1, y: 1, w: 17, h: 11 }, { n: 'Teal', col: '#1fb5a3', d: 'Right side, front.', x: 27, y: 1, w: 17, h: 11 },
+        { n: 'Purple', col: '#7d43b5', d: 'Left side, back. A side gate opens here at level 6.', x: 1, y: 13, w: 17, h: 11 }, { n: 'Orange', col: '#ee7f1d', d: 'Right side, back. A side gate opens here at level 6.', x: 27, y: 13, w: 17, h: 11 }],
+      shared: { n: 'Gray', col: '#8b9499', x: 11, y: 25, w: 23, h: 13 }, halves: [{ x: 11, y: 25 }, { x: 11, y: 25 }], // computers work on one maze there, together
+      spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 35, y: 0 }, { s: 2, x: 0, y: 18, from: 6, pack: .5 }, { s: 3, x: 44, y: 18, from: 6, pack: .5 }],
+      doors: [...span(12, 2, 4), ...span(12, 40, 42), ...span(24, 14, 16), ...span(24, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
     nine: {
       name: 'Nine players', d: 'The big map. Three gates at the top, three rows deep, and Gray as the last line.',
@@ -138,7 +138,7 @@ const Sim = (() => {
       stops.push(EXIT); const side = ([x, y]) => room(Math.round(x), Math.round(y) - 1) < 0 && room(Math.round(x), Math.round(y) + 1) < 0, l = [];
       for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i], sa = side(a), sb = side(b); if (a[0] !== b[0] && a[1] !== b[1]) { if (sa && !sb) l.push([b[0], a[1]]); else if (!sa && sb) l.push([a[0], b[1]]); else if (sa) { const x = Math.round((a[0] + b[0]) / 2); l.push([x, a[1]], [x, b[1]]); } else { const y = Math.round((a[1] + b[1]) / 2); l.push([a[0], y], [b[0], y]); } } l.push(b); }
       return l; });
-    PLANS = M.plans ||= SLOTS.map((s, i) => [...planFor(s, i), ...(M.halves?.[i] ? planFor(M.halves[i], i + SLOTS.length) : [])]);
+    PLANS = M.plans ||= SLOTS.map((s, i) => { const own = planFor(s, i); return M.halves?.[i] ? [...own.slice(0, 24), ...planFor(M.halves[i], i + SLOTS.length), ...own.slice(24)] : own; }); // a few walls at home, then the shared room, where every tower meets both sides
   }
 
   // Every player has a base in the trees beside their area. Woodcutters carry logs home to it, and each load that arrives pays its owner.
@@ -204,6 +204,10 @@ const Sim = (() => {
 
   const PLAN = {
     trio: [[1,0,1,[4,5,9,10,11,12,6,7,0,1,2,3,8,13,14,15,16,17]],[1,1,0,[4,5,6,7,12,11,10,9,8,0,1,2,16,17,15,14,13,3]],[1,0,0,[4,5,9,10,6,7,11,12,8,13,0,1,2,3,14,15,16,17]]],
+duo: ["081828486888a8c8e8g3f3e3c3b3a38373634333231301112131415161718191a1b1c1d1e1f13a592a1415163736f7f6f5d4d5d6b7b6b5949535545556777675f97a9699bad9",
+      "g8f8e8c8a88878684838280313234353638393a3c3d3e3f3g1f1e1d1c1b1a1918171615141312111da19eaf4f5f61716153435365756d7d6d574757655b4b5b6979695b93a597a99",
+      "daea302011f9f8f712131415161719e6e4e3e12838486888a8c8d8d2c2b2a2827262423334b7b6b5b435939495967776757446645456c4d6c0517091f1g3b0b93a21597af53699",
+      "3a291918d0e0f11716151413121130313234353637487a79787675747372f2f3f4f5f6f7f8e959516181d9c9a99991a1b1c2d3d4d5b8b7b6b5b4a3978767d6d79343539556e154f9", "m8l8k8j8i8g8f8e8c8b888786848382818acbbcadaeagahaiakala191a1b0616264656668696a6b6c5d5e5g5h5i5k5l5m3l3k3j3i3h3g3f3e3d3c3b383736343332313011121315161718191a1b1c1d1e1f1g1h1j1k1l114i03c3b3a595a5b7c7b7a99a4355475l6d7f6h7lbdcfbhc94j6a9jb40", "m8l8k8j8i8g8f8e8c8b888786848382818acbbcadaeagahaiakala191a1b0616264656668696a6b6c5d5e5g5h5i5k5l5m3l3k3j3i3h3g3f3e3d3c3b383736343332313011121315161718191a1b1c1d1e1f1g1h1j1k1l114i03c3b3a595a5b7c7b7a99a4355475l6d7f6h7lbdcfbhc94j6a9jb40"],
 // The mazes Marty and Jamie won with, mirrored for the other side and put in the order that pays off soonest.
 nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596d1d07a8999a9b8c9d9e9f8f7f6f5f4f3f2f185756556d4d5d6d7b79778775758591133f955",
       "817093a38373b3c362d7d4d551d6d8dad991a1b1c1d1e1f2f3f4f5f6f7f8f943325465763130899a79695849392918171615141312118595a5b63435363757779897b7b8b9f1d319b5",
@@ -398,7 +402,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     // How well a tower does against the next four levels, so computers prepare for what is coming.
     const fits = T => { let v = 0; for (let l = L + 1; l <= Math.min(LEVELS, L + 4); l++) { const c = levelInfo(S, l).k; v += CREEPS[c].air ? T.air ? versus(T, c) * (T.am || 1) : 0 : versus(T, c); } return .4 + v / 4; };
     // How much of the creeps' walk through this area a tower stands beside. Strong towers and upgrades go where that is highest.
-    const seen = t => { near ||= (routes(S.grid) || []).flat().filter(([x, y]) => room(x, y) === p.id); let n = 0; for (const [x, y] of near) if (Math.abs(x - t.x) < 3 && Math.abs(y - t.y) < 3) n++; return n; };
+    const seen = t => { near ||= (routes(S.grid) || []).flat().filter(([x, y]) => { const r = room(x, y); return r === p.id || r === SLOTS.length && !!M.halves?.[p.id]; }); let n = 0; for (const [x, y] of near) if (Math.abs(x - t.x) < 3 && Math.abs(y - t.y) < 3) n++; return n; };
     // The base: upgraded once the gold it brings home and the damage it adds are worth the price.
     const bc = L > 4 && L < LEVELS && n >= 14 && cnt[3] > L / 7 && baseCost(S, p.id);
     if (bc && (wood(S, p.id, p.base + 1) - wood(S, p.id)) * (LEVELS - L) * .6 + p.worth * .8 * ((1 + BASE[p.base + 1].dmg) / (1 + BASE[p.base].dmg) - 1) > bc && p.worth > bc * 2) {
@@ -461,8 +465,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
         // Half the bounty goes to whoever landed the kill, half is split across the team.
-        const k = purse(S, c.by); k.kills++; if (c.lk) k.saves++; k.gold += c.b / 2; for (const p of S.P) pay(S, p.id, c.b / 2 / S.P.length);
-        fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / S.P.length)), l: .7, m: .7 }); return false;
+        const k = purse(S, c.by); k.kills++; if (c.lk) k.saves++; const twice = M.shared && ROOMS[room(Math.round(c.x), Math.round(c.y))] === M.shared ? c.b : 0; k.gold += c.b / 2 + twice; // a kill in the shared room pays double
+        for (const p of S.P) pay(S, p.id, c.b / 2 / S.P.length);
+        fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(c.b / 2 + c.b / 2 / S.P.length + twice)), l: .7, m: .7 }); return false;
       }
       if (c.out) { const n = CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; const r = S.lost[c.l] ||= { k: c.k, n: 0, lives: 0 }; r.n++; r.lives += n; S.last = c.k; if (S.P[c.at]) S.P[c.at].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); return false; }
       return true;

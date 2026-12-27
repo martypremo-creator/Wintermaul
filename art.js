@@ -247,7 +247,7 @@ const Art = (() => {
       if (rock(x, y + 1)) { g.fillStyle = '#ffffffb0'; g.fillRect(x * c, y * c + c * .9, c + .6, c * .1); }
     }
     // Only the crowded map needs names on the ground: a small sign in the corner of each area.
-    if (M.SLOTS.length > 2) M.SLOTS.forEach(s => { g.fillStyle = s.col; g.globalAlpha = .8; g.font = `800 ${c * .72}px "Alegreya Sans",sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(s.n, (s.x + .15) * c, (s.y + .28) * c); g.globalAlpha = 1; });
+    if (M.SLOTS.length > 2) M.ROOMS.forEach(s => { g.fillStyle = s.col; g.globalAlpha = .8; g.font = `800 ${c * .72}px "Alegreya Sans",sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(s.n, (s.x + .15) * c, (s.y + .28) * c); g.globalAlpha = 1; });
     const gate = (x, y, col, hole) => { const p = at(x, y); g.save(); g.translate(p[0], p[1]); g.scale(c, c); disc(g, '#28474a', 0, .05, .78, .72); disc(g, hole, 0, .05, .6, .72);
       for (const s of [-1, 1]) { poly(g, '#7f9197', s * .8 - .15, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 - .11, -.75); poly(g, '#61737a', s * .8 + .02, .36, s * .8 + .15, .36, s * .8 + .11, -.75, s * .8 + .02, -.75); poly(g, '#fff', s * .8 - .14, -.72, s * .8, -.88, s * .8 + .14, -.72); poly(g, col, s * .8 - .09, -.55, s * .8 + .09, -.55, s * .8 + .09, -.05, s * .8, -.17, s * .8 - .09, -.05); } g.restore(); };
     const busy = [...M.DOORS, M.EXIT, ...M.SPAWNS.map(s => [s.x, s.y])];

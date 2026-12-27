@@ -3,13 +3,13 @@
 // most for its price, looking a few walls ahead, then drops every tower the walk does not need. The order of the list is the
 // order a computer builds in. Without an area number it splits the work over a few processes.
 const Sim = require('../sim.js'), { fork } = require('child_process');
-const MAPS = (process.env.MAPS || 'nine,duo').split(','), jobs = MAPS.flatMap(m => Sim.MAPS[m].slots.map((s, i) => [m, i]));
+const MAPS = (process.env.MAPS || 'nine,duo').split(','), jobs = MAPS.flatMap(m => [...Sim.MAPS[m].slots, Sim.MAPS[m].shared].filter(Boolean).map((s, i) => [m, i])) /* a room everybody shares comes last */;
 if (process.argv[2] == null) {
   const out = {}; let next = 0, live = 0;
   const more = () => { while (live < 4 && next < jobs.length) { live++; const j = next++; fork(__filename, [j], { silent: true }).on('message', m => { (out[m.map] ||= [])[m.i] = m.plan; console.error(m.note); }).on('exit', () => { live--; if (next < jobs.length) more(); else if (!live) console.log(JSON.stringify(out)); }); } }; more();
 } else {
   const [id, zone] = jobs[+process.argv[2]], full = Sim.MAPS[id].plus2 || Sim.MAPS[id].plus || id; Sim.use(full);
-  const M = Sim.MAPS[full], { W, H, ROCK } = Sim, s = Sim.SLOTS[zone], SW = s.w + 2, SH = s.h + 2, cell = (x, y) => (y - s.y + 1) * SW + x - s.x + 1;
+  const M = Sim.MAPS[full], { W, H, ROCK } = Sim, s = Sim.ROOMS[zone], SW = s.w + 2, SH = s.h + 2, cell = (x, y) => (y - s.y + 1) * SW + x - s.x + 1;
   // The area with a rim one tile wide around it. Doors and gates in the rim are the ways in and out.
   const base = new Uint8Array(SW * SH).fill(1); for (let y = s.y; y < s.y + s.h; y++) for (let x = s.x; x < s.x + s.w; x++) base[cell(x, y)] = 0;
   const legs = new Map(); Sim.routes(new Array(W * H).fill(0)).forEach((r, n) => {
