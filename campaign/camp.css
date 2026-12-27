@@ -1,0 +1,25 @@
+/* The campaign's own screens. Everything in a hold is the main game's style.css. */
+#menu,#bInvite,#bFriend,#coach:empty,#lobby{display:none!important}
+#camp{position:fixed;inset:0;z-index:8;overflow:auto;background:#0b1a27;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);color:#eef5f8}
+#camp .pass{position:sticky;top:0;height:100vh;overflow:hidden}#camp .pass svg{width:100%;height:100%;display:block}
+#camp .dim{filter:brightness(.55)}
+#camp text{font:700 21px "Alegreya Sans",sans-serif;fill:#fff;text-anchor:middle;paint-order:stroke;stroke:#0a1824;stroke-width:5px}#camp text.s{font-size:15px;fill:#a9dcf7}#camp text.town{font-size:18px;fill:#ffdf9e}
+#camp .hold{cursor:pointer}#camp .far{cursor:default;opacity:.62}#camp .hold:focus-visible{outline:3px solid #ffc861;outline-offset:4px}#camp .hold:not(.far):hover text{fill:#ffdf9e}
+#camp .fire{animation:flicker 2.7s ease-in-out infinite;pointer-events:none}@keyframes flicker{0%,100%{opacity:.95}30%{opacity:.7}45%{opacity:1}70%{opacity:.8}}
+#camp .page{padding:clamp(18px,3.2vw,44px);max-width:760px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+#camp h1{display:block;font-size:clamp(46px,5.4vw,78px);line-height:.9;color:#ffd48a}#camp h2{font:800 34px/1 "Grenze Gotisch",Georgia,serif;margin:8px 0 0;padding-left:26px;position:relative}#camp h2:before{content:"";position:absolute;left:0;top:5px;width:15px;height:24px;background:var(--h);clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%)}
+#camp h3{margin:8px 0 0;font-size:18px}#camp p{margin:0;max-width:62ch}#camp .tale{font-size:20px;line-height:1.4}#camp .job{color:#ffd48a;font-weight:700;font-size:17px}#camp .note{color:#a9c3d0}
+#camp .facts{color:#c5d8e2}#camp .facts b{font-size:22px;color:#fff}#camp ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+#camp button{background:#17344a;border-color:#35607c;min-height:44px}#camp button:hover{background:#20455f}#camp .prime{background:#c4442b;border-color:#e76a48;font-weight:800;font-size:22px;padding:10px 24px}#camp .prime:hover{background:#d8533a}
+#camp .come{display:flex;flex-wrap:wrap;gap:4px 10px}#camp figure{margin:0;display:grid;justify-items:center;width:74px;text-align:center;font-size:14px;line-height:1.1}#camp figure canvas{width:52px;height:52px;border-radius:50%;background:#7fa5b8}
+#camp .facs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#camp .facs button{display:grid;justify-items:center;padding:4px 2px 6px;font-size:15px;line-height:1.1}#camp .facs canvas{width:46px;height:46px}#camp .on{border-color:#ffc861;box-shadow:0 0 0 2px #ffc861;background:#24506c}
+#camp .diff{display:flex;gap:6px}#camp .go{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#camp .quiet{align-self:start;background:none;border-color:transparent;color:#a9c3d0;text-decoration:underline;padding-left:0}
+#camp .wide{align-self:center}#camp .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}#camp .two button{display:grid;justify-items:center;align-content:start;gap:8px;padding:16px;text-align:center}#camp .two canvas{width:150px;height:150px;border-radius:50%;background:radial-gradient(#6d93a8,#254a60)}#camp .two b{font:800 27px/1 "Grenze Gotisch",Georgia,serif}#camp .two span{font-size:18px;line-height:1.35;color:#d3e3eb}#camp .two strong{color:#ffd48a;font-size:18px;margin-top:auto}
+#verse{position:fixed;left:50%;bottom:calc(168px + 3vh);transform:translate(-50%,12px);z-index:5;width:max-content;max-width:min(680px,88vw);padding:12px 24px;text-align:center;font-size:22px;line-height:1.35;font-weight:700;color:#f2f8fb;background:#0a1824eb;border-radius:8px;opacity:0;transition:opacity .9s,transform .9s;pointer-events:none}#verse.on{opacity:1;transform:translate(-50%,0)}
+.it.shut{opacity:.42;cursor:default}.it.shut canvas{filter:grayscale(1)}.more{color:#8fd8ff!important;font-style:normal}#banner em.more{display:block}
+#end .card{max-width:760px}
+@media(max-width:860px){#camp{grid-template-columns:minmax(0,1fr)}#camp .pass{position:relative;height:62vw;min-height:340px}#camp .pass svg{height:auto;min-height:100%}#camp .two{gap:8px}#camp .two button{padding:10px 6px}#camp .two canvas{width:96px;height:96px}#verse{font-size:18px}}
+@media(prefers-reduced-motion:reduce){#camp .fire{animation:none}#verse{transition:none}}
+.it.shut .vs{display:none}
+#camp .page>.go{position:sticky;bottom:0;padding:10px 0;background:#0b1a27}
+#camp a.quiet{color:#a9c3d0;min-height:44px;display:inline-flex;align-items:center;align-self:start}

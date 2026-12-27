@@ -1,0 +1,13 @@
+// Plays holds without graphics: node campaign/tools/balance.js [hold 1-6|all] [easy|normal|hard] [seeds] [leaks per hold, for Gray Hold]
+// A computer plays your seat with each of the five builders. It clicks about as fast as a person, and plans worse.
+const Holds = require('../holds.js'), [, , which = 'all', diff = 'normal', seeds = '2', leaks = '4'] = process.argv;
+for (const i of which === 'all' ? [0, 1, 2, 3, 4, 5] : [+which - 1]) {
+  const out = []; let time = 0;
+  for (let fac = 0; fac < 5; fac++) for (let s = 1; s <= +seeds; s++) {
+    const run = { won: {}, seat: [] }; for (let j = 0; j < i; j++) { run.seat[j] = s % 2; run.won[j] = { got: +leaks ? { [Holds.LIST[j].waves.at(-2)[0]]: +leaks } : {} }; }
+    const g = Sim.create({ ...Holds.setup(run, i, fac, diff, s * 41), demo: 1 }); g.P[g.me].fac = fac;
+    const marks = []; let l = 0; while (!g.over && g.t < 2400) { const p = g.P[g.me]; if (p.ai.cd > .5) p.ai.cd = g.t < 1 ? 5 : .5; Sim.step(g, 1 / 20); if (g.level !== l) { l = g.level; marks.push(g.lives); } }
+    time += g.t; out.push(`${Sim.FACTIONS[fac].id.padEnd(6)} ${g.over.win ? 'won ' + g.lives : 'LOST at ' + g.level}`.padEnd(20) + marks.join(' ') + `  gold ${Math.round(g.P[g.me].worth)}`);
+  }
+  console.log(`${Holds.LIST[i].name}, ${diff}, ${Math.round(time / out.length)}s each\n  ` + out.join('\n  '));
+}
