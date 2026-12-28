@@ -75,13 +75,15 @@ const Art = (() => {
   const hue = (f, k) => Sim.EL[Sim.FACTIONS[f].towers[k].el].col;
   function base(g, f, k, n, own) {
     const [m, d, l] = PAL[f], w = (k === 4 ? .42 : .36) + n * .008, h = (n - 1) * .02, c = own || d;
-    disc(g, '#2f4f5a44', .06, .37, w + .07, .42); if (n > 2) for (const s of [-1, 1]) POST[f](g, s * (w - .01), -.04 - h, .75 + n * .07);
+    disc(g, '#2f4f5a44', .06, .39, w + (n > 2 ? .15 : .07), .42);
+    if (n > 2) { const u = w + .09; poly(g, '#9aa8ad', -u, .33, u, .33, u - .04, .49, -u + .04, .49); poly(g, '#6f7d83', .05, .33, u, .33, u - .04, .49, .05, .49); line(g, '#dfe8ea', .025, -u, .33, u, .33); if (n > 4) for (const s of [-1, 1]) { disc(g, '#5a3c00', s * (u - .07), .41, .05); disc(g, GOLD, s * (u - .07), .41, .035); } } // from level 3 the tower stands on a stone step, gold studs at 5
+    if (n > 2) for (const s of [-1, 1]) POST[f](g, s * (w - .01), -.04 - h, .75 + n * .07);
     poly(g, c, -w, .1 - h, w, .1 - h, w - .02, .28, -w + .02, .28); poly(g, c, -w - .01, .24, w + .01, .24, w - .04, .43, -w + .04, .43);
     poly(g, '#0000002e', .05, .1 - h, w, .1 - h, w - .02, .24, w + .01, .24, w - .04, .43, .05, .43); line(g, '#0003', .025, -w + .01, .245, w - .01, .245);
     if (n > 1) line(g, n > 3 ? GOLD : l, .035, -w, .24, w, .24); if (n > 4) line(g, GOLD, .03, -w + .04, .42, w - .04, .42);
     disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, hue(f, k), 0, .108 - h, w * .84, .38); disc(g, m, 0, .118 - h, w * (.74 - n * .035), .38);
   }
-  const grow = (k, n) => (k === 4 ? .92 + n * .1 : .84 + n * .075) * (n > 5 ? 1.2 : 1);
+  const grow = (k, n) => k === 4 ? (1.02 + n * .095) * (n > 5 ? 1.14 : 1) : (1 + n * .07) * (n > 5 ? 1.09 : 1); // the weapon is what tells towers apart: big from level 1
   function tower(g, f, k, lv, own, part = 0) {
     if (part < 2) {
     // Light on the snow in the colour of the damage type: none at level 1, a wide pool at level 6.
