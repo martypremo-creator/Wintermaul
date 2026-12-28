@@ -6,10 +6,10 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 38.1; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 39; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Every builder now sets its towers in its own stakes, ice, bones, roots or brass, from level 1. Enemies die in their own way: fliers spin down, shades come apart, golems crumble. Achievements open from the button beside your rank.';
+  const NEWS = 'Best play: the end screen shows your best three seconds again. With a friend, going faster now takes both of you: one asks, the other presses F. Slowing down still takes one press.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -28,6 +28,7 @@ ui: {
   const clean = Net.clean, called = i => S && S.P[i] ? playing && i === seat ? clean(opt.name) : S.P[i].human ? Net.names[i] || '' : '' : '', nm = i => called(i) || SLOTS[i].n, full = i => called(i) ? `${called(i)} (${SLOTS[i].n})` : SLOTS[i].n;
   // Every order goes through act(). Alone or as host it runs now; a guest checks it, then sends it to the host.
   function act(o) {
+    if (clip) return '';
     if (Net.role !== 'guest') { const n = S.n, e = Sim.exec(S, seat, o); if (!e) Net.order(n, seat, o); return e; }
     if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < T.cost) return 'Not enough gold'; const e = Sim.why(S, me(), o.x, o.y); if (e) return e; }
     if (o.a === 'up') { const t = S.towers.find(t => t.id === o.id), n = t && Sim.upCost(S, t); if (!t || !ours(t)) return 'Not your tower'; if (!n) return 'Fully upgraded'; if (me().gold < n) return 'Not enough gold'; }
@@ -133,7 +134,7 @@ ui: {
       const a = clock - s.t, all = S.towers.filter(t => Sim.owner(S, t.o) === Sim.owner(S, s.i)), far = Math.max(6, ...all.map(t => Math.hypot(t.x - s.x, t.y - s.y))), front = a / 1.4 * far;
       if (a < 1.4 && !calm) { g.globalAlpha = 1 - a / 1.6; ring(s.x, s.y, front, '#ffd86b'); ring(s.x, s.y, front * .96, '#fff'); g.globalAlpha = 1; }
       if (Sim.owner(S, s.i) === seat) { const q = P(s.x, s.y), y = q[1] + c * (2.6 - Math.min(1, a) * .4); g.globalAlpha = Math.min(1, (3 - a) * 1.5); label(`All your towers +${s.up}% damage`, q[0], y, '#8a5a00', .62); label(`+${money(s.g)} gold every level`, q[0], y + c * .75, '#8a5a00', .62); g.globalAlpha = 1; }
-      const step = Math.ceil(all.length / 60); all.forEach((t, j) => { const u = a - Math.hypot(t.x - s.x, t.y - s.y) / far * 1.4; if (u < 0 || u > 1.5) return; const q = P(t.x, t.y); g.globalAlpha = Math.max(0, 1 - u / .7) * .75; Art.disc(g, '#ffd86b', q[0], q[1] - c * .15, c * (.45 + u * .5)); g.globalAlpha = Math.min(1, (1.5 - u) * 2); if (!(j % step)) label(`+${s.up}%`, q[0], q[1] - c * (.7 + u * .45), '#8a5a00', .5); g.globalAlpha = 1; });
+      const step = Math.ceil(all.length / 60), own = Sim.owner(S, s.i) === seat, lab = new Set(); all.forEach((t, j) => { const u = a - Math.hypot(t.x - s.x, t.y - s.y) / far * 1.4; if (u < 0 || u > 1.5) return; const q = P(t.x, t.y); g.globalAlpha = Math.max(0, 1 - u / .7) * .75; Art.disc(g, '#ffd86b', q[0], q[1] - c * .15, c * (.45 + u * .5)); g.globalAlpha = Math.min(1, (1.5 - u) * 2); if (own && !(j % step) && !lab.has(t.x - 1 + ',' + t.y) && !lab.has(t.x + 1 + ',' + t.y)) { lab.add(t.x + ',' + t.y); label(`+${s.up}%`, q[0], q[1] - c * (.7 + u * .45), '#8a5a00', .5); } /* the number only over your own towers, and never two side by side: a row of them ran together */ g.globalAlpha = 1; });
     }
   }
   function smoke() { if (calm) return; Art.TOWN.forEach((t, i) => { if (!i) return; for (let j = 0; j < 4; j++) { const a = mod(clock * .16 + j / 4 + i * .37), q = P(Sim.EXIT[0] + t[0] + (t[3] ? -.3 : .3) * t[2] - a * .9, Sim.EXIT[1] + t[1] - .8 * t[2] - a * 1.7); g.globalAlpha = (1 - a) * .4; Art.disc(g, '#eef3f1', q[0], q[1], c * (.09 + a * .24)); } }); g.globalAlpha = 1; }
@@ -176,6 +177,7 @@ ui: {
   // A tower has just fired when its reload time jumps up. The rules stop that clock between levels, so it is timed here.
   const shotAt = new Map(); function recoil(o) { let s = shotAt.get(o.id); if (!s) shotAt.set(o.id, s = { cd: o.cd, t: -9 }); if (o.cd > s.cd + .2 && S.creeps.length) s.t = clock; s.cd = o.cd; return Math.max(0, 1 - Math.max(0, clock - s.t) / .25); }
   const DEATH = ['#a9b4c0', '#c2d0da', '#a2413a', '#6f97c2', '#8b959c', '#6a5b8c', '#f4eedc', '#4fb3ba', '#8a989e', '#bfeaff', '#efe8d3', '#5fae9a']; // what flies off each kind when it dies
+  let clip = null, best = null, snaps = [], marks = [], falls = [];
   let hurtT = 0, drawn = 0, seenHp = new Map(), prints = [], bodies = [], printT = 0, shake = 0;
   function tracks() {
     if (calm) return; if (Math.abs(clock - printT) > .22) { printT = clock; for (const k of S.creeps) if (!CREEPS[k.k].air && prints.length < 700) prints.push([k.x + Math.sin(k.id * 7 + clock * 8) * .1, k.y + .24, clock, CREEPS[k.k].boss ? 2 : 1]); while (prints.length && clock - prints[0][2] > 5) prints.shift(); }
@@ -183,7 +185,7 @@ ui: {
   }
   // A creep that is gone but was not at the exit has been killed: it topples and sinks into the snow.
   function fallen() {
-    for (const [id, v] of seenHp) if (v.n !== drawn) { seenHp.delete(id); if (v.x != null && Math.hypot(v.x - Sim.EXIT[0], v.y - Sim.EXIT[1]) > 1.2 && bodies.length < 60) { bodies.push({ ...v, id, t: clock }); if (CREEPS[v.k].boss) { burst(v.x, v.y, '#fff', 26); burst(v.x, v.y, '#f3cf73', 40); shake = 1.2; flares.push({ x: v.x, y: v.y, t: clock, col: '#ffd86b', big: 1 }); thud(.3, 1.3, 58); setTimeout(() => thud(.16, .9, 90), 180); if (playing && !calm) { const e = $('stage'); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } downBoss(v.k); } } }
+    for (const [id, v] of seenHp) if (v.n !== drawn) { seenHp.delete(id); if (v.x != null && !clip) { falls.push([S.n, v.x, v.y]); if (falls.length > 300) falls.splice(0, 100); } if (v.x != null && Math.hypot(v.x - Sim.EXIT[0], v.y - Sim.EXIT[1]) > 1.2 && bodies.length < 60) { bodies.push({ ...v, id, t: clock }); if (CREEPS[v.k].boss) { burst(v.x, v.y, '#fff', 26); burst(v.x, v.y, '#f3cf73', 40); shake = 1.2; flares.push({ x: v.x, y: v.y, t: clock, col: '#ffd86b', big: 1 }); thud(.3, 1.3, 58); setTimeout(() => thud(.16, .9, 90), 180); if (playing && !calm) { const e = $('stage'); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } downBoss(v.k); } } }
     bodies = bodies.filter(b => clock - b.t < .7 && clock >= b.t); if (calm) return;
     // Every kind dies its own way: fliers spin down out of the sky, shades come apart upward, shamans and golems crumble where
     // they stand, brutes go over slowly, the rest tumble. Each throws a few pieces in its own colour, and a ring marks the hit.
@@ -707,11 +709,18 @@ function welcome() {
   function look(i) { view = i; goTo(i, !wide() || c > fit * 1.02); hud(); }
   $('bMap').onclick = () => { if (c > fit * 1.02 || off()) whole(); else goTo(seat, true); };
   // A pause says so in large letters over the map, and names who pressed it, or a friend takes it for a crash.
-  let pauser = -1; const setSpeed = v => { speed = v; $('bSpeed').textContent = v + '×'; };
-  const pause = (v, by = -1) => { paused = v; pauser = v ? by : -1; $('bPause').textContent = v ? 'Play' : 'Pause'; const e = $('halt'); e.hidden = !v || !playing || S.over; if (!v) return; e.innerHTML = `<strong>${hold ? 'Waiting' : 'Paused'}</strong><p>${hold ? 'Your friend is choosing a color. Press here to start without them.' : (SLOTS[by] && together() ? (by === seat ? 'You' : nm(by)) + ' paused the game. ' : '') + 'Press here or Space to play on.'}</p>`; };
+  let pauser = -1, wants = {}, asked = null; const setSpeed = v => { speed = v; label(); };
+  // Going faster takes everyone: the match runs at the slowest speed anybody asked for, so one press slows it down and nobody is rushed.
+  // wants: seat → the speed that player asked for. asked: [seat, speed] of whoever asks for more than the match runs at.
+  const who = i => called(i) || nm(i);
+  function label() { const b = $('bSpeed'), a = asked && asked[1] > speed ? asked : null; b.textContent = a ? `${speed}× · ${a[1]}×?` : speed + '×'; b.classList.toggle('ask', !!a && a[0] !== seat); b.title = !a ? 'Game speed (F)' : a[0] === seat ? `You asked for ${a[1]}×. It starts when everyone has pressed F.` : `${who(a[0])} asks for ${a[1]}×. Press F to agree.`; }
+  function wish(w) { const was = asked; asked = null; for (const i in w) if (w[i] > speed && (!asked || w[i] > asked[1])) asked = [+i, w[i]]; label(); if (asked && asked[0] !== seat && (wants[seat] || 1) < asked[1] && (!was || was[0] !== asked[0] || was[1] !== asked[1])) toast(`${who(asked[0])} asks for ${asked[1]}×. Press F to agree`, 0, 3500); }
+  function tally() { if (!playing || Net.role === 'guest') return; if (wants[seat] == null) wants[seat] = together() ? 1 : speed; const w = {}; for (const i of [seat, ...Net.seats()]) w[i] = wants[i] || 1; wants = w; const v = Math.min(...Object.values(w)); if (v !== speed) setSpeed(v); wish(w); }
+  const want = (i, v) => { if (v < speed) for (const j in wants) wants[j] = Math.min(wants[j], v); wants[i] = v; tally(); }; // slowing down settles it: nobody is left asking
+  const pause = (v, by = -1) => { paused = v; pauser = v ? by : -1; $('bPause').textContent = v ? 'Play' : 'Pause'; const e = $('halt'); e.hidden = !v || !playing || S.over || !!clip; if (!v) return; e.innerHTML = `<strong>${hold ? 'Waiting' : 'Paused'}</strong><p>${hold ? 'Your friend is choosing a color. Press here to start without them.' : (SLOTS[by] && together() ? (by === seat ? 'You' : nm(by)) + ' paused the game. ' : '') + 'Press here or Space to play on.'}</p>`; };
   $('halt').onclick = () => $('bPause').click();
   $('bPause').onclick = () => { if (!playing || S.over) return; if (Net.role === 'guest') Net.ask({ p: !paused }); else { if (hold) { hold = false; waived = true; } pause(!paused, seat); Net.flush(true); } };
-  $('bSpeed').onclick = () => { const v = speed === 3 ? 1 : speed + 1; if (Net.role === 'guest') Net.ask({ sp: v }); else setSpeed(v); };
+  $('bSpeed').onclick = () => { const mine = wants[seat] || (together() ? 1 : speed), v = asked && asked[0] !== seat && asked[1] > mine ? asked[1] : mine % 3 + 1; if (Net.role === 'guest') { wants[seat] = v; Net.ask({ sp: v }); } else want(seat, v); if (together() && v > speed && !(asked && asked[0] !== seat && asked[1] >= v)) setTimeout(() => { if (speed < v && (wants[seat] || 1) === v) toast(`Asked for ${v}×. It starts when your friend presses F too`, 0, 2600); }, 250); };
   $('bOpt').onclick = e => { e.stopPropagation(); sendable(); $('opts').hidden = !$('opts').hidden; $('bOpt').setAttribute('aria-expanded', !$('opts').hidden); };
   addEventListener('pointerdown', e => { if (!e.target.closest('#opts,#bOpt')) { $('opts').hidden = true; $('bOpt').setAttribute('aria-expanded', false); } });
   $('bNext').onclick = () => { if (!opt.music) $('bMusic').click(); Music.next(); }; $('bLog').onclick = () => copyLog($('bLog'));
@@ -740,6 +749,7 @@ function welcome() {
   function slide(dt) { if (!held.size || !playing) return; let x = 0, y = 0; for (const k of held) { x += MOVE[k][0]; y += MOVE[k][1]; } const v = Math.min(dt, .1) * cv.width / c * .55; cam.x += x * v; cam.y += y * v; camera(); }
   addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.target.closest('button,input') && $('inv').hidden && $('askBox').hidden && (playing || together())) { e.preventDefault(); openChat(); return; }
+    if (clip) { e.preventDefault(); endClip(); return; }
     if (e.key === 'Escape' && !$('end').hidden) { showMap(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || !playing) return; const k = e.key.toUpperCase(); if (S.over && !MOVE[k] && k !== 'Z') return;
     if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'Q') aiming(!aim); else if (k === 'G') showTown(!townOn); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; aiming(false); townOn = false; hud(); }
@@ -771,7 +781,7 @@ function welcome() {
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}" title="${f.blurb}"><canvas></canvas><b>${f.name}<em></em></b><span>${f.towers.slice(1).map(t => t.role).join(', ')}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (Net.role === 'guest' && b.closest('.ro')) return; if (d.m) { if (b.closest('#side3')) gated = byHand = true; else chose = true; pickMap(d.m === 'thirds' && b.closest('#maps') && lobbied() && !byHand ? 'thirdsPlus' : d.m); return; } if (d.h) { opt.share = +d.h; opts(); return; } if (d.r) { if (Net.role === 'guest') return; opt.rules[d.r] = opt.rules[d.r] ? 0 : 1; ruleAt = d.r; opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.l) { if (Net.role === 'guest') return; (opt.len ||= {})[lenKey()] = +d.l; keep(); opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.f) opt.fac = +d.f; if (d.p) { const was = opt.slot; opt.slot = +d.p; Net.claim(was); } if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
+  function begin(s, play, as) { wants = {}; asked = null; if (clip) { Object.assign(cam, clip.cam); clip = null; $('cap').hidden = true; $('stage').classList.remove('clip'); } best = null; snaps = []; marks = []; falls = []; said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
   // A match does not begin while a friend is still choosing. The host can press Play to go ahead anyway.
   let hold = false, waived = false;
   // The title screen: a battle between computers plays behind three buttons. The setup opens on a click or when a friend is
@@ -805,7 +815,7 @@ function welcome() {
     if (attract) { cam.z = fit * 2.1; drift(0); }
     if (was && Net.role === 'host') Net.lobby(); invite();
   }
-  function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
+  function autosave() { if (playing && !S.over && !clip && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
   $('bStart').onclick = () => { if (Net.role !== 'guest') for (const v of Object.keys(OLD)) store.set('save' + v, null); if (Net.role !== 'guest' || Net.linked) big(); if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; attract = false; document.body.classList.remove('attract'); begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, rules: opt.rules, levels: levels(), guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
   $('bResume').onclick = () => { big(); let s = null; try { s = Sim.load(store.get('save' + Sim.V)); } catch { } if (s) { const here = Net.role === 'host' ? Net.seats() : []; s.P.forEach(p => { if (p.human && p.id !== s.me && !here.includes(p.id)) Sim.exec(s, p.id, { a: 'leave' }); }); for (const i of here) if (i !== s.me && !s.P[i].human) Sim.exec(s, i, { a: 'take' }); } s ? (begin(s, true), Net.started(), pause(true, seat)) : toast('That save could not be read'); };
   addEventListener('pagehide', autosave); document.addEventListener('visibilitychange', () => { if (Music.state.ctx) music(); if (document.hidden) { autosave(); if (playing && !S.over && !together()) pause(true); } });
@@ -817,6 +827,29 @@ function welcome() {
     return `<h3>${S.over.win ? 'What got through' : 'What killed you'}</h3><ul>${worst.slice(0, 8).map(([l, r]) => `<li>Level ${l}, ${CREEPS[r.k].n}: ${r.n} got through, −${r.lives} ${r.lives === 1 ? 'life' : 'lives'}</li>`).join('')}</ul><p><b>${k.n} hurt you most.</b> ${tip} They are weak to ${names(k.weak)}.</p>`;
   }
   // Put the score away and look over the final board. The button in the header brings it back.
+  // ---- the best play: the three seconds in which one player's towers felled the most, shown again from the end screen ----
+  // While a match runs, a copy of it is kept every five seconds. The copy from just before the best three seconds is put aside,
+  // and the clip plays that copy forward with the orders given since, which is exactly what happened.
+  const SPAN = 60, LEAD = 40, TAIL = 50, esc = s => String(s).replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
+  function scout() {
+    const n = S.n; if (!snaps.length || n - snaps[snaps.length - 1].n >= 100 || n < snaps[snaps.length - 1].n) { snaps.push({ n, s: Sim.save(S) }); if (snaps.length > 4) snaps.shift(); }
+    marks.push([n, S.P.map(p => p.kills), S.P.map(p => p.saves)]); while (marks.length > 2 && n - marks[1][0] >= SPAN) marks.shift();
+    const [n0, k0, s0] = marks[0]; if (n - n0 < SPAN || n - n0 > SPAN * 2) return;
+    S.P.forEach((p, i) => { const k = p.kills - (k0[i] || 0), sv = p.saves - (s0[i] || 0); if (!p.human || k + sv < 6 || best && (k + sv < best.score || k + sv === best.score && n0 <= best.n1)) return; // as good as the best so far and later in the match: the later one is shown
+      const snap = [...snaps].reverse().find(q => q.n <= n0 - LEAD) || snaps[0], mine = falls.filter(f => f[0] >= n0 && f[0] <= n), own = mine.filter(f => { const r = Sim.room(Math.round(f[1]), Math.round(f[2])); return r >= 0 && r < S.P.length && Sim.owner(S, r) === i; }), at = own.length > 2 ? own : mine, mid = a => a.sort((x, y) => x - y)[a.length >> 1], z = SLOTS[i];
+      best = { score: k + sv, i, k, sv, n0, n1: n, level: S.level, snap, x: at.length ? mid(at.map(f => f[1])) : z.x + z.w / 2, y: at.length ? mid(at.map(f => f[2])) : z.y + z.h / 2 }; });
+  }
+  const bestLine = () => best ? `${best.i === seat ? 'You' : who(best.i)}, level ${best.level}: ${best.k} kills in three seconds${best.sv ? `, ${best.sv} of them saves` : ''}` : '';
+  function showBest() {
+    if (!best || clip || !S.over) return; const s = Sim.load(best.snap.s); if (!s) return; s.fx = [];
+    const orders = S.rec.filter(r => r[0] >= s.n && r[0] <= best.n1 + TAIL); clip = { keep: S, cam: { ...cam }, orders, at: 0, end: best.n1 + TAIL }; S = s;
+    while (S.n < best.n0 - LEAD && !S.over) roll(); foremen(); acc = 0; cam.x = best.x; cam.y = best.y; cam.z = near(); camera();
+    $('end').hidden = true; $('opts').hidden = true; $('stage').classList.add('clip'); const e = $('cap'); e.innerHTML = `<strong>Best play</strong><p>${esc(bestLine())}</p><small>Click or press any key to go back</small>`; e.hidden = false;
+  }
+  function roll() { while (clip.at < clip.orders.length && clip.orders[clip.at][0] <= S.n) { const o = clip.orders[clip.at++]; Sim.exec(S, o[1], o[2]); } Sim.step(S, DT); }
+  function reel(dt) { clock += dt; acc += dt * (S.n >= best.n0 && S.n < best.n1 ? .55 : 1); while (acc >= DT && S.n < clip.end && !S.over) { acc -= DT; roll(); } if (S.n >= clip.end || S.over) { endClip(); return 0; } return Math.min(1, acc / DT); }
+  function endClip() { if (!clip) return; S = clip.keep; Object.assign(cam, clip.cam); clip = null; acc = 0; foremen(); lives = S.lives; camera(); $('cap').hidden = true; $('stage').classList.remove('clip'); $('banner').className = ''; $('end').hidden = false; }
+  $('stage').addEventListener('pointerdown', e => { if (clip) { e.stopPropagation(); e.preventDefault(); endClip(); } }, true);
   function showMap() { $('end').hidden = true; seen = true; $('bScore').hidden = false; whole(); }
   $('bScore').onclick = () => { $('end').hidden = false; };
   let seen = false, endT = 0, rockets = [], duskT = 0, awarded = null, aw = null;
@@ -865,7 +898,7 @@ function welcome() {
   function finish() { $('bScore').hidden = true;
     const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();
     if (awarded !== S) { awarded = S; aw = Rank.award(S, seat); rankChip(); if (aw.after.r > aw.before.r || aw.fresh.length) setTimeout(() => [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .35, 'triangle', .05), j * 110)), 900); }
-    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.len(S)} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${rankRow(aw)}${report()}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td>${p.human && (p.id === seat ? Rank.mark() : Net.marks[p.id]) ? Rank.badge(...(p.id === seat ? Rank.mark() : Net.marks[p.id]), 16) : ''}<b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eR" title="Your rank and all ten achievements. For show only">${achLine()}</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`; $('eR').onclick = () => { rankCard(); $('rankBox').hidden = false; };
+    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.len(S)} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${rankRow(aw)}${report()}${best ? `<button id="eP" class="bp"><b>▶ Best play</b> ${esc(bestLine())}</button>` : ''}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td>${p.human && (p.id === seat ? Rank.mark() : Net.marks[p.id]) ? Rank.badge(...(p.id === seat ? Rank.mark() : Net.marks[p.id]), 16) : ''}<b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eR" title="Your rank and all ten achievements. For show only">${achLine()}</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`; $('eR').onclick = () => { rankCard(); $('rankBox').hidden = false; }; if ($('eP')) $('eP').onclick = showBest;
     e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; }
   }
 
@@ -934,7 +967,7 @@ function welcome() {
   $('invClose').onclick = () => { $('inv').hidden = true; };
   $('invCopy').onclick = async () => { $('invUrl').select(); try { await navigator.clipboard.writeText($('invUrl').value); $('invCopy').textContent = 'Copied'; } catch { $('invCopy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('invCopy').textContent = 'Copy link'; }, 1500); };
   Net.init({
-    state: () => S, seat: () => playing ? seat : opt.slot, playing: () => playing && !S.over, paused: () => paused, pauser: () => pauser, speed: () => speed, pause: (v, by) => { pause(v, by); Net.flush(true); }, setSpeed, say: toast, changed: () => invite(), map: () => playing ? S.map : opt.map, diff: () => playing ? S.diff : opt.diff, share: () => !!opt.share, rules: () => opt.rules, levels, mark: () => Rank.mark(),
+    state: () => clip ? clip.keep : S, seat: () => playing ? seat : opt.slot, playing: () => playing && !S.over && !clip, paused: () => paused, pauser: () => pauser, speed: () => speed, pause: (v, by) => { pause(v, by); Net.flush(true); }, setSpeed, say: toast, changed: () => invite(), map: () => playing ? S.map : opt.map, diff: () => playing ? S.diff : opt.diff, share: () => !!opt.share, rules: () => opt.rules, levels, mark: () => Rank.mark(),
     act(i, o) { const n = S.n, e = Sim.exec(S, i, o); if (!e) Net.order(n, i, o); },
     lobby(m) {
       if (m.b > BUILD && (!playing || S.over)) { let was; try { was = sessionStorage.getItem('rimewall.re'); sessionStorage.setItem('rimewall.re', m.b); } catch { was = m.b; } if (was !== String(m.b)) { $('bNew').onclick(); return; } } // the host has a newer version: get it, once
@@ -942,21 +975,24 @@ function welcome() {
       if (again || !m.on && !playing && !room.asked) { room.asked = 1; Net.hello(opt.slot, opt.fac, opt.name); } if (!playing) opts(); invite(); }, // whoever has the link open is in: there is no Ready button to forget
     // The host took this place, so the two have swapped.
     moved(i) { if (playing || !MAPS[opt.map].slots[i]) return; const was = opt.slot; opt.slot = i; opts(); if (was !== i) toast(`Your friend took ${MAPS[opt.map].slots[was]?.n || 'that place'}. You now have ${MAPS[opt.map].slots[i].n}`, 0); },
-    full(s, as) { if (as != null) { opt.slot = as; begin(s, true, as); $('joinNote').hidden = true; return; } if (!playing) return; s.fx = S.fx; S = s; },
-    sync(p, sp, by) { if (p !== paused || by != null && by !== pauser) pause(p, by); if (sp !== speed) setSpeed(sp); },
+    full(s, as) { if (as != null) { opt.slot = as; begin(s, true, as); $('joinNote').hidden = true; return; } if (!playing) return; if (clip) { s.fx = clip.keep.fx; clip.keep = s; return; } s.fx = S.fx; S = s; },
+    sync(p, sp, by, w) { if (p !== paused || by != null && by !== pauser) pause(p, by); if (sp !== speed) setSpeed(sp); if (w && typeof w === 'object') { const ok = {}; for (const i in w) if (SLOTS[i] && [1, 2, 3].includes(w[i])) ok[i] = w[i]; wants = ok; wish(ok); } },
+    want, wants: () => wants,
     heard, pinged, goOld, build: BUILD, name: () => opt.name, fac: () => opt.fac, lost(m) { const again = playing || room && (room.asked || room.again) ? 1 : 0; if (playing) opt.slot = seat; room = { lost: m, again }; if (playing && !S.over) menu(); invite(); } // again: was in, so goes straight back in
   });
 
   let noteT = 0, hurtL = 0, hudT = 0, saveT = 0;
   function frame(now, hiddenTick) {
     const real = (now - last) / 1000 || 0, dt = Math.min(together() ? 1.5 : .1, (now - last) / 1000 || 0); last = now; let al = 0;
-    if (playing && Net.role === 'guest') { clock += paused ? 0 : dt; if (S.over) Net.follow.acc = 0; else al = Net.follow(S, dt, speed, DT); }
+    if (clip) al = reel(dt);
+    else if (playing && Net.role === 'guest') { clock += paused ? 0 : dt; if (S.over) Net.follow.acc = 0; else al = Net.follow(S, dt, speed, DT); }
     else { if (S.over && !paused) clock += dt; if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : attract ? dt : 0; if (attract) showtime(); while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
+    if (playing && !S.over && !clip) scout();
     if (hiddenTick) return;
     if (attract && !playing) drift(real); slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al);
-    if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } if (now - noteT > 4000) { noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} lives left`); } $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(`${CREEPS[S.last].n} got through: −${hurtL - S.lives} ${hurtL - S.lives === 1 ? 'life' : 'lives'}`); } lives = S.lives; if (S.over && $('end').hidden && !seen) { if (!endT) { endT = now; curtain(); } else if (now - endT > (S.over.win ? 4400 : 3400)) finish(); } }
+    if (clip) { } else if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } if (now - noteT > 4000) { noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} lives left`); } $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(`${CREEPS[S.last].n} got through: −${hurtL - S.lives} ${hurtL - S.lives === 1 ? 'life' : 'lives'}`); } lives = S.lives; if (S.over && $('end').hidden && !seen) { if (!endT) { endT = now; curtain(); } else if (now - endT > (S.over.win ? 4400 : 3400)) finish(); } }
     else if (S.over) menu();
-    if (now - hudT > 120) { hudT = now; hud(); } if (now - saveT > 10000) { saveT = now; autosave(); }
+    if (now - hudT > 120) { hudT = now; hud(); tally(); } if (now - saveT > 10000) { saveT = now; autosave(); }
     requestAnimationFrame(t => frame(t));
   }
   // Browsers stop drawing hidden tabs, so a shared match is kept going by a timer instead.
@@ -964,7 +1000,7 @@ function welcome() {
   setInterval(() => { if (document.hidden && playing && together()) frame(performance.now(), true); }, 250);
   const ro = new ResizeObserver(() => { layout(); putMeter(); }); $('bSound').setAttribute('aria-pressed', opt.sound); 
   const boot = d => { menu(); if (d && d.save) { store.set('save' + Sim.V, d.save); $('bResume').hidden = false; $('bResume').click(); } ro.observe($('stage')); document.fonts?.ready.then(() => { bgc = 0; layout(); }); requestAnimationFrame(t => frame(t)); const j = /^#join-([a-z0-9]{6,12})$/.exec(location.hash); if (j) { opt.seen = Math.min(opt.seen, 1); Net.join(j[1]); } else if (Net.able() && Net.known) Net.host(); invite(); }; // whoever has invited a friend before has their link open again at once
-  const hot = window.claude?.hot; hot?.snapshot?.(() => playing && !S.over ? { save: Sim.save(S) } : {});
+  const hot = window.claude?.hot; hot?.snapshot?.(() => playing && !S.over && !clip ? { save: Sim.save(S) } : {});
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
-  window.__game = { get S() { return S; }, act, step(n) { for (let i = 0; i < n; i++) Sim.step(S, DT); hud(); }, look, P: (x, y) => { const p = P(x, y), r = cv.getBoundingClientRect(); return [r.left + p[0] / dpr, r.top + p[1] / dpr]; } };
+  window.__game = { get S() { return S; }, get best() { return best; }, get clip() { return !!clip; }, act, step(n) { for (let i = 0; i < n; i++) Sim.step(S, DT); hud(); }, look, P: (x, y) => { const p = P(x, y), r = cv.getBoundingClientRect(); return [r.left + p[0] / dpr, r.top + p[1] / dpr]; } };
 }
