@@ -264,3 +264,8 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #end .bp{display:block;width:100%;margin:10px 0 2px;padding:9px 12px;text-align:left;border-color:#ffd86b88;background:#12332f}#end .bp b{color:#ffd86b;margin-right:8px}#end .bp:hover{border-color:#ffd86b}
 #stage.clip canvas{filter:none!important;transition:none!important}#stage.clip #banner,#stage.clip #toast,#stage.clip #coach,#stage.clip #open,#stage.clip #halt{display:none!important}#stage.clip:after{animation:none!important}
 #end .go{flex-wrap:wrap}#end .go button{flex:1 1 auto;white-space:nowrap;padding-left:14px;padding-right:14px}
+#boss.slim{padding:5px 12px 6px;gap:8px}#boss.slim span{width:110px;min-width:0}
+
+/* the way back to the title screen from the setup, and the buttons of the score always in view */
+#menu .card{position:relative}#bTitle{position:absolute;top:18px;right:clamp(16px,3vw,30px);z-index:1}#bTitle[hidden]{display:none}
+#end{place-items:start center}#end .card{padding-bottom:0;margin:auto 0}#end .go{position:sticky;bottom:-16px;margin-top:8px;padding:10px 0 16px;background:var(--spruce)}#end .go #eM{order:-1}#end .go #eA{order:-2}

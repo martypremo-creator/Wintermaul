@@ -399,14 +399,14 @@ const Art = (() => {
     // Bases stand in clearings, each with six trees below it for its woodcutters.
     const yard = (x, y) => M.BASES.some(b => b && Math.abs(x - b[0] - 1) < 2.4 && y > b[1] - 1.5 && y < b[1] + 7);
     const town = (x, y) => y >= M.H - .5 && Math.abs(x - ex) < 8.5 && y < ey + 6.2;
-    for (let y = -Math.floor(m); y < M.H + m - 1; y++) for (let x = -Math.floor(mx); x < M.W + mx; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2) && !town(x, y) && !yard(x, y)) {
+    for (let y = -Math.floor(m); y < M.H + m - 1; y++) for (let x = -Math.floor(mx); x < M.W + mx; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2) && !town(x, y) && !yard(x, y) && !Gates.taken(M, x, y)) {
       const r = R(), p = at(x + (R() - .5) * .3, y + .28), out = x < 0 || y < 0 || x >= M.W || y >= M.H; if (out && (y < -1 || (x > M.W + m * .45 && Math.abs(y - M.H * .55) < m * .85))) continue;
       if (r < .1) rock_(g, p[0], p[1] - c * .1, c * .95); else if (r < (out ? .72 : .82)) pine(g, p[0], p[1], c * (.6 + R() * (out ? .6 : .28)));
     }
     for (const b of M.BASES) if (b) { const p = at(b[0] + 1, b[1] + 3.6); disc(g, '#dbe4e3', p[0], p[1], c * 1.5, 1.5); for (let j = 6; j--;) { const q = at(...tree(b, j)); pine(g, q[0], q[1], c * .8); } }
     TOWN.slice().sort((a, b) => a[1] - b[1]).forEach(t => { const p = at(ex + t[0], ey + t[1]); t === TOWN[0] ? church(g, p[0], p[1], c * t[2]) : house(g, p[0], p[1], c * t[2], t[3]); });
     { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .07; g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(noise(), 'repeat'); g.fillRect(0, 0, w, h); g.restore(); }
-    M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
+    Gates.clear(g, M, c); M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
   }
   // Turns a flat picture into a rounded one: light from the upper left, shade to the lower right, a grain, and a dark rim.
   let grain = null; function noise() { if (grain) return grain; grain = document.createElement('canvas'); grain.width = grain.height = 128; const q = grain.getContext('2d'), d = q.createImageData(128, 128); let s = 11; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = s % 256; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } q.putImageData(d, 0, 0); return grain; }

@@ -6,10 +6,10 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; { const OFF = { shell: 1 }, fresh = opt.rv !== 2; opt.rv = 2; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, OFF[k] && (fresh || !opt.rules || opt.rules[k] == null) ? 0 : opt.rules && opt.rules[k] === 0 ? 0 : 1])); } // house rules: on unless switched off. Those in OFF start switched off, also for whoever had them on only because everything used to be on (Marty on the shells: a forced miss on the top row is annoying)
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 40.1; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 41; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Shelled stragglers are now off unless you switch them on: no more forced miss for the top row. Alone on Two sides, the computers on the other side earn more and build their side up (house rule Stronger partner).';
+  const NEWS = 'The next wave now waits outside its gate, every creature of it, and walks in. Shelled stragglers are off unless you switch them on. Main menu leads to the title screen again. Zooming is smoother.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -56,42 +56,44 @@ ui: {
   function useMap(id) { Sim.use(id); ({ W, H, SLOTS } = Sim); bgc = 0; routeKey = ''; }
 
   // ---- camera: z is the tile size in pixels, cx and cy the tile in the middle of the view ----
-  let MX = 10, spc = 0; const MY = 8;
+  let MX = 10, spc = 0, zk = 1, zoomT = 0; const MY = 8; // spc: the tile size the kept pictures were drawn for. zk: how much they are stretched to fit the tile size of this moment
   let routeKey = '', c = 20, ox = 0, oy = 0, cam = { z: 0, x: 18, y: 12 }, fit = 20, bg = document.createElement('canvas'), bgc = 0, sprites = {}, dpr = 1;
   const P = (x, y) => [ox + x * c, oy + y * c];
   function layout() {
     const b = $('stage').getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(b.width * dpr), h = Math.round(b.height * dpr); if (!w || !h) return;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    fit = Math.min(w / (W + 7), h / (H + 2.4)); camera();
+    fit = Math.min(w / (W + 7), h / (H + 3.9)); camera(); // from the wave waiting above the top wall down to the first houses
   }
   function camera() {
     c = Math.max(fit, Math.min(64 * dpr, cam.z || fit)); const w = cv.width, h = cv.height, hx = w / c / 2, hy = h / c / 2;
     
     // The view may slide past the map's edge, so any corner can be brought to the middle.
-    const sx = Math.max(0, W / 2 - hx) + hx * .65, sy = Math.max(0, H / 2 - hy) + hy * .65, mx = (W - 1) / 2, my = (H - 1) / 2 + .8;
+    const sx = Math.max(0, W / 2 - hx) + hx * .65, sy = Math.max(0, H / 2 - hy) + hy * .65, mx = (W - 1) / 2, my = (H - 1) / 2;
     cam.x = Math.max(mx - sx, Math.min(mx + sx, cam.x)); cam.y = Math.max(my - sy, Math.min(my + sy, cam.y));
-    ox = w / 2 - cam.x * c; oy = h / 2 - cam.y * c; if (Math.abs(spc - c) > .01) { spc = c; sprites = {}; }
+    ox = w / 2 - cam.x * c; oy = h / 2 - cam.y * c; // Every picture is drawn for one tile size. While the wheel turns, the pictures of a moment ago are stretched to fit, and only once
+    // the zoom has rested are they drawn afresh, sharp: drawing hundreds of them anew for every step of the wheel made zooming stutter.
+    if (!spc) spc = c; else if (Math.abs(spc - c) > .01) zoomT = performance.now(); zk = c / spc;
     // The ground is one big picture. It is painted sharp enough for the zoom, up to a size every graphics card can hold.
-    MX = Math.max(10, Math.round((H + 2.4) * 1.05 - W / 2 + 1)); const want = Math.min(c, Math.sqrt(11e6 / ((W + MX * 2) * (H + MY * 2)))); if (!bgc || want > bgc * 1.02 || want < bgc * .5) { bgc = want; Art.ground(bg, bgc, Sim, MX, MY); }
+    MX = Math.max(10, Math.round((H + 2.4) * 1.05 - W / 2 + 1)); const want = Math.min(c, Math.sqrt(11e6 / ((W + MX * 2) * (H + MY * 2)))); if (!bgc || !zoomT && (want > bgc * 1.02 || want < bgc * .5)) { bgc = want; Art.ground(bg, bgc, Sim, MX, MY); }
     $('bMap').textContent = c > fit * 1.02 || off() ? 'Whole map' : 'My area';
   }
-  function goTo(i, zoom) { const s = SLOTS[i]; const b = Sim.BASES[i]; cam.x = s.x + (s.w - 1) / 2 + (b ? b[0] < s.x ? -1.6 : 1.6 : 0); cam.y = s.y + (s.h - 1) / 2 - (s.y === 1 ? .9 : 0); if (zoom) cam.z = near(); camera(); }
+  function goTo(i, zoom) { const s = SLOTS[i]; const b = Sim.BASES[i]; cam.x = s.x + (s.w - 1) / 2 + (b ? b[0] < s.x ? -1.6 : 1.6 : 0); cam.y = s.y + (s.h - 1) / 2 - (s.y === 1 ? 1.4 : 0); if (zoom) cam.z = near(); camera(); }
   // Close enough to build in comfortably, with the neighbours still in view.
   const near = () => Math.max(fit * 1.25, Math.min(cv.width / Math.max(28, SLOTS[Math.min(seat, SLOTS.length - 1)].w + 6), cv.height / 14, 46 * dpr));
-  const off = () => Math.abs(cam.x - (W - 1) / 2) > 1 || Math.abs(cam.y - (H - 1) / 2 - .8) > 1;
-  function whole() { cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; camera(); }
+  const off = () => Math.abs(cam.x - (W - 1) / 2) > 1 || Math.abs(cam.y - (H - 1) / 2) > 1;
+  function whole() { cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2; camera(); }
   const wide = () => fit >= 26 * dpr;
   function zoomAt(f, px, py) { const x = (px - ox) / c, y = (py - oy) / c, z = Math.max(fit, Math.min(64 * dpr, c * f)); cam.z = z; cam.x = x - (px - cv.width / 2) / z; cam.y = y - (py - cv.height / 2) / z; camera(); }
   function sprite(f, k, lv, o, part = 0, fi = -1) {
     const id = f + '/' + k + '/' + lv + '/' + tint(o) + '/' + part + '/' + fi; if (sprites[id]) return sprites[id];
-    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, tint(o), part); Art.relief(s, 2); if (fi >= 0) Art.dye(s, Art.tone(FACTIONS[f].towers[k].fin[fi]), .62, part === 2 ? z : z * .7 + c * .06); return sprites[id] = s; // a final form is dyed in its own colour; the foot keeps the owner's
+    const s = document.createElement('canvas'), z = Math.ceil(spc * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(spc, spc); Art.tower(q, f, k, lv, tint(o), part); Art.relief(s, 2); if (fi >= 0) Art.dye(s, Art.tone(FACTIONS[f].towers[k].fin[fi]), .62, part === 2 ? z : z * .7 + spc * .06); return sprites[id] = s; // a final form is dyed in its own colour; the foot keeps the owner's
   }
 
   // Creeps are drawn once per step of their walk and kept, which leaves time for the shading. A cycle is 24 pictures.
-  function walker(k, t) { const i = Math.floor(mod(t / 2.094) * 24), id = 'c' + k + '/' + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'), z = Math.ceil(c * 2.4 * Math.max(1, Art.SIZE[k] * .8)); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .6); q.scale(c * .82, c * .82); Art.creep(q, k, i / 24 * 2.094); return sprites[id] = Art.relief(s, 2); }
+  function walker(k, t) { const i = Math.floor(mod(t / 2.094) * 24), id = 'c' + k + '/' + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'), z = Math.ceil(spc * 2.4 * Math.max(1, Art.SIZE[k] * .8)); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .6); q.scale(spc * .82, spc * .82); Art.creep(q, k, i / 24 * 2.094); return sprites[id] = Art.relief(s, 2); }
 
   // A base has eight pictures, for its fire and flags.
-  function manor(lv, own) { const i = calm ? 0 : Math.floor(mod(clock * .64) * 8), id = 'b' + lv + own + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'); s.width = Math.ceil(c * 4); s.height = Math.ceil(c * 5); const q = s.getContext('2d'); q.translate(s.width / 2, s.height * .74); q.scale(c * 1.1, c * 1.1); Art.hall(q, lv, own, i / 8 * Math.PI / 2); return sprites[id] = Art.relief(s); }
+  function manor(lv, own) { const i = calm ? 0 : Math.floor(mod(clock * .64) * 8), id = 'b' + lv + own + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'); s.width = Math.ceil(spc * 4); s.height = Math.ceil(spc * 5); const q = s.getContext('2d'); q.translate(s.width / 2, s.height * .74); q.scale(spc * 1.1, spc * 1.1); Art.hall(q, lv, own, i / 8 * Math.PI / 2); return sprites[id] = Art.relief(s); }
 
   // ---- time of day and weather, by level: [level, tint, darkness, snowfall, aurora] ----
   const SKY = [[0, [255, 255, 255, 0], 0, .25, 0], [5, [255, 240, 215, .05], 0, .3, 0], [8, [255, 140, 60, .2], .1, .3, 0], [11, [40, 60, 140, .07], .42, .3, 1], [15, [40, 60, 140, .07], .42, .5, .8], [18, [255, 150, 170, .15], .1, .4, 0], [21, [225, 238, 245, .22], .04, 1.6, 0], [24, [50, 60, 110, .1], .36, 1.2, .3], [27, [25, 30, 110, .08], .46, .5, 1], [30, [150, 10, 25, .13], .42, 1.1, .2]];
@@ -177,7 +179,7 @@ ui: {
   // A tower has just fired when its reload time jumps up. The rules stop that clock between levels, so it is timed here.
   const shotAt = new Map(); function recoil(o) { let s = shotAt.get(o.id); if (!s) shotAt.set(o.id, s = { cd: o.cd, t: -9 }); if (o.cd > s.cd + .2 && S.creeps.length) s.t = clock; s.cd = o.cd; return Math.max(0, 1 - Math.max(0, clock - s.t) / .25); }
   const DEATH = ['#a9b4c0', '#c2d0da', '#a2413a', '#6f97c2', '#8b959c', '#6a5b8c', '#f4eedc', '#4fb3ba', '#8a989e', '#bfeaff', '#efe8d3', '#5fae9a']; // what flies off each kind when it dies
-  let clip = null, best = null, snaps = [], marks = [], falls = [];
+  let matchNo = 0, clip = null, best = null, snaps = [], marks = [], falls = [];
   let hurtT = 0, drawn = 0, seenHp = new Map(), prints = [], bodies = [], printT = 0, shake = 0;
   function tracks() {
     if (calm) return; if (Math.abs(clock - printT) > .22) { printT = clock; for (const k of S.creeps) if (!CREEPS[k.k].air && prints.length < 700) prints.push([k.x + Math.sin(k.id * 7 + clock * 8) * .1, k.y + .24, clock, CREEPS[k.k].boss ? 2 : 1]); while (prints.length && clock - prints[0][2] > 5) prints.shift(); }
@@ -199,7 +201,7 @@ ui: {
       else if (k === 6 || k === 8 || k === 10) { g.translate(0, c * .22 * a * z); g.scale(1 + a * .2, 1 - a * .8); }
       else if (k === 4 || k === 11) { g.translate(0, c * .1 * a); g.rotate(Math.min(1, a * 1.5) * Math.min(1, a * 1.5) * 1.45); }
       else { g.translate(0, c * .1 * a); g.rotate(Math.min(1, a * 2.2) * 1.5); g.scale(1, 1 - a * .4); }
-      g.drawImage(im, -im.width / 2, -im.height * .6); g.restore();
+      g.drawImage(im, -im.width / 2 * zk, -im.height * .6 * zk, im.width * zk, im.height * zk); g.restore();
       const n = f.boss ? 9 : k === 8 || k === 4 ? 7 : 5;
       for (let i = 0; i < n; i++) { const w = sd + i * 2.4, r = a * (.45 + (i % 3) * .16) * z, x = Math.cos(w) * r * c, y = (k === 5 ? -a * (.5 + i * .12) : Math.sin(w) * r * .4 - Math.sin(a * Math.PI) * (.4 + (i % 2) * .2)) * c, s = c * (.05 + (i % 3) * .018) * Math.min(1.6, z) * (1 - a * .5);
         g.globalAlpha = (1 - a) * (k === 5 ? .6 : 1); g.save(); g.translate(x, y - c * .1); g.rotate(w + a * 6); if (k === 5) Art.disc(g, col, 0, 0, s * 1.6); else { Art.poly(g, '#16302f', -s * 1.3, s, 0, -s * 1.5, s * 1.3, s * .9); Art.poly(g, i % 2 ? col : '#fff', -s, s * .7, 0, -s * 1.1, s, s * .6); } g.restore(); }
@@ -303,10 +305,10 @@ ui: {
       if (kind === 2) { const q = P(o.x, o.y), F = S.P[o.i].fac, job = o.job || 0, z = c * (job ? 1.02 : 1.22), cheer = o.cheer > 0, pose = cheer ? 'cheer' : o.load ? 'carry' : o.go ? 'walk' : o.w ? 'work' : 'idle', t = clock + o.i * .37 + (o.j || 0) * .21, p = calm && pose !== 'work' ? 0 : mod(t * (pose === 'work' ? 1.15 : pose === 'walk' || pose === 'carry' ? 1.7 : pose === 'cheer' ? 1.6 : .45));
         if (o.split && o.w) { g.save(); g.translate(q[0] + c * .62 * o.f, q[1] + c * .05); g.scale(c * .9, c * .9); Crew.block(g, p); g.restore(); }
         if (o.sled && o.load) { g.save(); g.translate(q[0] - c * .8 * o.f, q[1] + c * .02); g.scale(c * .9 * o.f, c * .9); Crew.sled(g, o.sled); g.restore(); }
-        g.save(); g.translate(q[0], q[1]); g.scale(z * o.f, z); Crew.show(g, F, job, pose, p, tint(o.i), z); g.restore();
+        g.save(); g.translate(q[0], q[1]); g.scale(z * o.f, z); Crew.show(g, F, job, pose, p, tint(o.i), z / zk); /* the kept picture of a moment ago while the wheel turns */ g.restore();
         if (pose === 'work') { const was = o.key ? swung.get(o.key) : o.p0; if (o.key) swung.set(o.key, p); else o.p0 = p; if (was != null && was < Crew.HIT && p >= Crew.HIT && !Crew.casts(F, job)) { if (!calm) burst(o.x + .55 * o.f, o.y - .1, job || o.split ? '#c69a6d' : Crew.DONE[F][0], 4); if (o.i === seat && playing && !job && !o.split) beep(1250 + (Math.floor(clock * 4) % 3) * 90, .05, 'square', .012, 700); } }
         continue; }
-      if (kind === 3) { const lv = S.P[o].base, im = manor(lv, tint(o)); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .74); if (playing && !drag && over && baseAt(over) === o) label(`${Sim.common(S, o) ? 'Shared' : Sim.owner(S, o) === seat ? 'Your' : nm(o) + '’s'} base: ${Sim.BASE[lv].n}`, q[0], q[1] + c * 1.75, '#16302f', .5); continue; }
+      if (kind === 3) { const lv = S.P[o].base, im = manor(lv, tint(o)); g.drawImage(im, q[0] - im.width / 2 * zk, q[1] - im.height * .74 * zk, im.width * zk, im.height * zk); if (playing && !drag && over && baseAt(over) === o) label(`${Sim.common(S, o) ? 'Shared' : Sim.owner(S, o) === seat ? 'Your' : nm(o) + '’s'} base: ${Sim.BASE[lv].n}`, q[0], q[1] + c * 1.75, '#16302f', .5); continue; }
       if (!kind) {
         const r = rising.get(o.id); if (r && !r.up) {
           const q = P(o.x, o.y), F = S.P[o.o].fac; g.save(); g.translate(q[0], q[1]); g.scale(c, c); Crew.raise(g, F, r.p, tint(o.o), clock + o.id, sprite(F, o.k, o.lv, o.o), sprite(F, o.k, o.lv, o.o, 1), sprite(F, o.k, o.lv, o.o, 2)); g.restore(); continue;
@@ -314,14 +316,14 @@ ui: {
         const crown = o.lv === Sim.MAXLV, fin = crown && o.f != null ? FACTIONS[S.P[o.o].fac].towers[o.k].fin[o.f] : null, fk = fin && flavor(fin); if (crown) { top6.add(o.id); if (fin) fin6.set(o.id, fin); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + o.id, fcol(S.P[o.o].fac, o.k), 1, ftop(o.k), Art.tone(fin)); g.restore(); }
         const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1, fin ? o.f : -1), hat = sprite(F, o.k, o.lv, o.o, 2, fin ? o.f : -1), kick = recoil(o), i = o.id, pp = pops.get(i), ps = (pp != null && clock - pp < .5 && !calm ? 1 + Math.sin((clock - pp) / .5 * Math.PI) * .28 : 1) * (fin ? 1.14 : 1); // a final form stands a little taller
         if (ps !== 1) { g.save(); g.translate(q[0], q[1] + c * .2); g.scale(ps, ps); g.translate(-q[0], -q[1] - c * .2); }
-        g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
+        g.drawImage(im, q[0] - im.width / 2 * zk, q[1] - im.height * .7 * zk, im.width * zk, im.height * zk); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
-        g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
+        g.drawImage(hat, -hat.width / 2 * zk, -hat.height * .7 * zk - c * .1, hat.width * zk, hat.height * zk); g.restore();
         g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; const fc = fin ? Art.tone(fin) : elCol(F, o.k), fy = -.42 - o.lv * .03, fr = (.16 + o.lv * .025) * kick; for (let j = 0; j < 4; j++) { const w = j * Math.PI / 4 + i; Art.line(g, fc, .05, Math.cos(w) * fr * 2.2, fy + Math.sin(w) * fr * 2.2, -Math.cos(w) * fr * 2.2, fy - Math.sin(w) * fr * 2.2); } Art.disc(g, fc, 0, fy, fr + .08); Art.disc(g, '#fff', 0, fy, fr * .55); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (o.gv) { Art.poly(g, '#5b4312', .34, .2, .42, .08, .5, .2, .42, .32); Art.poly(g, '#ffd86b', .36, .2, .42, .11, .48, .2, .42, .29); } if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + i, fcol(F, o.k), 0, ftop(o.k), Art.tone(fin)); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         if (off(q)) continue; Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
-        g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if (o.sz) g.scale(o.sz, o.sz); if ((o.x - o.px) < -.001) g.scale(-1, 1); if (!calm && !f.air) g.rotate(beat * .07); const hit = Math.max(0, 1 - (clock - v.t) / .14); if (hit) g.scale(1 + hit * .12, 1 - hit * .12); { const im = walker(o.k, clock + o.id * .37), z = 1 / (c * .82); g.scale(z, z); g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit) { g.globalAlpha = hit * .55; Art.disc(g, '#fff', q[0], q[1] - (lift + hop + .08) * c, c * .26 * z); g.globalAlpha = 1; } if (f.air && !calm && clock - v.t < .32) { const s = (clock - v.t) / .32, w = o.id * 1.7 + Math.floor(v.t * 9), fx_ = q[0] + Math.cos(w) * c * .28, fy = q[1] - (lift + hop + .1) * c + Math.sin(w) * c * .2; g.globalAlpha = (1 - s) * .8; Art.disc(g, '#39464d', fx_, fy, c * (.1 + s * .2)); Art.disc(g, '#ffd27a', fx_, fy, c * .09 * (1 - s)); g.globalAlpha = 1; }
+        g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if (o.sz) g.scale(o.sz, o.sz); if ((o.x - o.px) < -.001) g.scale(-1, 1); if (!calm && !f.air) g.rotate(beat * .07); const hit = Math.max(0, 1 - (clock - v.t) / .14); if (hit) g.scale(1 + hit * .12, 1 - hit * .12); { const im = walker(o.k, clock + o.id * .37), z = 1 / (c * .82); g.scale(z, z); g.drawImage(im, -im.width / 2 * zk, -im.height * .6 * zk, im.width * zk, im.height * zk); } g.restore(); if (hit) { g.globalAlpha = hit * .55; Art.disc(g, '#fff', q[0], q[1] - (lift + hop + .08) * c, c * .26 * z); g.globalAlpha = 1; } if (f.air && !calm && clock - v.t < .32) { const s = (clock - v.t) / .32, w = o.id * 1.7 + Math.floor(v.t * 9), fx_ = q[0] + Math.cos(w) * c * .28, fy = q[1] - (lift + hop + .1) * c + Math.sin(w) * c * .2; g.globalAlpha = (1 - s) * .8; Art.disc(g, '#39464d', fx_, fy, c * (.1 + s * .2)); Art.disc(g, '#ffd27a', fx_, fy, c * .09 * (1 - s)); g.globalAlpha = 1; }
         const top = q[1] - (lift + .48 * z) * c, bw = c * .62 * Math.min(1.5, z);
         if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
         if (o.k === 11 && S.rules.trick && o.hp < o.mx && playing) { first('regen', 'The Rime troll heals all the time. Poison stops the healing.'); if (!(o.pt > 0) && !calm) for (let i = 0; i < 3; i++) { const a = mod(clock * .9 + i / 3), x = q[0] + (i - 1) * c * .34, y = top - a * c * .7; g.globalAlpha = 1 - a; Art.line(g, '#5fe0a0', c * .07, x - c * .1, y, x + c * .1, y); Art.line(g, '#5fe0a0', c * .07, x, y - c * .1, x, y + c * .1); } g.globalAlpha = 1; }
@@ -353,7 +355,7 @@ ui: {
         const t = 1 - a, u = Math.min(1, t / .62), gx = f.x + f.vx * 20 * u * .8, gy = f.y + f.vy * 20 * u * .8, e = P(gx, gy), h = .55 * (1 - u * u), z = Art.SIZE[f.k]; g.globalAlpha = 1;
         if (u < 1) { for (let i = 1; i < 6; i++) { const b = Math.max(0, u - i * .07), w = P(f.x + f.vx * 20 * b * .8, f.y + f.vy * 20 * b * .8); g.globalAlpha = .34 - i * .05; Art.disc(g, '#3b4a52', w[0] + Math.sin(i * 2.3 + f.x) * c * .06, w[1] - (.55 * (1 - b * b) + .1 + i * .04) * c, c * (.1 + i * .035)); }
           g.globalAlpha = 1; g.fillStyle = '#0b222038'; g.beginPath(); g.ellipse(e[0], e[1] + c * .22, c * .26 * z * (1 - h * .6), c * .1 * z * (1 - h * .6), 0, 0, 7); g.fill();
-          g.save(); g.translate(e[0], e[1] - h * c); g.rotate(u * 5.5 * (f.vx < 0 ? -1 : 1)); const im = walker(f.k, 0); g.scale(1 - u * .15, 1 - u * .15); g.drawImage(im, -im.width / 2, -im.height * .6); g.restore(); Art.disc(g, '#ff9a3c', e[0], e[1] - h * c, c * .1 * (1 - u)); }
+          g.save(); g.translate(e[0], e[1] - h * c); g.rotate(u * 5.5 * (f.vx < 0 ? -1 : 1)); const im = walker(f.k, 0); g.scale(1 - u * .15, 1 - u * .15); g.drawImage(im, -im.width / 2 * zk, -im.height * .6 * zk, im.width * zk, im.height * zk); g.restore(); Art.disc(g, '#ff9a3c', e[0], e[1] - h * c, c * .1 * (1 - u)); }
         else { const s = (t - .62) / .38; g.globalAlpha = (1 - s) * .8; for (let i = 0; i < 7; i++) { const w = i * .9 + f.x; Art.disc(g, '#fff', e[0] + Math.cos(w) * s * c * .7, e[1] + c * .15 - Math.abs(Math.sin(w)) * s * c * .45, c * .13 * (1 - s * .5)); } ring(gx, gy + .2, .2 + s * .5, '#ffffffaa'); g.globalAlpha = (1 - s) * .5; g.fillStyle = '#51636b'; g.beginPath(); g.ellipse(e[0], e[1] + c * .22, c * .3 * z, c * .11 * z, 0, 0, 7); g.fill(); }
         g.globalAlpha = a; if (playing && f.o === seat) label('+' + f.g, q[0], q[1] - (1 - a) * c * .8 - c * .5, '#8a5a00', .36); }
       else if (f.f === 'die') { for (let i = 0; i < 6; i++) { const w = i * 1.05, d = (1 - a) * .55; Art.disc(g, '#fff', q[0] + Math.cos(w) * d * c, q[1] + Math.sin(w) * d * c, c * .09 * a); } if (playing && f.o === seat) label('+' + f.g, q[0], q[1] - (1 - a) * c * .8, '#8a5a00', .36); }
@@ -362,11 +364,11 @@ ui: {
       g.globalAlpha = 1;
     }
     for (const p of puffs) { const q = P(p.x, p.y); g.globalAlpha = Math.min(1, p.l * 2); Art.disc(g, p.col, q[0], q[1], c * .07); } g.globalAlpha = 1;
-    light(); if (playing) { gateTalk(); showPings(); } if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
+    light(); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker, zoom: zk, key: clip ? -1 : matchNo }); gateTalk(); showPings(); } if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
     if (gh) {
       const p = me(), T = FACTIONS[p.fac].towers[pick], wk = routeKey + S.creeps.length + Math.floor(clock * 5); if (wk !== whyKey) { whyKey = wk; whyVal = Sim.why(S, me(), ...hover); }
       const e = whyVal, q = P(...hover); g.fillStyle = e ? '#d2323a77' : p.gold < T.cost ? '#d2a23277' : '#3f8a5077'; g.fillRect(q[0] - c / 2, q[1] - c / 2, c, c); if (!e) ring(hover[0], hover[1], T.r, '#16302f66', '#16302f12');
-      g.globalAlpha = .75; const im = sprite(p.fac, pick, 1, seat); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1;
+      g.globalAlpha = .75; const im = sprite(p.fac, pick, 1, seat); g.drawImage(im, q[0] - im.width / 2 * zk, q[1] - im.height * .7 * zk, im.width * zk, im.height * zk); g.globalAlpha = 1;
     }
   }
   // Where fliers go: a thin blue line, shown for the last seconds before a flying level and until the last flier is gone,
@@ -383,22 +385,20 @@ ui: {
     g.restore();
   }
   // Words on a small plate in the map, centered on x with its foot at y, and never outside the view. lines: [text, size in tiles].
-  function tag(lines, x, y, bg, col = '#fff') {
+  function tag(lines, x, y, bg, col = '#fff', side = 0) {
     const set = z => { const h = Math.max(12 * dpr, c * z); g.font = `800 ${h}px "Alegreya Sans",sans-serif`; return h; }; let w = 0, h = 0; for (const [t, z] of lines) { const k = set(z); w = Math.max(w, g.measureText(t).width + k); h += k * 1.12; }
-    const pad = c * .1; x = Math.max(w / 2 + 4, Math.min(cv.width - w / 2 - 4, x)); y = Math.max(h + pad * 2 + 4, y); g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - h - pad * 2, w, h + pad * 2, c * .12); g.fill(); g.textAlign = 'center'; g.fillStyle = col; let top = y - h - pad; for (const [t, z] of lines) { const k = set(z); g.fillText(t, x, top + k * .9); top += k * 1.12; }
+    const pad = c * .1; x += side * w / 2; x = Math.max(w / 2 + 4, Math.min(cv.width - w / 2 - 4, x)); y = Math.max(h + pad * 2 + 4, y); g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - h - pad * 2, w, h + pad * 2, c * .12); g.fill(); g.textAlign = 'center'; g.fillStyle = col; let top = y - h - pad; for (const [t, z] of lines) { const k = set(z); g.fillText(t, x, top + k * .9); top += k * 1.12; }
   }
   // Everything a gate has to say stands above it: when it opens, what comes next and how many, and the level as it comes out.
   let outL = 0, outT = -9; const above = s => { const q = P(s.x, s.y); return q[0] > -c * 2 && q[0] < cv.width + c * 2 && q[1] > -c && q[1] < cv.height + c ? [q[0], q[1] - c * .95] : null; };
   function gateTalk() {
     const now = clock - outT < 3.6 && outL ? Sim.levelInfo(S, outL) : null, info = !now && S.level < Sim.len(S) && !S.queue.length && !S.over ? Sim.levelInfo(S, S.level + 1) : null, k = CREEPS[(now || info || { k: 0 }).k];
     Sim.SPAWNS.forEach((s, i) => {
-      const at = above(s), own = Sim.owner(S, s.s) === seat || !!s.n && Sim.owner(S, seat) === seat;
-      // The next level's creature waits in the gateway, larger than life, until its level begins.
-      if (info && info.from[i]) { const kk = info.k, u = s.y && Sim.room(s.x + 1, s.y) >= 0 ? 1 : s.y && Sim.room(s.x - 1, s.y) >= 0 ? -1 : 0, q = P(s.x + u * .8, s.y + (u ? 0 : .6)), z = c * (k.boss ? 1.4 : 2), hop = calm ? 0 : k.air ? Math.sin(clock * 3) * .12 - .25 : -Math.abs(Math.sin(clock * 2.2)) * .06; g.fillStyle = '#0b222055'; g.beginPath(); g.ellipse(q[0], q[1] + c * .5, c * .85, c * .26, 0, 0, 7); g.fill(); g.save(); g.translate(q[0], q[1] + hop * c); g.scale(u < 0 ? -z : z, z); Art.creep(g, kk, calm ? 0 : clock * 1.6); g.restore(); }
+      const n = Math.max((now || info || { from: [] }).from[i] || 0, S.queue.filter(o => o.i === i).length, S.level < Sim.len(S) && !S.over ? Sim.levelInfo(S, S.level + 1).from[i] || 0 : 0) /* as many as stand there now or will in a moment */, [dx, dy] = Gates.out(Sim, s), p = above(s), side = dy ? s.x > W - 8 ? -1 : 1 : 0, rows_ = n < 7 ? 1 : n < 23 ? 2 : 3, across = Math.ceil(n / rows_), clear_ = Math.max(1.2, (across - 1) / 2 * Math.min(.92, 9.4 / across) + .75) /* the plate stands beside the waiting wave, not on it */, at = p && (dy ? [p[0] + side * c * clear_, p[1] + c * 1.22] : dx ? [p[0] + dx * c * 1.4, p[1] - c * .37 * Math.ceil(n / 2)] : p), own = Sim.owner(S, s.s) === seat || !!s.n && Sim.owner(S, seat) === seat;
       if (!at) return;
-      if (now && now.from[i]) { g.globalAlpha = Math.min(1, (3.6 - clock + outT) * 2); tag([[outL === Sim.len(S) ? 'The last level' : 'Level ' + outL, .42], [k.n, k.boss ? .95 : .72]], ...at, k.boss ? '#a01e26f0' : own ? '#d2323af0' : '#0b2220e0'); g.globalAlpha = 1; }
-      else if (info && info.from[i]) tag([[`${info.from[i]} ${info.from[i] === 1 && k.n.endsWith('s') ? k.n.slice(0, -1) : k.n}`, .5]], ...at, own ? '#d2323aee' : '#0b2220c0');
-      else if (s.from && S.level < s.from) tag([[`Opens at level ${s.from}`, .42]], ...at, '#0b2220d9', own ? '#ffd86b' : '#dfe9e8');
+      if (now && now.from[i]) { g.globalAlpha = Math.min(1, (3.6 - clock + outT) * 2); tag([[outL === Sim.len(S) ? 'The last level' : 'Level ' + outL, .42], [k.n, k.boss ? .95 : .72]], ...at, k.boss ? '#a01e26f0' : own ? '#d2323af0' : '#0b2220e0', '#fff', side); g.globalAlpha = 1; }
+      else if (info && info.from[i]) tag([[`${info.from[i]} ${info.from[i] === 1 && k.n.endsWith('s') ? k.n.slice(0, -1) : k.n}`, .5]], ...at, own ? '#d2323aee' : '#0b2220c0', '#fff', side);
+      else if (s.from && S.level < s.from) tag([[`Opens at level ${s.from}`, .42]], ...at, '#0b2220d9', own ? '#ffd86b' : '#dfe9e8', side);
     });
   }
   // For the first seconds your areas glow, so nobody has to ask which ones are theirs.
@@ -489,6 +489,9 @@ function welcome() {
     const e = $('boss'), l = playing && !S.over ? S.creeps.filter(c => CREEPS[c.k].boss && c.hp > 0) : []; if (!l.length) { if (!e.hidden) e.hidden = true; bossL = -1; return; }
     const lv = Math.max(...l.map(c => c.l)), now = l.reduce((a, c) => a + c.hp, 0), full = l.reduce((a, c) => a + c.mx, 0) + S.queue.filter(q => CREEPS[q.k].boss).reduce((a, q) => a + q.hp, 0); if (lv !== bossL) { bossL = lv; bossMax = 0; } bossMax = Math.max(bossMax, full);
     const k = CREEPS[l[0].k], left = now + (full - l.reduce((a, c) => a + c.mx, 0)); e.hidden = false; e.innerHTML = `<b>${k.n}${l.length > 1 ? ` <i>×${l.length}</i>` : ''}</b><span><u style="width:${Math.max(0, Math.min(100, left / bossMax * 100)).toFixed(1)}%"></u></span><em>${Math.ceil(left / bossMax * 100)}%</em>`;
+    { // The bar gives way to a wave waiting under it: it moves along the top to where it is furthest from every top gate in view.
+      e.classList.remove('slim'); const W_ = cv.width / dpr, wide = e.offsetWidth / 2, pen = 3.6 * c / dpr, xs = P(0, -.4)[1] / dpr < 12 ? [] : Sim.SPAWNS.filter(s => s.y === 0 && S.level + 1 >= (s.from || 0)).map(s => P(s.x, s.y)[0] / dpr), far = x => Math.min(1e9, ...xs.map(g => Math.abs(g - x)));
+      let at = W_ / 2; if (far(at) < wide + pen) { e.classList.add('slim'); const half = e.offsetWidth / 2, g = [...xs].sort((a, b) => a - b); for (const x of [...g.slice(1).map((v, j) => (v + g[j]) / 2), .335 * W_, .665 * W_, .25 * W_, .75 * W_]) if (far(x) > far(at) + 1 && x - half > 270 && x + half < W_ - 8) at = x; } e.style.left = Math.round(at) + 'px'; }
   }
   function hud() {
     bossBar();
@@ -742,7 +745,7 @@ function welcome() {
   const fsText = () => { $('bWide').hidden = !document.fullscreenEnabled; $('bWide').textContent = `Full screen: ${opt.fs === false ? 'off' : 'on'}`; $('bWide').setAttribute('aria-pressed', opt.fs !== false); }; $('bWide').onclick = () => { opt.fs = opt.fs === false; fsText(); keep_(); }; const keep_ = () => store.set('opt4', JSON.stringify(opt)); fsText();
   $('bFull').hidden = !document.fullscreenEnabled; $('bFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => toast('This browser did not allow full screen')); };
   document.addEventListener('fullscreenchange', () => { $('bFull').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
-  $('bMenu').onclick = () => menu(); $('bSetup').onclick = () => setup(true);
+  $('bMenu').onclick = () => home(); $('bTitle').onclick = () => home(); $('bSetup').onclick = () => setup(true);
   // WASD and the arrow keys slide the camera for as long as they are held.
   const MOVE = { W: [0, -1], A: [-1, 0], S: [0, 1], D: [1, 0], ARROWUP: [0, -1], ARROWLEFT: [-1, 0], ARROWDOWN: [0, 1], ARROWRIGHT: [1, 0] }, held = new Set();
   addEventListener('keyup', e => held.delete(e.key.toUpperCase())); addEventListener('blur', () => held.clear());
@@ -781,13 +784,15 @@ function welcome() {
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}" title="${f.blurb}"><canvas></canvas><b>${f.name}<em></em></b><span>${f.towers.slice(1).map(t => t.role).join(', ')}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (Net.role === 'guest' && b.closest('.ro')) return; if (d.m) { if (b.closest('#side3')) gated = byHand = true; else chose = true; pickMap(d.m === 'thirds' && b.closest('#maps') && lobbied() && !byHand ? 'thirdsPlus' : d.m); return; } if (d.h) { opt.share = +d.h; opts(); return; } if (d.r) { if (Net.role === 'guest') return; opt.rules[d.r] = opt.rules[d.r] ? 0 : 1; ruleAt = d.r; opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.l) { if (Net.role === 'guest') return; (opt.len ||= {})[lenKey()] = +d.l; keep(); opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.f) opt.fac = +d.f; if (d.p) { const was = opt.slot; opt.slot = +d.p; Net.claim(was); } if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
-  function begin(s, play, as) { wants = {}; asked = null; if (clip) { Object.assign(cam, clip.cam); clip = null; $('cap').hidden = true; $('stage').classList.remove('clip'); } best = null; snaps = []; marks = []; falls = []; said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
+  function begin(s, play, as) { matchNo++; wants = {}; asked = null; if (clip) { Object.assign(cam, clip.cam); clip = null; $('cap').hidden = true; $('stage').classList.remove('clip'); } best = null; snaps = []; marks = []; falls = []; said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
   // A match does not begin while a friend is still choosing. The host can press Play to go ahead anyway.
   let hold = false, waived = false;
   // The title screen: a battle between computers plays behind three buttons. The setup opens on a click or when a friend is
   // here, and stays open for the rest of the visit.
   let titled = true, attract = false; try { titled = !sessionStorage.getItem('rimewall.setup'); } catch { }
   const demo = () => { try { return window.DEMO ? Sim.load(window.DEMO) : null; } catch { return null; } };
+  // "Main menu" means the title screen, from a match, from the score and from the setup. A guest stays in the friend's room, and so does a host whose friend is in it.
+  function home() { if (Net.role !== 'guest') { titled = true; try { sessionStorage.setItem('rimewall.setup', ''); } catch { } } menu(); }
   function setup(open) { if (titled === !open) return; titled = !open; try { sessionStorage.setItem('rimewall.setup', open ? '1' : ''); } catch { } if (!playing) menu(); }
   function holding() {
     if (Net.role !== 'host' || !playing || S.over) return; const choosing = Net.choosing > 0;
@@ -810,7 +815,7 @@ function welcome() {
     const was = playing; if (playing) stash(); sendable();
     if (playing && !S.over) { autosave(); }
     const s = store.get('save' + Sim.V); $('bResume').hidden = !s; { const was = KEPT ? null : Object.entries(OLD).find(([v]) => store.get('save' + v)), e = $('bOld'); e.hidden = !was || !!s; if (was) { e.textContent = `Resume your match from version ${ver(was[1])}`; e.onclick = () => { location.href = `old/${was[1]}/`; }; } } opts(); hold = waived = false;
-    const show = titled && !lobbied() && Net.role !== 'guest' && !KEPT ? demo() : null; attract = !!show; $('menu').classList.toggle('title', attract); document.body.classList.toggle('attract', attract);
+    const show = titled && !lobbied() && Net.role !== 'guest' && !KEPT ? demo() : null; attract = !!show; $('bTitle').hidden = attract || lobbied() || Net.role === 'guest' || !!KEPT; $('menu').classList.toggle('title', attract); document.body.classList.toggle('attract', attract);
     begin(show || Sim.create({ map: opt.map, diff: 'easy', demo: 1 }), false); // behind the setup: the empty map, where nothing is built or moves until a match starts
     if (attract) { cam.z = fit * 2.1; drift(0); }
     if (was && Net.role === 'host') Net.lobby(); invite();
@@ -823,7 +828,7 @@ function welcome() {
   function report() {
     const worst = Object.entries(S.lost).sort((a, b) => b[1].lives - a[1].lives), all = worst.reduce((a, r) => a + r[1].lives, 0); if (!all) return '<p>Nothing got through. Not one life lost.</p>';
     const by = {}; for (const [, r] of worst) by[r.k] = (by[r.k] || 0) + r.lives; const k = CREEPS[Object.entries(by).sort((a, b) => b[1] - a[1])[0][0]];
-    const tip = k.air ? 'They fly over every maze, from one opening to the next, the same way the ground creeps go. Only towers near that line can reach them.' : k.boss ? 'One big creep takes a lot of damage in one place. Upgrade a few strong towers instead of adding cheap ones, and give it a longer walk.' : k.free ? 'Slowing does nothing to them. Use plain damage and a longer walk.' : k.res.includes('sharp') ? 'Their plating halves Sharp damage, so the cheap towers barely scratch them.' : 'A longer walk past upgraded towers stops these. Add another wall row, then upgrade the towers beside the path.';
+    const tip = k.air ? 'They fly over every maze, from one opening to the next, the same way the ground creeps go. Only towers near that line can reach them.' : k.boss ? 'One big creep takes a lot of damage before it falls.' : k.free ? 'Slowing does nothing to them.' : k.res.includes('sharp') ? 'Their plating halves Sharp damage.' : ''; // facts only: the score never says what to build
     return `<h3>${S.over.win ? 'What got through' : 'What killed you'}</h3><ul>${worst.slice(0, 8).map(([l, r]) => `<li>Level ${l}, ${CREEPS[r.k].n}: ${r.n} got through, −${r.lives} ${r.lives === 1 ? 'life' : 'lives'}</li>`).join('')}</ul><p><b>${k.n} hurt you most.</b> ${tip} They are weak to ${names(k.weak)}.</p>`;
   }
   // Put the score away and look over the final board. The button in the header brings it back.
@@ -899,7 +904,7 @@ function welcome() {
     const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();
     if (awarded !== S) { awarded = S; aw = Rank.award(S, seat); rankChip(); if (aw.after.r > aw.before.r || aw.fresh.length) setTimeout(() => [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .35, 'triangle', .05), j * 110)), 900); }
     e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.len(S)} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${rankRow(aw)}${report()}${best ? `<button id="eP" class="bp"><b>▶ Best play</b> ${esc(bestLine())}</button>` : ''}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td>${p.human && (p.id === seat ? Rank.mark() : Net.marks[p.id]) ? Rank.badge(...(p.id === seat ? Rank.mark() : Net.marks[p.id]), 16) : ''}<b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eR" title="Your rank and all ten achievements. For show only">${achLine()}</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`; $('eR').onclick = () => { rankCard(); $('rankBox').hidden = false; }; if ($('eP')) $('eP').onclick = showBest;
-    e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; }
+    e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = home; }
   }
 
   // ---- sending a playtest: a public issue on GitHub, filled in here and submitted by the player ----
@@ -984,6 +989,7 @@ function welcome() {
   let noteT = 0, hurtL = 0, hudT = 0, saveT = 0;
   function frame(now, hiddenTick) {
     const real = (now - last) / 1000 || 0, dt = Math.min(together() ? 1.5 : .1, (now - last) / 1000 || 0); last = now; let al = 0;
+    if (zoomT && performance.now() - zoomT > 170) { zoomT = 0; if (Math.abs(spc - c) > .01) { spc = c; zk = 1; sprites = {}; } camera(); } // the zoom has come to rest
     if (clip) al = reel(dt);
     else if (playing && Net.role === 'guest') { clock += paused ? 0 : dt; if (S.over) Net.follow.acc = 0; else al = Net.follow(S, dt, speed, DT); }
     else { if (S.over && !paused) clock += dt; if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : attract ? dt : 0; if (attract) showtime(); while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
