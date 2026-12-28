@@ -6,14 +6,14 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 39; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 40; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Best play: the end screen shows your best three seconds again. With a friend, going faster now takes both of you: one asks, the other presses F. Slowing down still takes one press.';
+  const NEWS = 'Alone on Two sides, the computers on the other side now earn more and build their side up. It is a house rule, Stronger partner, and can be switched off. Best play and the vote to go faster came with 0.0.39.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
-  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31, 28: 32 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
+  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31, 28: 32, 29: 39 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
   $('fresh').innerHTML = KEPT ? `<b>Version ${ver(BUILD)}</b>An older version, kept so that a match in progress can be finished. <a href="../../">Open the current version</a>` : `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
