@@ -6,10 +6,10 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 35; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 36; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'The two last upgrades of a tower now look different: each has its own color, shape and shot, and the choice shows a picture of both.';
+  const NEWS = 'New drawings for the enemies: rats, wolves, raiders, bats, brutes, shades, shamans, wyverns and the Stone golem, all with a firm outline. The two last upgrades of a tower look different too, and the choice shows both.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -87,7 +87,7 @@ ui: {
   }
 
   // Creeps are drawn once per step of their walk and kept, which leaves time for the shading. A cycle is 24 pictures.
-  function walker(k, t) { const i = Math.floor(mod(t / 2.094) * 24), id = 'c' + k + '/' + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'), z = Math.ceil(c * 2.4 * Math.max(1, Art.SIZE[k] * .8)); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .6); q.scale(c * .82, c * .82); Art.creep(q, k, i / 24 * 2.094); return sprites[id] = Art.relief(s); }
+  function walker(k, t) { const i = Math.floor(mod(t / 2.094) * 24), id = 'c' + k + '/' + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'), z = Math.ceil(c * 2.4 * Math.max(1, Art.SIZE[k] * .8)); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .6); q.scale(c * .82, c * .82); Art.creep(q, k, i / 24 * 2.094); return sprites[id] = Art.relief(s, 2); }
 
   // A base has eight pictures, for its fire and flags.
   function manor(lv, own) { const i = calm ? 0 : Math.floor(mod(clock * .64) * 8), id = 'b' + lv + own + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'); s.width = Math.ceil(c * 4); s.height = Math.ceil(c * 5); const q = s.getContext('2d'); q.translate(s.width / 2, s.height * .74); q.scale(c * 1.1, c * 1.1); Art.hall(q, lv, own, i / 8 * Math.PI / 2); return sprites[id] = Art.relief(s); }
