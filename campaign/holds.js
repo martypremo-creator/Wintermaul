@@ -101,14 +101,23 @@ const Holds = (() => {
   // run: { won: { holdIndex: { lives, got: {creep: n} } }, seat: [index picked after hold i] }
   const part = i => i < 6 ? 0 : 1, bonus = (run, at) => run.seat.reduce((o, s, i) => { if (s != null && PEOPLE[i] && part(i) === part(at) && i < at) for (const [k, v] of Object.entries(PEOPLE[i][s].do)) o[k] = (o[k] || 0) + v; return o; }, {});
   const passed = (run, i) => Object.entries(run.won[i]?.got || {}).map(([k, n]) => [+k, n]);
+  // What stood in a hold when it ended: { f: builder, t: 'x y tower level' for each tower, w: tiles the creeps had to walk }.
+  // run.maze[i]: from the hold that counts. run.ruin[i]: from the last time it fell.
+  const num = v => parseInt(v, 36), towers = z => (z?.t.match(/.{4}/g) || []).map(q => [...q].map(num));
+  const layout = S => ({ f: S.P[S.me].fac, t: S.towers.filter(t => Sim.owner(S, t.o) === S.me).map(t => [t.x, t.y, t.k, t.lv].map(v => v.toString(36)).join('')).join(''), w: Math.round((Sim.routes(S.grid) || []).reduce((a, r) => a + r.length, 0) / (Sim.routes(S.grid)?.length || 1)) });
+  // The dead come down through the old mazes too: 1% weaker for every 3 tiles they have to walk there, up to 40%.
+  const worn = (run, i) => Math.min(.4, Math.floor((run.maze?.[i]?.w || 0) / 3) / 100);
+  // Two of part two's holds stand on ground from part one. Without a maze of the player's own there, a plain one lies under the snow.
+  const UNDER = { 7: 2, 9: 5 }, plain = i => { const s = LIST[i].slots[0]; return (MAZES[LIST[i].id][0].match(/../g) || []).slice(0, 70).map(q => [s.x + num(q[0]), s.y + num(q[1])]); };
+  const foot = (run, i) => { const h = LIST[i], from = UNDER[i], l = [...(from == null ? [] : run.maze?.[from] ? towers(run.maze[from]) : plain(from)), ...towers(run.ruin?.[i])]; return [...new Set(l.filter(([x, y]) => h.slots.some(s => x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h)).map(([x, y]) => y * h.W + x))]; };
   // At Gray Hold: on even levels what one earlier hold let through, on odd ones who was left there, and Hanne near the end.
   function extra(run) {
-    const l = []; for (let i = 0; i < 5; i++) { for (const [k, n] of passed(run, i)) l.push({ l: 2 + i * 2, k, n, hp: Sim.CREEPS[k].boss ? .3 : .45 }); if (run.seat[i] != null) l.push({ l: 3 + i * 2, k: 5, n: 1, hp: 2.2, who: first(PEOPLE[i][1 - run.seat[i]]) }); }
+    const l = []; for (let i = 0; i < 5; i++) { for (const [k, n] of passed(run, i)) l.push({ l: 2 + i * 2, k, n, hp: (Sim.CREEPS[k].boss ? .3 : .45) * (1 - worn(run, i)) }); if (run.seat[i] != null) l.push({ l: 3 + i * 2, k: 5, n: 1, hp: 2.2 * (1 - worn(run, i)), who: first(PEOPLE[i][1 - run.seat[i]]) }); }
     l.push({ l: 13, k: 5, n: 1, hp: 3, who: HANNE }); return l;
   }
   // At the Warden's door the people from the sled walk in, one every other level.
   const saved = run => PEOPLE.slice(0, 5).map((p, i) => first(p[run.seat[i] ?? 0])), escort = run => saved(run).map((who, i) => ({ l: 3 + i * 2, k: 5, n: 1, hp: 2.4, who }));
-  const setup = (run, i, fac, diff, seed) => { const b = bonus(run, i); return { map: LIST[i].id, slot: Sim.MAPS[LIST[i].id].prefer[0], fac, diff, seed: seed || Math.floor(Math.random() * 1e9), rules: { push: 0, strike: 0, grave: 1, trick: 1, air: 0 }, camp: { bo: b, extra: i === 5 ? extra(run) : i === 9 ? escort(run) : [] } }; };
-  return { LIST, PEOPLE, setup, passed, first, saved, bonus, part, HANNE };
+  const setup = (run, i, fac, diff, seed) => { const b = bonus(run, i); return { map: LIST[i].id, slot: Sim.MAPS[LIST[i].id].prefer[0], fac, diff, seed: seed || Math.floor(Math.random() * 1e9), rules: { push: 0, strike: 0, grave: 1, trick: 1, air: 0 }, camp: { bo: b, extra: i === 5 ? extra(run) : i === 9 ? escort(run) : [], foot: foot(run, i) } }; };
+  return { LIST, PEOPLE, setup, passed, first, saved, bonus, part, HANNE, layout, towers, worn, foot, UNDER };
 })();
 if (typeof module !== 'undefined') module.exports = Holds;

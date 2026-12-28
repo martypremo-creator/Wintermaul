@@ -29,7 +29,7 @@ ui: {
   // Every order goes through act(). Alone or as host it runs now; a guest checks it, then sends it to the host.
   function act(o) {
     if (Net.role !== 'guest') { const n = S.n, e = Sim.exec(S, seat, o); if (!e) Net.order(n, seat, o); return e; }
-    if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < T.cost) return 'Not enough gold'; const e = Sim.why(S, me(), o.x, o.y); if (e) return e; }
+    if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < Sim.priceAt(S, T.cost, o.x, o.y)) return 'Not enough gold'; const e = Sim.why(S, me(), o.x, o.y); if (e) return e; }
     if (o.a === 'up') { const t = S.towers.find(t => t.id === o.id), n = t && Sim.upCost(S, t); if (!t || !ours(t)) return 'Not your tower'; if (!n) return 'Fully upgraded'; if (me().gold < n) return 'Not enough gold'; }
     if (o.a === 'buy' && me().gold < Sim.price(S, o.to)) return 'Not enough gold';
     if (o.a === 'town') { const n = Sim.baseCost(S, seat); if (!n) return 'Fully upgraded'; if (me().gold < n) return 'Not enough gold'; }
@@ -226,7 +226,11 @@ ui: {
     for (const t of S.towers) if (t.zz > S.t) { const q = P(t.x, t.y); g.globalAlpha = .55; Art.disc(g, '#1a2a3a', q[0], q[1] - c * .2, c * .5); g.globalAlpha = 1; for (let i = 0; i < 3; i++) { const w = clock * 3 + i * 2.1; Art.disc(g, i ? '#ffd86b' : '#fff', q[0] + Math.cos(w) * c * .32, q[1] - c * .75 + Math.sin(w) * c * .1, c * .07); } }
   }
   // Golem graves stand on the snow under everything else. Their reach shows while you hold a tower to place, or point at one.
+  function footings() {
+    if (!playing) return; for (const n of S.o.camp?.foot || []) { if (S.grid[n]) continue; const x = n % Sim.W, q = P(x, (n - x) / Sim.W); g.globalAlpha = .5; for (let i = 0; i < 9; i++) { const w = i * .698 + n, r = c * (.09 + (n * 7 + i * 5) % 4 * .012); Art.disc(g, '#33444d', q[0] + Math.cos(w) * c * .33, q[1] + Math.sin(w) * c * .28 + c * .03, r); Art.disc(g, i % 3 ? '#8fa1a9' : '#b9c8cf', q[0] + Math.cos(w) * c * .33, q[1] + Math.sin(w) * c * .28, r * .85); } } g.globalAlpha = 1;
+  }
   function graves() {
+    footings();
     if (!S.rules || !S.rules.grave || !S.graves) return; const show = playing && (pick >= 0 || !!sel);
     for (const [x, y] of S.graves) { const q = P(x, y); if (show) { g.setLineDash([c * .25, c * .2]); g.globalAlpha = .8; ring(x, y, Sim.GRAVE_R, '#8a6f2a', '#ffd86b14'); g.setLineDash([]); g.globalAlpha = 1; }
       g.save(); g.translate(q[0], q[1]); g.scale(c, c); g.globalAlpha = .28 + Math.sin(clock * 2 + x) * .08; Art.disc(g, '#ffd86b', 0, .05, .62, .55); g.globalAlpha = 1;
@@ -337,8 +341,8 @@ ui: {
     light(); if (playing) { gateTalk(); showPings(); } if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
     if (gh) {
       const p = me(), T = FACTIONS[p.fac].towers[pick], wk = routeKey + S.creeps.length + Math.floor(clock * 5); if (wk !== whyKey) { whyKey = wk; whyVal = Sim.why(S, me(), ...hover); }
-      const e = whyVal, q = P(...hover); g.fillStyle = e ? '#d2323a77' : p.gold < T.cost ? '#d2a23277' : '#3f8a5077'; g.fillRect(q[0] - c / 2, q[1] - c / 2, c, c); if (!e) ring(hover[0], hover[1], T.r + (S.bo?.r || 0), '#16302f66', '#16302f12');
-      g.globalAlpha = .75; const im = sprite(p.fac, pick, 1, seat); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1;
+      const e = whyVal, q = P(...hover); g.fillStyle = e ? '#d2323a77' : p.gold < Sim.priceAt(S, T.cost, ...hover) ? '#d2a23277' : '#3f8a5077'; g.fillRect(q[0] - c / 2, q[1] - c / 2, c, c); if (!e) ring(hover[0], hover[1], T.r + (S.bo?.r || 0), '#16302f66', '#16302f12');
+      g.globalAlpha = .75; const im = sprite(p.fac, pick, 1, seat); g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1; const less = Sim.priceAt(S, T.cost, ...hover); if (less < T.cost) label(`Old footing: ${less} gold`, q[0], q[1] - c * 1.1, '#8a5a00', .42);
     }
   }
   // Where fliers go: a thin blue line, shown for the last seconds before a flying level and until the last flier is gone,
