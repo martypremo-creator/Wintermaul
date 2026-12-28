@@ -4,7 +4,7 @@
 //   Gates.out(M, s)      which way is outside at spawn s: [dx, dy]
 //   Gates.clear(g, M, c) tramples the snow there, called while the ground is painted
 const Gates = (() => {
-  const out = (M, s) => s.y === 0 ? [0, -1] : M.room(s.x + 1, s.y) >= 0 ? [-1, 0] : M.room(s.x - 1, s.y) >= 0 ? [1, 0] : [0, 0]; // [0, 0]: a doorway inside the map, where they line up along the wall
+  const out = (M, s) => s.y === 0 ? [0, -1] : s.y === M.H - 1 ? [0, 1] : M.room(s.x + 1, s.y) >= 0 ? [-1, 0] : M.room(s.x - 1, s.y) >= 0 ? [1, 0] : [0, 0]; // [0, 0]: a doorway inside the map, where they line up along the wall
   let game = null, last = 0, crowd = [];
   // Places in one or two rows across the way in, the nearest to the gate first.
   const kept = new Map(); function places(n, boss) {
@@ -21,7 +21,7 @@ const Gates = (() => {
   function draw(g, S, P, c, clock, { calm, speed = 1, walker, who }) {
     if (S !== game) { game = S; crowd = Sim.SPAWNS.map(() => null); last = clock; } const dt = Math.max(0, Math.min(.2, clock - last)); last = clock;
     Sim.SPAWNS.forEach((s, i) => {
-      const [dx, dy] = out(Sim, s), want = waiting(S, i), fresh = !crowd[i], old = crowd[i] || [], now = []; const place = places(want.length, want.length === 1 && Sim.CREEPS[want[0].k].boss), inside = !dx && !dy, at = ([a, d], n) => inside ? [s.x + (n % 2 ? 1 : -1) * (1.35 + (n >> 1) * .8), s.y - .1] : dy ? [s.x + a, s.y - d - .05] : [s.x + dx * (d + .75), s.y + a * .8];
+      const [dx, dy] = out(Sim, s), want = waiting(S, i), fresh = !crowd[i], old = crowd[i] || [], now = []; const place = places(want.length, want.length === 1 && Sim.CREEPS[want[0].k].boss), inside = !dx && !dy, at = ([a, d], n) => inside ? [s.x + (n % 2 ? 1 : -1) * (1.35 + (n >> 1) * .8), s.y - .1] : dy ? [s.x + a, s.y + dy * d + (dy > 0 ? .3 : -.05)] : [s.x + dx * (d + .75), s.y + a * .8];
       // The same bodies as a moment ago, matched from the back: the one in front is the one that has gone in.
       for (let n = want.length - 1; n >= 0; n--) { const w = want[n]; let b = null; for (let m = old.length - 1; m >= 0; m--) if (old[m] && old[m].k === w.k && old[m].pid === w.pid) { b = old[m]; old[m] = null; break; }
         const [x, y] = w.due < .7 ? [s.x, s.y] : at(place[n], n); if (!b) b = { k: w.k, pid: w.pid, who: w.who, id: (i * 31 + n * 7) % 97, x: fresh ? x : x + dx * 2.5 + (dy ? (x - s.x) * .5 : 0), y: fresh ? y : y + dy * 1.6, a: fresh ? 1 : 0 };
@@ -36,8 +36,8 @@ const Gates = (() => {
   }
   // Trampled snow where they wait, so that nobody stands on a treetop.
   function clear(g, M, c) {
-    for (const s of M.SPAWNS) { const [dx, dy] = out(M, s); if (!dx && !dy) continue; const x = (s.x + .5 + dx * 2) * c, y = (s.y + .5 + (dy ? -1.35 : .1)) * c, r = c * (dy ? 5.5 : 2.3), f = dy ? .27 : 1; for (const [col, k] of [['#a9bcc2', 1.06], ['#d3dfe1', 1], ['#dfe8e9', .8]]) Art.disc(g, col, x, y, r * k, f); for (let i = 0; i < 46; i++) { const a = i * 2.4, d = r * Math.sqrt((i + .5) / 46) * .92; Art.disc(g, '#b7c8cd', x + Math.cos(a) * d, y + Math.sin(a) * d * f, c * .07, .6); } }
+    for (const s of M.SPAWNS) { const [dx, dy] = out(M, s); if (!dx && !dy) continue; const x = (s.x + .5 + dx * 2) * c, y = (s.y + .5 + (dy ? dy * 1.35 : .1)) * c, r = c * (dy ? 5.5 : 2.3), f = dy ? .27 : 1; for (const [col, k] of [['#a9bcc2', 1.06], ['#d3dfe1', 1], ['#dfe8e9', .8]]) Art.disc(g, col, x, y, r * k, f); for (let i = 0; i < 46; i++) { const a = i * 2.4, d = r * Math.sqrt((i + .5) / 46) * .92; Art.disc(g, '#b7c8cd', x + Math.cos(a) * d, y + Math.sin(a) * d * f, c * .07, .6); } }
   }
-  const taken = (M, x, y) => M.SPAWNS.some(s => { const [dx, dy] = out(M, s); return !dx && !dy ? false : dy ? y < 0 && y > -4 && Math.abs(x - s.x) < 6 : Math.abs(y - s.y) < 3 && (x - s.x) * dx > -.5 && (x - s.x) * dx < 4.6; });
+  const taken = (M, x, y) => M.SPAWNS.some(s => { const [dx, dy] = out(M, s); return !dx && !dy ? false : dy ? (y - s.y) * dy > 0 && (y - s.y) * dy < 4 && Math.abs(x - s.x) < 6 : Math.abs(y - s.y) < 3 && (x - s.x) * dx > -.5 && (x - s.x) * dx < 4.6; });
   return { draw, out, clear, taken };
 })();
