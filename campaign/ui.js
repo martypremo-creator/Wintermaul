@@ -6,7 +6,7 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: false }); opt.v = 8; opt.rules = {}; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'c1'; opt.slot = 0; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 33.1; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 35; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
   const NEWS = '';
@@ -81,9 +81,9 @@ ui: {
   function whole() { cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2 + .8; camera(); }
   const wide = () => fit >= 26 * dpr;
   function zoomAt(f, px, py) { const x = (px - ox) / c, y = (py - oy) / c, z = Math.max(fit, Math.min(64 * dpr, c * f)); cam.z = z; cam.x = x - (px - cv.width / 2) / z; cam.y = y - (py - cv.height / 2) / z; camera(); }
-  function sprite(f, k, lv, o, part = 0) {
-    const id = f + '/' + k + '/' + lv + '/' + tint(o) + '/' + part; if (sprites[id]) return sprites[id];
-    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, tint(o), part); return sprites[id] = Art.relief(s);
+  function sprite(f, k, lv, o, part = 0, fi = -1) {
+    const id = f + '/' + k + '/' + lv + '/' + tint(o) + '/' + part + '/' + fi; if (sprites[id]) return sprites[id];
+    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, tint(o), part); Art.relief(s); if (fi >= 0) Art.dye(s, Art.tone(FACTIONS[f].towers[k].fin[fi]), .62, part === 2 ? z : z * .7 + c * .06); return sprites[id] = s; // a final form is dyed in its own colour; the foot keeps the owner's
   }
 
   // Creeps are drawn once per step of their walk and kept, which leaves time for the shading. A cycle is 24 pictures.
@@ -259,7 +259,7 @@ ui: {
 
   // ---- drawing ----
   // What a final choice does, as the look it wears (Art.finale).
-  const flavor = v => v.pays ? 'coin' : v.buff ? 'bond' : v.air ? 'wing' : v.ramp || v.rampMax ? 'arc' : v.exec ? 'blade' : v.shred ? 'curse' : v.poison && !v.multi ? 'venom' : v.stun || v.slow ? 'bind' : v.multi ? 'orbit' : v.splash ? 'wide' : v.r ? 'reach' : 'power';
+  const flavor = Art.flavor, ftop = k => k === 4 ? -1.15 : -.85;
   const fcol = (F, k) => FACTIONS[F].towers[k].el === 'sharp' ? '#ffe08a' : Art.hue(F, k);
   const RED = '#d2323a', elCol = (F, k) => { const e = FACTIONS[F].towers[k].el; return e === 'sharp' ? '#7d8f96' : Sim.EL[e].col; };
   function ring(x, y, r, col, fill) { const p = P(x, y); g.beginPath(); g.arc(p[0], p[1], r * c, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (col) { g.strokeStyle = col; g.lineWidth = Math.max(1.5, c * .05); g.stroke(); } }
@@ -277,7 +277,7 @@ ui: {
     if (playing) mark();
     const s = S.towers.find(t => t.id === (sel || (hover && !drag ? towerAt(hover) : 0)));
     if (s) { const T = Sim.typ(S, s); ring(s.x, s.y, T.r + (s.lv - 1) * Sim.REACH, RED, '#d2323a1c'); if (eye && s.lv < Sim.MAXLV) { g.setLineDash([c * .3, c * .2]); ring(s.x, s.y, T.r + s.lv * Sim.REACH, '#2f9e4a'); g.setLineDash([]); } if (T.buff) ring(s.x, s.y, 2.01, '#3f8a50'); }
-    drawn++; tracks(); graves(); const items = [], air = antiAir(), top6 = new Set();
+    drawn++; tracks(); graves(); const items = [], air = antiAir(), top6 = new Set(), fin6 = new Map();
     const off = q => q[0] < -c * 2 || q[1] < -c * 2 || q[0] > cv.width + c * 2 || q[1] > cv.height + c * 3; // nothing off the screen is drawn
     for (const t of S.towers) { const q = P(t.x, t.y); if (!off(q)) items.push([q[1], 0, t]); }
     for (const k of S.creeps) { const x = k.px + (k.x - k.px) * al, y = k.py + (k.y - k.py) * al, q = P(x, y); items.push([q[1] + (CREEPS[k.k].air ? 1e5 : 0), 1, k, q]); }
@@ -296,13 +296,13 @@ ui: {
         const r = rising.get(o.id); if (r && !r.up) {
           const q = P(o.x, o.y), F = S.P[o.o].fac; g.save(); g.translate(q[0], q[1]); g.scale(c, c); Crew.raise(g, F, r.p, tint(o.o), clock + o.id, sprite(F, o.k, o.lv, o.o), sprite(F, o.k, o.lv, o.o, 1), sprite(F, o.k, o.lv, o.o, 2)); g.restore(); continue;
         }
-        const crown = o.lv === Sim.MAXLV, fin = crown && o.f != null ? FACTIONS[S.P[o.o].fac].towers[o.k].fin[o.f] : null, fk = fin && flavor(fin); if (crown) { top6.add(o.id); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + o.id, fcol(S.P[o.o].fac, o.k), 1); g.restore(); }
-        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1), hat = sprite(F, o.k, o.lv, o.o, 2), kick = recoil(o), i = o.id, pp = pops.get(i), ps = (pp != null && clock - pp < .5 && !calm ? 1 + Math.sin((clock - pp) / .5 * Math.PI) * .28 : 1) * (fin ? 1.14 : 1); // a final form stands a little taller
+        const crown = o.lv === Sim.MAXLV, fin = crown && o.f != null ? FACTIONS[S.P[o.o].fac].towers[o.k].fin[o.f] : null, fk = fin && flavor(fin); if (crown) { top6.add(o.id); if (fin) fin6.set(o.id, fin); const q = P(o.x, o.y); g.save(); g.translate(q[0], q[1]); g.scale(c, c); Art.crowned(g, S.P[o.o].fac, o.k, calm ? 0 : clock + o.id); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + o.id, fcol(S.P[o.o].fac, o.k), 1, ftop(o.k), Art.tone(fin)); g.restore(); }
+        const q = P(o.x, o.y), F = S.P[o.o].fac, im = sprite(F, o.k, o.lv, o.o, 1, fin ? o.f : -1), hat = sprite(F, o.k, o.lv, o.o, 2, fin ? o.f : -1), kick = recoil(o), i = o.id, pp = pops.get(i), ps = (pp != null && clock - pp < .5 && !calm ? 1 + Math.sin((clock - pp) / .5 * Math.PI) * .28 : 1) * (fin ? 1.14 : 1); // a final form stands a little taller
         if (ps !== 1) { g.save(); g.translate(q[0], q[1] + c * .2); g.scale(ps, ps); g.translate(-q[0], -q[1] - c * .2); }
         g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
         g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
-        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (o.gv) { Art.poly(g, '#5b4312', .34, .2, .42, .08, .5, .2, .42, .32); Art.poly(g, '#ffd86b', .36, .2, .42, .11, .48, .2, .42, .29); } if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + i, fcol(F, o.k), 0); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
+        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (o.gv) { Art.poly(g, '#5b4312', .34, .2, .42, .08, .5, .2, .42, .32); Art.poly(g, '#ffd86b', .36, .2, .42, .11, .48, .2, .42, .29); } if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + i, fcol(F, o.k), 0, ftop(o.k), Art.tone(fin)); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         if (off(q)) continue; if (o.gh) { const r = c * (.62 + (calm ? 0 : Math.sin(clock * 3 + o.id) * .06)) * (o.sz || 1); Art.disc(g, '#5fc7ff38', q[0], q[1], r); Art.disc(g, '#c9efff66', q[0], q[1], r * .6); } Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
@@ -316,7 +316,16 @@ ui: {
       }
     }
     fallen(); gates(); flare(); levelUps(); surge(); rules_(); if (rockets.length) fireworks();
-    for (const h of S.shots) { const q = P(h.x, h.y), F = S.P[h.o].fac, T = FACTIONS[F].towers[h.k], big = top6.has(h.t) ? 1.7 : 1, z = c * (T.splash ? .13 : .075) * big, y = q[1] - c * .2; if (T.am && !calm) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1, dx = (e[0] - q[0]) / l, dy = (e[1] - q[1]) / l; g.globalAlpha = .3; Art.line(g, '#ffb347', z * 1.5, q[0] - dx * c * .8, y - dy * c * .8, q[0], y); g.globalAlpha = .9; Art.line(g, '#fff3b0', z * .55, q[0] - dx * c * .8, y - dy * c * .8, q[0], y); g.globalAlpha = 1; } if (big > 1) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1; g.globalAlpha = .55; Art.line(g, elCol(F, h.k), z * 1.3, q[0] - (e[0] - q[0]) / l * c * .7, y - (e[1] - q[1]) / l * c * .7, q[0], y); g.globalAlpha = 1; } Art.disc(g, '#ffffffb0', q[0], y, z * 1.33); Art.disc(g, elCol(F, h.k), q[0], y, z); }
+    for (const h of S.shots) { const q = P(h.x, h.y), F = S.P[h.o].fac, T = FACTIONS[F].towers[h.k], big = top6.has(h.t) ? 1.7 : 1, z = c * (T.splash ? .13 : .075) * big, y = q[1] - c * .2; if (T.am && !calm) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1, dx = (e[0] - q[0]) / l, dy = (e[1] - q[1]) / l; g.globalAlpha = .3; Art.line(g, '#ffb347', z * 1.5, q[0] - dx * c * .8, y - dy * c * .8, q[0], y); g.globalAlpha = .9; Art.line(g, '#fff3b0', z * .55, q[0] - dx * c * .8, y - dy * c * .8, q[0], y); g.globalAlpha = 1; } if (big > 1) { const e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1; g.globalAlpha = .55; Art.line(g, elCol(F, h.k), z * 1.3, q[0] - (e[0] - q[0]) / l * c * .7, y - (e[1] - q[1]) / l * c * .7, q[0], y); g.globalAlpha = 1; } const fv = fin6.get(h.t); if (!fv) { Art.disc(g, '#ffffffb0', q[0], y, z * 1.33); Art.disc(g, elCol(F, h.k), q[0], y, z); continue; }
+      // A final form shoots in its own colour and shape: twin shots, long darts, heavy stars, hooked diamonds, wide rings.
+      const tc = Art.tone(fv), fk = flavor(fv), e = P(h.a, h.b), l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1, dx = (e[0] - q[0]) / l, dy = (e[1] - q[1]) / l, R = z * 1.25;
+      g.globalAlpha = .6; Art.line(g, tc, R * 1.1, q[0] - dx * c * (fk === 'reach' ? 1.5 : .8), y - dy * c * (fk === 'reach' ? 1.5 : .8), q[0], y); g.globalAlpha = 1;
+      if (fk === 'orbit') for (const s of [-1, 1]) { Art.disc(g, '#16302f', q[0] - dy * R * 1.1 * s, y + dx * R * 1.1 * s, R * .95); Art.disc(g, tc, q[0] - dy * R * 1.1 * s, y + dx * R * 1.1 * s, R * .7); }
+      else if (fk === 'reach') { Art.line(g, '#16302f', R * 1.5, q[0] - dx * R * 2.6, y - dy * R * 2.6, q[0] + dx * R, y + dy * R); Art.line(g, tc, R * .9, q[0] - dx * R * 2.6, y - dy * R * 2.6, q[0] + dx * R, y + dy * R); Art.disc(g, '#fff', q[0] + dx * R, y + dy * R, R * .4); }
+      else if (fk === 'power' || fk === 'blade') { const p = [], p2 = []; for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4 + clock * 6, r = (j % 2 ? .8 : 1.9) * R; p.push(q[0] + Math.cos(a) * r, y + Math.sin(a) * r); p2.push(q[0] + Math.cos(a) * r * .7, y + Math.sin(a) * r * .7); } Art.poly(g, '#16302f', ...p); Art.poly(g, tc, ...p2); Art.disc(g, '#fff', q[0], y, R * .4); }
+      else if (fk === 'bind') { Art.poly(g, '#16302f', q[0], y - R * 2, q[0] + R * 1.4, y, q[0], y + R * 2, q[0] - R * 1.4, y); Art.poly(g, tc, q[0], y - R * 1.5, q[0] + R, y, q[0], y + R * 1.5, q[0] - R, y); Art.poly(g, '#fff', q[0], y - R * 1.5, q[0] + R * .3, y, q[0], y + R * .3, q[0] - R, y); }
+      else if (fk === 'wide') { Art.disc(g, '#16302f', q[0], y, R * 1.7); Art.disc(g, tc, q[0], y, R * 1.35); Art.disc(g, '#16302f', q[0], y, R * .75); Art.disc(g, '#ffe3a8', q[0], y, R * .45); }
+      else { Art.disc(g, '#16302f', q[0], y, R * 1.35); Art.disc(g, tc, q[0], y, R * 1.05); Art.disc(g, '#fff', q[0] - R * .3, y - R * .3, R * .4); } }
     for (const f of S.fx) {
       if (EVENT[f.f] && !once.has(f)) { once.add(f); if (playing) EVENT[f.f](f); }
       if ((f.f === 'sky' || f.air) && !once.has(f)) { once.add(f); if (f.f === 'sky') { const n = f.g * S.P.filter(p => Sim.owner(S, p.id) === seat).length; toast(`Clear skies on level ${f.lv}: no flier got through. +${money(n)} gold`, 0); for (const [t, hz] of [[0, 523], [130, 659], [260, 784], [420, 1047]]) setTimeout(() => beep(hz, .35, 'triangle', .05), t); } else { beep(880, .55, 'sine', .025, 160); setTimeout(() => beep(70, .22, 'sine', .09, 38), 620); } }
@@ -529,6 +538,7 @@ function welcome() {
     document.querySelectorAll('[data-l]').forEach((e, i) => {
       const q = S.P[i], at = rank.indexOf(i); e.hidden = at < 0; if (at < 0) return; e.className = 'p' + (playing && i === seat ? ' me' : '') + (heads[i] ? ' hot' : '') + (view === i ? ' look' : ''); e.style.order = at; e.style.setProperty('--w', Math.round(v[i] / top * 100) + '%');
       e.children[0].textContent = `${at + 1}. ${playing && Sim.common(S, i) ? S.both.g.map(j => SLOTS[j].n).join(', ') : nm(i)}` + (!playing ? '' : i === seat ? ' (you)' : Sim.common(S, i) ? ' (you both)' : q.human ? called(i) ? '' : ' (friend)' : ' (computer)') + (heads[i] ? ` · ${heads[i]}` : '');
+      { const mk = !playing || !q.human ? null : i === seat ? Rank.mark() : Net.marks[i], key = mk ? mk.join('.') : ''; if (e.dataset.mk !== key) { e.dataset.mk = key; e.children[0].style.backgroundImage = mk ? Rank.uri(mk[0], mk[1], 16) : ''; e.children[0].classList.toggle('mk', !!mk); } }
       e.children[1].textContent = `${short(v[i])}  ${Math.round(v[i] / sum * 100)}%`;
     });
   }
@@ -598,7 +608,7 @@ function welcome() {
       // The buttons come first and the card keeps its corner, so nothing below can push them out from under the pointer.
       // Selling is confirmed on the other side of the row, where Aim was, so no number of clicks on one spot can sell a tower.
       b.innerHTML = `<h3>${T.n}${T.vn ? `<em>${T.vn}</em>` : ''}</h3>${T.vn ? `<p class="vd">${T.vd}</p>` : ''}<div class="pips" title="Level ${t.lv} of ${Sim.MAXLV}">${Array.from({ length: Sim.MAXLV }, (_, i) => `<i class="${i < t.lv ? 'on' : ''}"></i>`).join('')}<span>Level ${t.lv}${pick ? '. Last upgrade: pick one' : ''}</span></div>${t.o === seat ? '' : `<p>${nm(t.o)}’s tower</p>`}` + (own ? `<div class="btns${pick ? ' two' : ''}"><button id="iU"></button>${pick ? '<button id="iV"></button>' : ''}${ask ? `<button id="iY">Yes, sell</button><button id="iN">Keep it</button>` : `<button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS" title="Asks before it sells (X)">Sell for ${money(Sim.refund(t, S))}</button>`}</div>` : '') +
-        `<div class="more">${own && up ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, Sim.boost(S, t), own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p></div>`;
+        `<div class="more">${own && up && !pick ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, Sim.boost(S, t), own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p></div>`;
       b.querySelectorAll('.ba canvas').forEach((e, i) => Art.icon(e, q => { q.translate(0, .12); Art.tower(q, S.P[t.o].fac, t.k, t.lv + i, tint(t.o)); }, .74)); eye = false;
       if (own) {
         // Upgrades act on the press, not the release, so a card redrawn in between never swallows one.
@@ -608,7 +618,7 @@ function welcome() {
     }
     if (own) { const short = up - Math.floor(me().gold), cost = short > 0 ? `<span class="c">${money(up)}</span>, ${money(short)} short` : `<span class="c">${money(up)}</span>`, two = t.lv === Sim.MAXLV - 1 && T.fin;
       // The last upgrade is a choice of two: each button says what the tower becomes.
-      [$('iU'), two && $('iV')].forEach((e, i) => { if (!e) return; const h = !up ? '<b>Fully upgraded</b>' : two ? `<b>${T.fin[i].n}</b><span class="vd">${T.fin[i].d}</span><span>${cost}</span>` : `<b>Upgrade to level ${t.lv + 1}</b><span>${cost}</span>`; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; } e.className = !up ? 'max' : short > 0 ? 'poor' : ''; }); }
+      [$('iU'), two && $('iV')].forEach((e, i) => { if (!e) return; const h = !up ? '<b>Fully upgraded</b>' : two ? `<canvas class="fl"></canvas><b>${T.fin[i].n}</b><span class="vd">${T.fin[i].d}</span><span>${cost}</span>` : `<b>Upgrade to level ${t.lv + 1}</b><span>${cost}</span>`; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const cv = e.querySelector('.fl'); if (cv) { const z = cv.width = cv.height = 168, q = cv.getContext('2d'); q.translate(z / 2, z * .7); q.scale(48, 48); Art.final(q, S.P[t.o].fac, t.k, i, tint(t.o), 1.3, 48); } } /* the picture of what the tower becomes: a fact, not advice */ e.className = !up ? 'max' : short > 0 ? 'poor' : ''; }); }
     $('dealt').textContent = money(t.dealt); anchor();
   }
   // Keep the card beside its tower while the camera moves. On phones it sits at the bottom instead.
@@ -798,7 +808,24 @@ function welcome() {
   // Put the score away and look over the final board. The button in the header brings it back.
   function showMap() { $('end').hidden = true; seen = true; $('bScore').hidden = false; whole(); }
   $('bScore').onclick = () => { $('end').hidden = false; };
-  let seen = false, endT = 0, rockets = [], duskT = 0;
+  let seen = false, endT = 0, rockets = [], duskT = 0, awarded = null, aw = null;
+  // Ranks are for show. The end of a match pays rank points, the menu shows the badge, and a card lists the ladder and the achievements.
+  const rankLine = i => `Rank ${i.r} · ${i.name}${i.pr ? ` · ${i.metal}` : ''}`;
+  function rankRow(a) {
+    if (!a || !a.gain) return ''; const A = a.after, B = a.before, up = A.r > B.r, from = up ? 0 : B.part * 100;
+    return `<div class="rk">${Rank.badge(A.r, A.pr, 46)}<div><b>${rankLine(A)}</b>${up ? '<i class="medal">Rank up</i>' : ''}<div class="bar"><u style="--a:${from.toFixed(1)}%;--b:${(A.part * 100).toFixed(1)}%"></u></div><small>+${money(a.gain)} rank points: ${a.parts.filter(p => !a.fresh.some(f => f[1] === p[0])).map(p => `${p[0]} ${money(p[1])}`).join(', ')}</small>${a.fresh.map(f => `<p class="ach"><i class="medal">Achievement</i><b>${f[1]}</b> ${f[2]}</p>`).join('')}</div></div>`;
+  }
+  function rankChip() { const i = Rank.info(); $('bRank').innerHTML = `${Rank.badge(i.r, i.pr, 20)}<span>${rankLine(i)}</span>`; }
+  function rankCard() {
+    const i = Rank.info(), st = Rank.state, can = i.top && i.pr < Rank.MAXP;
+    $('rankBox').firstChild.innerHTML = `<div class="rk big2">${Rank.badge(i.r, i.pr, 84)}<div><h3>${rankLine(i)}</h3><div class="bar"><u style="--a:${(i.part * 100).toFixed(1)}%;--b:${(i.part * 100).toFixed(1)}%"></u></div><small>${i.top ? 'Top rank' : `${money(i.at)} of ${money(i.of)} rank points to ${Rank.NAMES[i.r]}`}. Every finished match pays rank points: more for more levels, for a win and for a harder setting.</small></div></div>
+      <p class="tr">Ranks are for show. They change nothing in a match. Your friend sees your badge beside your name.</p>
+      <div class="ladder">${Rank.NAMES.map((n, k) => `<span class="${k + 1 <= i.r ? 'has' : ''}">${Rank.badge(k + 1, i.pr, 26)}${n}</span>`).join('')}</div>
+      <h3>Achievements ${Object.keys(st.ach).length}/${Rank.ACH.length}</h3><ul class="achs">${Rank.ACH.map(([k, n, d]) => `<li class="${st.ach[k] ? 'has' : ''}"><b>${n}</b>${d}${k === 'banners' && !st.ach[k] ? ` (${st.facs.length}/${FACTIONS.length})` : ''}</li>`).join('')}</ul>
+      <div class="go">${can ? `<button id="rkUp" class="prime" title="Start the ladder again in ${Rank.METAL[i.pr + 1][0].toLowerCase()}">Prestige: start again in ${Rank.METAL[i.pr + 1][0].toLowerCase()}</button>` : ''}<button id="rkX">Done</button><span class="tr">${i.pr ? `Prestige ${i.pr} of ${Rank.MAXP}. ` : ''}${i.top && !can ? 'Nothing is left to climb.' : i.top ? '' : 'Prestige opens at rank ' + Rank.TOP + '.'}</span></div>`;
+    $('rkX').onclick = () => { $('rankBox').hidden = true; }; if (can) $('rkUp').onclick = () => { if (Rank.prestige()) { rankChip(); rankCard(); Net.pick(); [392, 523, 659, 784, 1047, 1319].forEach((f, j) => setTimeout(() => beep(f, .5, 'triangle', .06), j * 90)); } };
+  }
+  $('bRank').onclick = () => { rankCard(); $('rankBox').hidden = false; }; $('rankBox').onclick = e => { if (e.target === $('rankBox')) $('rankBox').hidden = true; }; rankChip();
   // Fireworks in the players' colors, sized to the screen and not to the zoom.
   function fireworks() {
     rockets = rockets.filter(k => clock - k.t < 1.9); if (!rockets.length) return; const end = Math.max(...rockets.map(k => k.t)) + 1.9;
@@ -825,7 +852,8 @@ function welcome() {
   const medals = p => [['dealt', 'Most damage'], ['kills', 'Most kills'], ['saves', 'Goalie']].filter(([k]) => p[k] > 0 && p[k] === Math.max(...sides().map(q => q[k]))).map(([, n]) => `<i class="medal">${n}</i>`).join('');
   function finish() { $('bScore').hidden = true;
     store.set('save' + Sim.V, null); opt.seen++; keep(); note(S.over.win ? 'The hold stood' : 'The hold fell'); setTimeout(stash); $('end').innerHTML = Camp.done(S, report(), mmss(S.t)); $('end').hidden = false; Camp.bind($('end')); return; const won = S.over.win, e = $('end');
-    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.len(S)} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${report()}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td><b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`;
+    if (awarded !== S) { awarded = S; aw = Rank.award(S, seat); rankChip(); if (aw.after.r > aw.before.r || aw.fresh.length) setTimeout(() => [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .35, 'triangle', .05), j * 110)), 900); }
+    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.len(S)} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${rankRow(aw)}${report()}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td>${p.human && (p.id === seat ? Rank.mark() : Net.marks[p.id]) ? Rank.badge(...(p.id === seat ? Rank.mark() : Net.marks[p.id]), 16) : ''}<b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`;
     e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; }
   }
 
@@ -868,8 +896,8 @@ function welcome() {
   const lobbied = () => !playing && (Net.role === 'guest' ? Net.linked : Net.role === 'host' && Net.waiting > 0);
   // Who is here, at the top of the menu: one card per player with color, builder and whether they are ready.
   function crowd() {
-    const on = lobbied(), e = $('crowd'); e.hidden = !on; if (!on) return; const mine = { n: clean(opt.name) || 'You', f: opt.fac, s: opt.slot, r: Net.role === 'host' || room && room.asked ? 1 : 0, me: 1 }, S_ = MAPS[opt.map].slots;
-    e.innerHTML = [mine, ...Net.looks].sort((a, b) => (a.s < 0 ? 99 : a.s) - (b.s < 0 ? 99 : b.s)).map(p => { const s = S_[p.s]; return `<div style="--s:${s ? s.col : '#5b7a7c'}"><b>${p.n || 'Your friend'}</b><span>${s ? s.n : 'Choosing a color'}${FACTIONS[p.f] ? ', ' + FACTIONS[p.f].name : ''}</span><i class="${p.r ? 'yes' : ''}">${p.r ? 'IN' : p.old ? 'Old version: has to refresh (F5)' : p.me ? 'Press Join' : 'Choosing'}</i></div>`; }).join('');
+    const on = lobbied(), e = $('crowd'); e.hidden = !on; if (!on) return; const mine = { m: Rank.mark(), n: clean(opt.name) || 'You', f: opt.fac, s: opt.slot, r: Net.role === 'host' || room && room.asked ? 1 : 0, me: 1 }, S_ = MAPS[opt.map].slots;
+    e.innerHTML = [mine, ...Net.looks].sort((a, b) => (a.s < 0 ? 99 : a.s) - (b.s < 0 ? 99 : b.s)).map(p => { const s = S_[p.s]; return `<div style="--s:${s ? s.col : '#5b7a7c'}"><b>${p.m ? Rank.badge(p.m[0], p.m[1], 18) : ''}${p.n || 'Your friend'}</b><span>${s ? s.n : 'Choosing a color'}${FACTIONS[p.f] ? ', ' + FACTIONS[p.f].name : ''}</span><i class="${p.r ? 'yes' : ''}">${p.r ? 'IN' : p.old ? 'Old version: has to refresh (F5)' : p.me ? 'Press Join' : 'Choosing'}</i></div>`; }).join('');
   }
   // Before a match the chat sits in the menu, next to the builders, so everybody can agree on who plays what.
   function seatChat() { const on = lobbied(), at = on ? $('lobby') : document.body, c = $('chat'); $('lobby').hidden = !on; $('menu').classList.toggle('talk', on); if (c.parentNode !== at) { at === document.body ? at.insertBefore(c, $('tip')) : at.append(c); c.classList.toggle('lob', on); $('lines').scrollTop = 1e6; } $('say').placeholder = nameless() ? 'First, type your name here and press Enter' : on ? 'Talk to your friend. Enter sends' : 'Enter: chat'; c.classList.toggle('ask', nameless()); }
@@ -894,7 +922,7 @@ function welcome() {
   $('invClose').onclick = () => { $('inv').hidden = true; };
   $('invCopy').onclick = async () => { $('invUrl').select(); try { await navigator.clipboard.writeText($('invUrl').value); $('invCopy').textContent = 'Copied'; } catch { $('invCopy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('invCopy').textContent = 'Copy link'; }, 1500); };
   Net.init({
-    state: () => S, seat: () => playing ? seat : opt.slot, playing: () => playing && !S.over, paused: () => paused, pauser: () => pauser, speed: () => speed, pause: (v, by) => { pause(v, by); Net.flush(true); }, setSpeed, say: toast, changed: () => invite(), map: () => playing ? S.map : opt.map, diff: () => playing ? S.diff : opt.diff, share: () => !!opt.share, rules: () => opt.rules, levels,
+    state: () => S, seat: () => playing ? seat : opt.slot, playing: () => playing && !S.over, paused: () => paused, pauser: () => pauser, speed: () => speed, pause: (v, by) => { pause(v, by); Net.flush(true); }, setSpeed, say: toast, changed: () => invite(), map: () => playing ? S.map : opt.map, diff: () => playing ? S.diff : opt.diff, share: () => !!opt.share, rules: () => opt.rules, levels, mark: () => Rank.mark(),
     act(i, o) { const n = S.n, e = Sim.exec(S, i, o); if (!e) Net.order(n, i, o); },
     lobby(m) {
       if (m.b > BUILD && (!playing || S.over)) { let was; try { was = sessionStorage.getItem('rimewall.re'); sessionStorage.setItem('rimewall.re', m.b); } catch { was = m.b; } if (was !== String(m.b)) { $('bNew').onclick(); return; } } // the host has a newer version: get it, once

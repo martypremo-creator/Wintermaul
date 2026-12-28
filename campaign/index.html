@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="3">
+<html lang="en" data-build="3.1">
 <head>
 <meta charset="utf-8">
 <title>Rimewall: The Last Fire</title>
@@ -7,8 +7,8 @@
 <meta name="claude:search" content="A solo tower defense campaign set in the snowy world of Rimewall. The player holds six holds one after another down a mountain pass, builds a maze of towers in each, and picks who gets the one free seat on the sled. Whatever slips past comes back at the last hold. Night palette with firelight. Also known as a maul, mazing TD or story mode.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
-<link rel="stylesheet" href="camp.css?v=3">
+<link rel="stylesheet" href="style.css?v=3.1">
+<link rel="stylesheet" href="camp.css?v=3.1">
 </head>
 <body>
 <header>
@@ -76,22 +76,24 @@
     <p class="how">Computers play every position a person does not, and you can take one over: click its name in the score meter. The computer stops there and you play on. If a friend leaves, a computer takes over for them, and the same link lets them back in. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Every creep is weak to two damage types, shown under the coming levels. Bosses come through every gate at once. Your base stands in the trees beside your area. Woodcutters carry logs home to it, each load is gold, and upgrading the base brings more woodcutters, bigger loads and stronger towers. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
     <p id="joinNote" hidden></p>
     <p id="chosen"><span id="picked"></span><button id="bSetup">Map, color and builder</button></p>
-    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bWide" title="Fill the whole screen when a match starts"></button><button id="bTune" title="Music on or off (B)">Music: on</button><button id="bResume" hidden>Resume saved game</button><button id="bOld" hidden></button><button id="bAsk2">Tell Claude</button><button id="bSend2" hidden title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send last playtest</button><span id="ver"></span><button id="bNew" class="prime" hidden></button></div>
+    <div class="go"><button id="bStart" class="prime">Start game</button><button id="bFriend">Play with a friend</button><button id="bWide" title="Fill the whole screen when a match starts"></button><button id="bTune" title="Music on or off (B)">Music: on</button><button id="bRank" title="Your rank. For show only: it changes nothing in a match"></button><button id="bResume" hidden>Resume saved game</button><button id="bOld" hidden></button><button id="bAsk2">Tell Claude</button><button id="bSend2" hidden title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send last playtest</button><span id="ver"></span><button id="bNew" class="prime" hidden></button></div>
   </div>
   <div id="lobby" hidden></div>
 </div>
 <div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
 <div id="askBox" hidden role="dialog" aria-label="Tell Claude"><button id="askX" aria-label="Close">×</button><h3>Tell Claude</h3><p>What is wrong, missing or annoying? Claude builds the game from what you two write here.</p><input id="askName" maxlength="14" placeholder="Your name" autocomplete="off" aria-label="Your name"><textarea id="askText" maxlength="800" rows="4" placeholder="Write it however you like" aria-label="What to tell Claude"></textarea><div class="go"><button id="askGo" class="prime">Send</button><button id="askCopy">Copy for Discord</button></div><p id="askOut" role="status"></p></div>
+<div id="rankBox" hidden><div class="card"></div></div>
 <div id="end" hidden></div>
 <div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
-<script src="sim.js?v=3"></script>
-<script src="art.js?v=3"></script>
-<script src="crew.js?v=3"></script>
-<script src="net.js?v=3"></script>
-<script src="music.js?v=3"></script>
-<script src="holds.js?v=3"></script>
-<script src="camp.js?v=3"></script>
-<script src="ui.js?v=3"></script>
+<script src="sim.js?v=3.1"></script>
+<script src="art.js?v=3.1"></script>
+<script src="crew.js?v=3.1"></script>
+<script src="net.js?v=3.1"></script>
+<script src="music.js?v=3.1"></script>
+<script src="rank.js?v=3.1"></script>
+<script src="holds.js?v=3.1"></script>
+<script src="camp.js?v=3.1"></script>
+<script src="ui.js?v=3.1"></script>
 </body>
 </html>

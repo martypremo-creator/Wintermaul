@@ -108,16 +108,16 @@ const Camp = (() => {
       else if (d.go === 'wipe') { if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = 'Press again to lose all progress'; return; } sure = 0; run = { ...fresh(), fac: run.fac, diff: run.diff }; keep(); Camp.drop(); sel = 0; mode = ''; show(); } });
   }
 
-  // A hold won before mazes were kept: the last one played is still there as a recording, and is played through once more, unseen, to see what stood at the end.
+  // A hold played before mazes were kept: the last one played is still there as a recording, and is played through once more, unseen, to see what stood at the end.
   async function recall() {
     try {
       const m = JSON.parse(localStorage.getItem('rimewall.lastfire.last') || 'null'), c = m && /^RW1:([\w-]+)$/.exec(m.code); if (!c) return;
       const bytes = Uint8Array.from(atob(c[1].replace(/-/g, '+').replace(/_/g, '/')), q => q.charCodeAt(0)), d = JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
-      const i = LIST.findIndex(h => h.id === d.o.map); if (i < 0 || !run.won[i] || run.maze[i] || d.v !== Sim.V || !$('camp') || $('camp').hidden) return;
+      const i = LIST.findIndex(h => h.id === d.o.map); const box = run.won[i] ? run.maze : run.ruin; if (i < 0 || box[i] || d.v !== Sim.V || !$('camp') || $('camp').hidden) return;
       const was = Sim.map; let z; try { const S = Sim.create(d.o), A = ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'take', 'leave', 'town', 'clean']; let n = 0, at = 0;
       const L = d.r.map(([dn, p, a, ...v]) => [n += dn, p, a === 0 ? { a: A[a], k: v[0], x: v[1], y: v[2] } : [1, 2, 3].includes(a) ? { a: A[a], id: v[0], ...(v.length > 1 ? { f: v[1] } : {}) } : [4, 6, 9].includes(a) ? { a: A[a], to: v[0] } : { a: A[a], ...(v.length ? { f: v[0] } : {}) }]);
       while (S.n < d.n && !S.over) { while (at < L.length && L[at][0] <= S.n) { Sim.exec(S, L[at][1], L[at][2]); at++; } Sim.step(S, 1 / 20); }
-      if (S.level === d.end[0] && S.lives === d.end[1]) z = Holds.layout(S); } finally { Sim.use(was); } if (z) { run.maze[i] = z; keep(); if (!mode) show(); }
+      if (S.level === d.end[0] && S.lives === d.end[1]) z = Holds.layout(S); } finally { Sim.use(was); } if (z) { box[i] = z; keep(); if (!mode) show(); }
     } catch { }
   }
 

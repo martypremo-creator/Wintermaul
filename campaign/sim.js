@@ -151,7 +151,7 @@ const Sim = (() => {
     for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
     // Bases stand in the trees beside their area, off the building ground: [x, y] is the corner of a clearing three tiles by three.
     // They keep clear of the side gates and of the ways between columns, with room below for the woodcutters.
-    BASES = SLOTS.map((s, i) => M.group && !M.group.some(q => q[0] === i) ? null : [s.x + s.w / 2 > W * .6 ? s.x + s.w + 1 : s.x - 4, s.y + (s.y === 1 ? 4 : 8)]);
+    BASES = M.camp || SLOTS.map((s, i) => M.group && !M.group.some(q => q[0] === i) ? null : [s.x + s.w / 2 > W * .6 ? s.x + s.w + 1 : s.x - 4, s.y + (s.y === 1 ? 4 : 8)]);
     // Every opening once, as a middle point: tiles that touch belong together.
     const left = DOORS.map(d => [...d]), gaps = []; while (left.length) { const q = [left.pop()]; for (const [x, y] of q) for (let i = left.length; i--;) if (Math.abs(left[i][0] - x) + Math.abs(left[i][1] - y) < 2) q.push(...left.splice(i, 1)); gaps.push({ q, c: [0, 1].map(k => q.reduce((a, d) => a + d[k], 0) / q.length) }); }
     // Fliers fly over walls, trees and everything built, but through the same openings as the creeps on the ground, in the same order:

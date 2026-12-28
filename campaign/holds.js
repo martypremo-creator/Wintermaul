@@ -24,7 +24,7 @@ const Holds = (() => {
       job: 'One gate at the top. A second one opens in the left wall at level 4. A Stone golem comes last.',
       verse: [[4, 'The bricks come out of the cellar wall one at a time, and are set down on the far side in a neat row.']],
       won: 'The golem goes down on its knees in the yard and stays there, and the snow begins to cover it. The cold that comes up through the cellar smells of turned earth.' },
-    { id: 'c4', ramp: [.5, 1.9], name: 'Yellow Hold', col: YELLOW, tier: 5, W: 37, H: 23, exit: [18, 22], hp: 760, start: 360, group: [[0, 1, 2]],
+    { id: 'c4', ramp: [.5, 1.9], name: 'Yellow Hold', col: YELLOW, tier: 5, W: 37, H: 23, exit: [18, 22], hp: 760, start: 360, group: [[0, 1, 2]], camp: [[6, 2], null, null],
       slots: [{ n: 'Yellow', col: YELLOW, x: 10, y: 1, w: 17, h: 9 }, { n: 'Left yard', col: YELLOW, x: 1, y: 11, w: 17, h: 9 }, { n: 'Right yard', col: YELLOW, x: 19, y: 11, w: 17, h: 9 }], spawns: [{ s: 0, x: 18, y: 0 }],
       doors: [...row(10, 11, 13), ...row(10, 23, 25), ...row(20, 14, 16), ...row(20, 20, 22), ...row(21, 14, 22)], shut: [row(10, 23, 25), row(10, 11, 13)], paths: [[0, 0], [0, 1]],
       waves: [[0, 16, 7], [2, 10, 8], [5, 8, 9], [1, 10, 10], [7, 4, 11], [4, 8, 12], [6, 8, 13], [5, 10, 14], [3, 14, 15], [2, 14, 16], [10, 1, 16, 1.1]],
