@@ -263,4 +263,4 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #cap{position:absolute;z-index:4;left:50%;top:12px;transform:translateX(-50%);padding:9px 22px 10px;border-radius:12px;border:2px solid #ffd86b;background:#0a2422e6;color:var(--snow,#eef6f2);text-align:center;pointer-events:none;box-shadow:0 8px 30px #0009;max-width:92%}#cap[hidden]{display:none}#cap strong{display:block;color:#ffd86b;font-size:22px;letter-spacing:.08em;text-transform:uppercase}#cap p{margin:2px 0 3px;font-size:16px}#cap small{opacity:.7}
 #end .bp{display:block;width:100%;margin:10px 0 2px;padding:9px 12px;text-align:left;border-color:#ffd86b88;background:#12332f}#end .bp b{color:#ffd86b;margin-right:8px}#end .bp:hover{border-color:#ffd86b}
 #stage.clip canvas{filter:none!important;transition:none!important}#stage.clip #banner,#stage.clip #toast,#stage.clip #coach,#stage.clip #open,#stage.clip #halt{display:none!important}#stage.clip:after{animation:none!important}
-#end .go button{flex:1 1 auto}
+#end .go{flex-wrap:wrap}#end .go button{flex:1 1 auto;white-space:nowrap;padding-left:14px;padding-right:14px}
