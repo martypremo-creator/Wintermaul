@@ -7,7 +7,7 @@ function make(name, edits) {
   for (const [a, b, all] of edits) { const n = t.split(a).length - 1; if (!n || n > 1 && !all) throw new Error(`${name}: found ${n} times: ${a.slice(0, 90)}`); t = t.split(a).join(b); }
   fs.writeFileSync(path.join(here, name), t);
 }
-for (const f of ['art.js', 'crew.js', 'music.js', 'net.js', 'style.css']) make(f, []);
+for (const f of ['art.js', 'crew.js', 'music.js', 'net.js', 'rank.js', 'style.css']) make(f, []);
 
 // S.bo: what the people on the sled give (dmg, air, big, r, slow, pay, sell). S.o.camp.extra: creeps that come on top of a level.
 make('sim.js', [
@@ -59,6 +59,8 @@ make('sim.js', [
   ['  function spawn(S, q) {\n    const s = SPAWNS[q.i]', '  function spawn(S, q) {\n    const s = SPAWNS[q.i]'],
   ["b: q.g, wp: 0, w: rnd(S) * 2 });", "b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) });"],
   ['ug: shelled && plain && j === n - 1 ? 1 : 0 }); });\n', 'ug: 0 }); }); if (M.waves) follow(S);\n'],
+  // M.camp: where the base stands, on a map whose yards leave no room at the usual place.
+  ['BASES = SLOTS.map((s, i) => M.group', 'BASES = M.camp || SLOTS.map((s, i) => M.group'],
   // The campaign counts its own rules versions, so a release of the main game does not throw away a hold in progress.
   ['const V = 29,', 'const V = 28,'],
   ['if (!S.sky || S.sky[c.l] == null', 'if (c.gh || !S.sky || S.sky[c.l] == null'],
