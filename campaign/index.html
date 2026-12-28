@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="3.1">
+<html lang="en" data-build="4">
 <head>
 <meta charset="utf-8">
 <title>Rimewall: The Last Fire</title>
@@ -7,8 +7,8 @@
 <meta name="claude:search" content="A solo tower defense campaign set in the snowy world of Rimewall. The player holds six holds one after another down a mountain pass, builds a maze of towers in each, and picks who gets the one free seat on the sled. Whatever slips past comes back at the last hold. Night palette with firelight. Also known as a maul, mazing TD or story mode.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=3.1">
-<link rel="stylesheet" href="camp.css?v=3.1">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="camp.css?v=4">
 </head>
 <body>
 <header>
@@ -61,6 +61,8 @@
   </section>
 </main>
 <div id="camp"></div>
+<div id="scene" hidden></div>
+<div id="bark" role="status"></div>
 <div id="verse" role="status"></div>
 <div id="menu">
   <div class="card">
@@ -86,14 +88,16 @@
 <div id="end" hidden></div>
 <div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
-<script src="sim.js?v=3.1"></script>
-<script src="art.js?v=3.1"></script>
-<script src="crew.js?v=3.1"></script>
-<script src="net.js?v=3.1"></script>
-<script src="music.js?v=3.1"></script>
-<script src="rank.js?v=3.1"></script>
-<script src="holds.js?v=3.1"></script>
-<script src="camp.js?v=3.1"></script>
-<script src="ui.js?v=3.1"></script>
+<script src="sim.js?v=4"></script>
+<script src="art.js?v=4"></script>
+<script src="crew.js?v=4"></script>
+<script src="net.js?v=4"></script>
+<script src="music.js?v=4"></script>
+<script src="rank.js?v=4"></script>
+<script src="holds.js?v=4"></script>
+<script src="story.js?v=4"></script>
+<script src="scene.js?v=4"></script>
+<script src="camp.js?v=4"></script>
+<script src="ui.js?v=4"></script>
 </body>
 </html>

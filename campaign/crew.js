@@ -93,7 +93,7 @@ const Crew = (() => {
   const kept = new Map(), FRAMES = 12;
   function show(g, f, job, pose, p, own, z) {
     const size = Math.max(16, Math.min(96, Math.ceil(z / 16) * 16)), i = Math.floor(mod(p) * FRAMES), id = [f, job, pose, i, own, size].join(); let im = kept.get(id);
-    if (!im) { if (kept.size > 900) kept.clear(); im = document.createElement('canvas'); im.width = im.height = Math.ceil(size * 1.9); const q = im.getContext('2d'); q.translate(im.width / 2, im.height * .7); q.scale(size, size); person(q, f, job, pose, i / FRAMES, own); Art.relief(im); kept.set(id, im); }
+    if (!im) { if (kept.size > 900) kept.clear(); im = document.createElement('canvas'); im.width = im.height = Math.ceil(size * 1.9); const q = im.getContext('2d'); q.translate(im.width / 2, im.height * .7); q.scale(size, size); person(q, f, job, pose, i / FRAMES, own); Art.relief(im, 2); kept.set(id, im); }
     g.drawImage(im, -.95, -1.33, 1.9, 1.9);
   }
 

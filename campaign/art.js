@@ -12,12 +12,12 @@ const Art = (() => {
   const shard = (g, x, y, w, h, tilt = 0) => { poly(g, '#c9ecf8', x - w, y, x - w * .7 + tilt * .6, y - h * .7, x + tilt, y - h, x, y); poly(g, '#6fb0d0', x, y, x + tilt, y - h, x + w * .8 + tilt * .6, y - h * .62, x + w, y); };
   const skull = (g, x, y, s) => { disc(g, '#efe8d3', x, y, .09 * s); poly(g, '#d8cfb4', x - .05 * s, y + .05 * s, x + .05 * s, y + .05 * s, x + .04 * s, y + .13 * s, x - .04 * s, y + .13 * s); disc(g, '#1f1b1b', x - .035 * s, y, .024 * s); disc(g, '#1f1b1b', x + .035 * s, y, .024 * s); };
   const leaf = (g, x, y, s, a, c = '#5fae4e') => { g.save(); g.translate(x, y); g.rotate(a); poly(g, c, 0, 0, .06 * s, -.1 * s, 0, -.24 * s, -.06 * s, -.1 * s); g.restore(); };
-  const bow = (g, y, w, tip, gilt) => { line(g, gilt ? '#c8962e' : '#4a332a', .07, -w, y - .1, 0, y, w, y - .1); line(g, '#ffe0b0', .03, -w, y - .1, w, y - .1); line(g, tip, .055, 0, y - .02, 0, y - .34); };
+  const bow = (g, y, w, tip, gilt) => { const c = gilt ? '#c8962e' : '#6b4630', l = [-w, y - .15, -w * .6, y - .03, 0, y + .02, w * .6, y - .03, w, y - .15]; line(g, '#2a1a12', .115, ...l); line(g, c, .07, ...l); line(g, '#ffe0b0', .025, -w, y - .15, 0, y - .2, w, y - .15); line(g, '#2a1a12', .09, 0, y + .04, 0, y - .36); line(g, tip, .05, 0, y + .04, 0, y - .34); poly(g, '#2a1a12', 0, y - .5, .085, y - .3, -.085, y - .3); poly(g, '#e6eef0', 0, y - .46, .055, y - .32, -.055, y - .32); }; // a crossbow: curved limbs, string, a bolt with a steel head
   const crow = (g, x, y, s) => { poly(g, '#23222b', x - .12 * s, y + .06, x, y - .08, x + .13 * s, y + .02, x, y + .07); disc(g, '#23222b', x + .06 * s, y - .06, .055); poly(g, '#e6a93c', x + .1 * s, y - .08, x + .18 * s, y - .04, x + .1 * s, y - .03); };
   const GOLD = '#f3cf73';
   const TOP = [
     [ // Hearthguard
-      (g, n) => { poly(g, '#6b4c3d', -.1, .1, .1, .1, .07, -.15 - n * .02, -.07, -.15 - n * .02); if (n > 4) bow(g, -.34, .22, GOLD, 1); if (n > 2) bow(g, -.2, .25 + n * .01, '#ffb02e', n > 3); bow(g, -.02, .26 + n * .02, '#ff7a2f', n > 5); if (n > 1) for (const s of [-1, 1]) line(g, '#ff7a2f', .045, s * .09, -.05, s * .11, -.32); if (n > 3) flame(g, 0, n > 4 ? -.62 : -.5, .6); },
+      (g, n) => { poly(g, '#4a332a', -.13, .1, .13, .1, .09, -.15 - n * .02, -.09, -.15 - n * .02); poly(g, '#8a6a4a', -.13, .1, 0, .1, 0, -.15 - n * .02, -.09, -.15 - n * .02); line(g, '#c9d3d6', .03, -.12, .02, .12, .02); if (n > 4) bow(g, -.34, .22, GOLD, 1); if (n > 2) bow(g, -.2, .25 + n * .01, '#ffb02e', n > 3); bow(g, -.02, .26 + n * .02, '#ff7a2f', n > 5); if (n > 1) for (const s of [-1, 1]) line(g, '#ff7a2f', .045, s * .09, -.05, s * .11, -.32); if (n > 3) flame(g, 0, n > 4 ? -.62 : -.5, .6); },
       (g, n) => { if (n > 2) for (const s of [-1, 1]) flame(g, s * .25, .02, .8 + n * .08); poly(g, '#3f3a3c', -.24, -.05, .24, -.05, .15, .14, -.15, .14); if (n > 3) line(g, GOLD, .045, -.25, -.05, .25, -.05); const h = 1 + (n - 1) * .13; poly(g, '#ff7a2f', -.2, -.05, -.17, -.28 * h, -.07, -.18 * h, .02, -.46 * h, .1, -.2 * h, .18, -.3 * h, .2, -.05); poly(g, '#ffd86b', -.1, -.05, -.05, -.17 * h, .02, -.29 * h, .08, -.13 * h, .1, -.05); if (n > 4) poly(g, '#e9fbff', -.05, -.05, -.02, -.12 * h, .02, -.2 * h, .05, -.05); },
       (g, n) => { const tube = (x, y, s) => { poly(g, '#4a4546', x - .2 * s, y + .38 * s, x + .2 * s, y + .38 * s, x + .3 * s, y, x - .05 * s, y - .1 * s); if (n > 3) line(g, GOLD, .04, x - .12 * s, y + .14 * s, x + .24 * s, y + .2 * s); disc(g, '#6e6869', x + .125 * s, y - .05 * s, .18 * s, .5); disc(g, n > 4 ? '#ffe08a' : '#ff7a2f', x + .125 * s, y - .05 * s, .11 * s, .45); }; if (n > 4) tube(-.02, -.42, .72); if (n > 2) { tube(-.27, -.2, .75); tube(.17, -.2, .75); } tube(0, n > 2 ? -.12 : -.26, .9 + n * .04); if (n > 1) flame(g, .12, n > 2 ? -.16 : -.32, .5 + n * .06); },
       (g, n) => { const arms = (y, w) => { line(g, n > 3 ? '#c8962e' : '#c9a27e', .06, -w, y - .18, 0, y, w, y - .18); line(g, '#f5e3c4', .025, -w, y - .18, 0, y - .26, w, y - .18); }; line(g, '#6b4c3d', .09, 0, .1, 0, -.2 - n * .03); if (n > 2) arms(-.02, .28); if (n > 4) arms(-.32, .3); arms(-.14, .32); line(g, '#4a332a', .04, 0, -.1, 0, -.4 - n * .03); for (const x of n > 4 ? [-.17, 0, .17] : n > 1 ? [-.08, .08] : [0]) poly(g, n > 5 ? GOLD : '#d2323a', x, -.52 - n * .03, x + .09, -.34 - n * .03, x - .09, -.34 - n * .03); },
@@ -58,7 +58,7 @@ const Art = (() => {
   const bolt = (g, x, y, s, c = '#ffe96b') => poly(g, c, x + .03 * s, y - .2 * s, x - .08 * s, y + .02 * s, x, y + .01 * s, x - .03 * s, y + .2 * s, x + .09 * s, y - .04 * s, x + .01 * s, y - .03 * s);
   TOP.push([
     (g, n) => { // Nail gun: a stubby brass barrel per two levels, on a cog
-      cog(g, 0, .04, .15 + n * .008, '#8b959c'); const k = n > 4 ? 3 : n > 2 ? 2 : 1, h = .3 + n * .03; for (let i = 0; i < k; i++) { const x = (i - (k - 1) / 2) * .17; poly(g, '#6f5128', x - .08, .06, x + .08, .06, x + .06, -h, x - .06, -h); poly(g, '#d8b469', x - .08, .06, x - .01, .06, x - .01, -h, x - .06, -h); line(g, n > 3 ? GOLD : '#a9803f', .045, x - .075, -h * .45, x + .075, -h * .45); poly(g, '#dfe7e9', x - .025, -h, x + .025, -h, x, -h - .15); } if (n > 1) for (const s of [-1, 1]) disc(g, '#ffe96b', s * .21, -.02, .035); },
+      cog(g, 0, .04, .17 + n * .008, '#8b959c'); const k = n > 4 ? 3 : n > 2 ? 2 : 1, h = .3 + n * .03; { const x = -.16 - (k - 1) * .085; poly(g, '#3b3f45', x - .15, .08, x, .08, x, -.12, x - .15, -.12); poly(g, '#59636a', x - .13, .06, x - .02, .06, x - .02, -.1, x - .13, -.1); for (const e of [-.105, -.075, -.045]) line(g, '#dfe7e9', .018, x + e, -.1, x + e, -.2); const u = -x; disc(g, '#3b3f45', u - .06, -.06, .085); disc(g, '#f4f1e4', u - .06, -.06, .06); line(g, '#d2323a', .02, u - .06, -.06, u - .03, -.1); } /* a box of nails on one side, a pressure gauge on the other */ for (let i = 0; i < k; i++) { const x = (i - (k - 1) / 2) * .17; poly(g, '#6f5128', x - .08, .06, x + .08, .06, x + .06, -h, x - .06, -h); poly(g, '#d8b469', x - .08, .06, x - .01, .06, x - .01, -h, x - .06, -h); line(g, n > 3 ? GOLD : '#a9803f', .045, x - .075, -h * .45, x + .075, -h * .45); poly(g, '#dfe7e9', x - .025, -h, x + .025, -h, x, -h - .15); } if (n > 1) for (const s of [-1, 1]) disc(g, '#ffe96b', s * .21, -.02, .035); },
     (g, n) => { // Coin press: a screw press over a growing heap of coins
       const h = .42 + n * .03; if (n > 4) cog(g, .27, -h + .06, .1, GOLD, '#6f5128', .2); for (const s of [-1, 1]) { poly(g, '#6f5128', s * .27, .14, s * .19, .14, s * .19, -h, s * .27, -h); line(g, '#d8b469', .025, s * .21, .12, s * .21, -h); } poly(g, n > 3 ? '#c8962e' : '#a9803f', -.33, -h, .33, -h, .28, -h - .11, -.28, -h - .11); line(g, '#8b959c', .08, 0, -h, 0, -.16); line(g, '#dfe7e9', .025, -.03, -h + .04, .03, -h + .08, -.03, -h + .14, .03, -h + .18); poly(g, '#59636b', -.16, -.18, .16, -.18, .13, -.08, -.13, -.08); line(g, '#3b3f45', .05, -.2, -h - .15, .2, -h - .15); for (const s of [-1, 1]) disc(g, '#d2323a', s * .2, -h - .15, .04);
       for (let i = 0; i < 2 + n * 2; i++) coin(g, [0, -.13, .13, -.06, .08, -.2, .2, 0, -.12, .12, -.02, .05, -.08, .16][i], .1 - Math.floor(i / 3) * .035 + (i % 2) * .02, .085); if (n > 5) coin(g, 0, -h - .28, .13); },
@@ -75,13 +75,15 @@ const Art = (() => {
   const hue = (f, k) => Sim.EL[Sim.FACTIONS[f].towers[k].el].col;
   function base(g, f, k, n, own) {
     const [m, d, l] = PAL[f], w = (k === 4 ? .42 : .36) + n * .008, h = (n - 1) * .02, c = own || d;
-    disc(g, '#2f4f5a44', .06, .37, w + .07, .42); if (n > 2) for (const s of [-1, 1]) POST[f](g, s * (w - .01), -.04 - h, .75 + n * .07);
+    disc(g, '#2f4f5a44', .06, .39, w + (n > 2 ? .15 : .07), .42);
+    if (n > 2) { const u = w + .09; poly(g, '#9aa8ad', -u, .33, u, .33, u - .04, .49, -u + .04, .49); poly(g, '#6f7d83', .05, .33, u, .33, u - .04, .49, .05, .49); line(g, '#dfe8ea', .025, -u, .33, u, .33); if (n > 4) for (const s of [-1, 1]) { disc(g, '#5a3c00', s * (u - .07), .41, .05); disc(g, GOLD, s * (u - .07), .41, .035); } } // from level 3 the tower stands on a stone step, gold studs at 5
+    if (n > 2) for (const s of [-1, 1]) POST[f](g, s * (w - .01), -.04 - h, .75 + n * .07);
     poly(g, c, -w, .1 - h, w, .1 - h, w - .02, .28, -w + .02, .28); poly(g, c, -w - .01, .24, w + .01, .24, w - .04, .43, -w + .04, .43);
     poly(g, '#0000002e', .05, .1 - h, w, .1 - h, w - .02, .24, w + .01, .24, w - .04, .43, .05, .43); line(g, '#0003', .025, -w + .01, .245, w - .01, .245);
     if (n > 1) line(g, n > 3 ? GOLD : l, .035, -w, .24, w, .24); if (n > 4) line(g, GOLD, .03, -w + .04, .42, w - .04, .42);
     disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, hue(f, k), 0, .108 - h, w * .84, .38); disc(g, m, 0, .118 - h, w * (.74 - n * .035), .38);
   }
-  const grow = (k, n) => (k === 4 ? .92 + n * .1 : .84 + n * .075) * (n > 5 ? 1.2 : 1);
+  const grow = (k, n) => k === 4 ? (1.02 + n * .095) * (n > 5 ? 1.14 : 1) : (1 + n * .07) * (n > 5 ? 1.09 : 1); // the weapon is what tells towers apart: big from level 1
   function tower(g, f, k, lv, own, part = 0) {
     if (part < 2) {
     // Light on the snow in the colour of the damage type: none at level 1, a wide pool at level 6.
@@ -219,15 +221,63 @@ const Art = (() => {
   const eyes = (g, c, x, y, r = .03) => { disc(g, c, x, y, r); disc(g, c, x + .11, y, r); };
   // Each creep faces right.
   const CREEP = [
-    (g, t) => { line(g, '#c98f8f', .04, -.2, .08, -.38, Math.sin(t * 9) * .06); disc(g, '#8d97a3', -.02, .05, .2, .7); disc(g, '#b3bcc6', .15, 0, .1); disc(g, '#d9a4a4', .1, -.1, .05); disc(g, INK, .2, -.02, .02); },
-    (g, t) => { for (const x of [-.2, .14]) line(g, '#6c7f8e', .07, x, .08, x + Math.sin(t * 14 + x * 9) * .1, .26); disc(g, '#9fb2c0', -.02, .02, .27, .5); poly(g, '#dbe6ec', .1, -.06, .2, -.28, .28, -.14, .46, -.04, .24, .08); poly(g, '#9fb2c0', -.24, 0, -.46, -.16, -.26, .09); disc(g, '#d2323a', .26, -.1, .025); },
-    (g, t) => { legs(g, '#4a3528', t, .09, .14, .18); poly(g, '#a2413a', -.2, .18, .2, .18, .15, -.12, -.15, -.12); disc(g, '#e0b493', .02, -.2, .13); poly(g, '#6e7b80', -.14, -.2, -.1, -.34, .12, -.34, .17, -.2); line(g, '#efe8d3', .04, -.13, -.26, -.23, -.38); line(g, '#efe8d3', .04, .16, -.26, .25, -.38); line(g, '#6b4c3d', .05, .22, .22, .28, -.18); poly(g, '#c4d0d2', .2, -.2, .4, -.26, .38, -.04, .25, -.08); },
-    (g, t) => { wing(g, '#5a7fa8', -1, t, .46); wing(g, '#7ba3cb', 1, t, .46); disc(g, '#3f618a', 0, 0, .13, 1.1); poly(g, '#3f618a', -.1, -.06, -.09, -.24, 0, -.1, .09, -.24, .1, -.06); eyes(g, '#fff', -.05, -.03); },
-    (g, t) => { legs(g, '#4a4f55', t, .14, .16, .2); disc(g, '#7b6a8c', 0, 0, .3, .95); poly(g, '#8b959c', -.29, -.02, .29, -.02, .22, .24, -.22, .24); poly(g, '#6b757c', .04, -.02, .29, -.02, .22, .24, .04, .24); disc(g, '#9886aa', .06, -.27, .14); line(g, '#efe8d3', .04, .02, -.2, .03, -.27); line(g, '#efe8d3', .04, .14, -.2, .14, -.27); disc(g, '#8b959c', -.27, -.1, .1); disc(g, '#8b959c', .27, -.1, .1); },
-    (g, t) => { const w = Math.sin(t * 5) * .05; g.globalAlpha *= .85; poly(g, '#4b3f63', -.18, -.1, 0, -.38, .18, -.1, .22, .16, .12, .3 + w, .04, .18, -.06, .32 - w, -.14, .18, -.26, .28); disc(g, '#171225', .03, -.14, .12, 1.1); eyes(g, '#8df0ff', -.01, -.15); },
-    (g, t) => { poly(g, '#d8cfb4', -.22, .3, .2, .3, .1, -.14, -.12, -.14); poly(g, '#a89c7b', .02, .3, .2, .3, .1, -.14, .02, -.14); disc(g, '#f4eedc', 0, -.22, .14); eyes(g, INK, -.03, -.22, .035); line(g, '#6b4c3d', .05, .28, .3, .28, -.34); disc(g, '#5fe0a0', .28, -.38, .08 + Math.sin(t * 4) * .015); for (const a of [-.12, 0, .12]) line(g, '#d2323a', .04, a, -.33, a * 1.6, -.44); },
-    (g, t) => { wing(g, '#2f7d86', -1, t * .6, .62); line(g, '#41a0a8', .1, -.1, .06, -.3, .12, -.46, .02); wing(g, '#4fb3ba', 1, t * .6, .62); disc(g, '#2f7d86', 0, .02, .2, .8); line(g, '#41a0a8', .1, .1, -.04, .22, -.2); poly(g, '#41a0a8', .14, -.3, .28, -.32, .44, -.2, .22, -.14); disc(g, '#ffe96b', .25, -.24, .025); },
-    (g, t) => { const s = Math.sin(t * 5) * .03; poly(g, '#5d6a70', -.22, .14, -.06, .14, -.06, .38 + s, -.24, .38 + s); poly(g, '#4c585e', .06, .14, .22, .14, .24, .38 - s, .06, .38 - s); poly(g, '#8a989e', -.34, -.22, .02, -.36, .34, -.2, .26, .2, -.26, .2); poly(g, '#66747a', .06, -.34, .34, -.2, .26, .2, .06, .2); disc(g, '#8a989e', -.4, .04, .12, 1.5); disc(g, '#66747a', .4, .04, .12, 1.5); eyes(g, '#ff7a2f', -.04, -.18, .04); disc(g, '#fff', -.1, -.32, .16, .3); },
+    // Frost rat: small and quick, with ice on its back.
+    (g, t) => { const r = Math.sin(t * 18) * .05;
+      line(g, '#d99a9a', .045, -.2, .08, -.36, .04 + r, -.46, -.08 - r); for (const x of [-.12, .08]) line(g, '#5f6b78', .05, x, .14, x + r * (x < 0 ? 1.5 : -1.5), .24);
+      disc(g, '#7f8b99', -.02, .04, .22, .68); disc(g, '#a9b4c0', 0, 0, .17, .6); for (const x of [-.14, -.04, .06]) poly(g, '#e6f6ff', x - .04, -.08, x, -.24, x + .05, -.08);
+      disc(g, '#a9b4c0', .17, .02, .11); poly(g, '#a9b4c0', .2, -.04, .34, .05, .2, .1); disc(g, '#e0a8a8', .12, -.1, .06); disc(g, '#c98f8f', .12, -.1, .03); disc(g, '#ffb0b0', .33, .05, .025);
+      disc(g, '#d2323a', .22, -.01, .028); line(g, '#e9eef2', .015, .28, .07, .4, .04); line(g, '#e9eef2', .015, .28, .08, .4, .11); },
+    // Snow wolf: lean, at a gallop, fangs out.
+    (g, t) => { const s = Math.sin(t * 14);
+      for (const [x, d] of [[-.22, 1], [-.1, -1], [.1, 1], [.2, -1]]) line(g, d > 0 ? '#6c7f8e' : '#56677a', .07, x, .08, x + s * .12 * d, .3);
+      poly(g, '#8ea3b3', -.3, -.02, -.52, -.2 + s * .03, -.44, 0, -.5, .1, -.28, .1); disc(g, '#9fb2c0', -.04, .02, .29, .5); poly(g, '#c2d0da', -.3, -.08, -.1, -.2, .12, -.16, .14, -.04, -.26, 0);
+      poly(g, '#e6eef2', 0, .1, .2, .04, .18, .16, .04, .16); poly(g, '#9fb2c0', .08, -.1, .2, -.3, .3, -.16, .5, -.06, .46, .02, .28, .1, .12, .06);
+      poly(g, '#7f93a3', .16, -.2, .2, -.36, .27, -.2); poly(g, '#e6eef2', .32, 0, .46, 0, .36, .06); poly(g, '#fff', .36, .03, .39, .1, .42, .03); disc(g, '#ff4a3a', .3, -.1, .03); disc(g, '#1c2530', .49, -.04, .03); },
+    // Raider: horned helmet, round shield, axe.
+    (g, t) => { const s = Math.sin(t * 9);
+      legs(g, '#4a3528', t, .09, .14, .2); poly(g, '#8a3a34', -.2, .2, .2, .2, .17, -.12, -.17, -.12); poly(g, '#a2413a', -.2, .2, .04, .2, .04, -.12, -.17, -.12); line(g, '#5a3a22', .05, -.19, .1, .19, .1);
+      disc(g, '#e0b493', .02, -.2, .13); poly(g, '#c98b3a', -.08, -.16, .12, -.16, .02, .02); poly(g, '#7c8a90', -.14, -.22, -.1, -.36, .12, -.36, .17, -.22); line(g, '#a9b6bb', .03, -.12, -.24, .16, -.24);
+      line(g, '#efe8d3', .05, -.12, -.3, -.24, -.36, -.26, -.46); line(g, '#efe8d3', .05, .14, -.3, .26, -.36, .28, -.46); disc(g, INK, .02, -.21, .02); disc(g, INK, .1, -.21, .02);
+      line(g, '#6b4c3d', .05, .26, .22, .3, -.3 + s * .04); poly(g, '#c9d3d6', .3, -.36 + s * .04, .5, -.4 + s * .04, .52, -.18 + s * .04, .3, -.2 + s * .04);
+      disc(g, '#5a3a22', -.2, .04, .17); disc(g, '#d6c9a8', -.2, .04, .14); disc(g, '#a2413a', -.2, .04, .09); disc(g, '#c9d3d6', -.2, .04, .035); },
+    // Ice bat: wide scalloped wings, bright eyes.
+    (g, t) => { const a = Math.sin(t * 11) * .2;
+      for (const s of [-1, 1]) { poly(g, s < 0 ? '#4a6f98' : '#6f97c2', 0, -.04, .2 * s, -.26 - a, .52 * s, -.1 - a, .44 * s, -a * .6, .34 * s, -.04 - a * .5, .28 * s, .08 - a * .3, .16 * s, .02, .1 * s, .12); line(g, '#bfe0ff', .02, .04 * s, -.02, .2 * s, -.24 - a, .5 * s, -.1 - a); }
+      disc(g, '#35557c', 0, .02, .14, 1.15); poly(g, '#35557c', -.11, -.06, -.12, -.28, -.02, -.12, .02, -.12, .12, -.28, .11, -.06);
+      poly(g, '#9ec4ea', -.07, .02, 0, .1, .07, .02); eyes(g, '#bff4ff', -.055, -.03, .035); poly(g, '#fff', -.04, .07, -.02, .14, 0, .07); poly(g, '#fff', 0, .07, .02, .14, .04, .07); },
+    // Brute: plate, spiked shoulders, a studded club.
+    (g, t) => { const s = Math.sin(t * 7) * .03;
+      legs(g, '#4a4f55', t, .15, .18, .2); disc(g, '#6d5c7e', 0, 0, .32, .95); poly(g, '#8b959c', -.3, -.04, .3, -.04, .24, .26, -.24, .26); poly(g, '#6b757c', .04, -.04, .3, -.04, .24, .26, .04, .26);
+      for (const x of [-.14, 0, .14]) disc(g, '#c9d3d6', x - .04, .06, .025); line(g, '#4a4f55', .03, -.28, .14, .28, .14);
+      for (const x of [-.33, .33]) { disc(g, '#59636a', x, -.12, .14); disc(g, '#9aa5ab', x - .02, -.15, .09); poly(g, '#e9eef2', x - .04, -.22, x, -.36, x + .04, -.22); }
+      disc(g, '#9886aa', .06, -.3, .14); poly(g, '#59636a', -.08, -.34, .06, -.46, .2, -.34, .2, -.3, -.08, -.3); eyes(g, '#ffe96b', .03, -.27, .028); poly(g, '#efe8d3', 0, -.2, .02, -.28, .05, -.2); poly(g, '#efe8d3', .12, -.2, .15, -.28, .17, -.2);
+      line(g, '#5a3a22', .09, .4, .2, .46, -.2 + s); disc(g, '#3f2a1c', .47, -.26 + s, .11); for (const a of [0, 2, 4]) disc(g, '#c9d3d6', .47 + Math.cos(a) * .11, -.26 + s + Math.sin(a) * .11, .03); },
+    // Shade: a hood with eyes, trailing wisps, one reaching claw.
+    (g, t) => { const w = Math.sin(t * 5) * .05, A = g.globalAlpha;
+      for (let i = 0; i < 3; i++) { const u = (t * .8 + i / 3) % 1; g.globalAlpha = A * .45 * (1 - u); disc(g, '#6a5b8c', -.2 - u * .3, .1 + Math.sin(u * 6 + i) * .08, .08 * (1 - u) + .02); } g.globalAlpha = A * .88;
+      poly(g, '#3d3354', -.2, -.1, 0, -.42, .2, -.1, .26, .16, .16, .34 + w, .06, .2, -.04, .36 - w, -.14, .2, -.3, .32 + w, -.26, .1); poly(g, '#5a4d78', -.16, -.1, 0, -.38, .06, -.2, -.02, .1, -.2, .14);
+      disc(g, '#120e1e', .04, -.14, .13, 1.15); eyes(g, '#8df0ff', -.01, -.15, .035); disc(g, '#fff', 0, -.16, .012); disc(g, '#fff', .11, -.16, .012);
+      line(g, '#8f7fb5', .035, .2, 0, .34, -.04 + w, .4, .04 + w); line(g, '#8f7fb5', .03, .34, -.04 + w, .42, -.08 + w); g.globalAlpha = A; },
+    // Bone shaman: antlered skull, rune sash, a staff whose light heals.
+    (g, t) => { const p = .08 + Math.sin(t * 4) * .02;
+      poly(g, '#b9ad8c', -.24, .32, .22, .32, .12, -.14, -.14, -.14); poly(g, '#8f8364', .02, .32, .22, .32, .12, -.14, .02, -.14); poly(g, '#6b3fa0', -.06, -.12, .04, -.12, .1, .32, -.02, .32); for (const y of [0, .12, .24]) disc(g, '#5fe0a0', .02 + y * .15, y, .025);
+      disc(g, '#f4eedc', 0, -.24, .14); poly(g, '#f4eedc', -.08, -.16, .08, -.16, .05, -.06, -.05, -.06); eyes(g, '#5fe0a0', -.055, -.25, .035); eyes(g, INK, -.055, -.25, .015); for (const x of [-.04, 0, .04]) line(g, INK, .015, x, -.1, x, -.14);
+      for (const s of [-1, 1]) { line(g, '#e9dfc2', .035, s * .08, -.34, s * .2, -.48, s * .16, -.58); line(g, '#e9dfc2', .03, s * .2, -.48, s * .3, -.5); }
+      line(g, '#5a3a22', .05, .3, .32, .3, -.36); disc(g, '#2f8f63', .3, -.42, p + .04); disc(g, '#5fe0a0', .3, -.42, p); disc(g, '#eafff4', .28, -.44, p * .4); for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; disc(g, '#5fe0a0', .3 + Math.cos(a) * .16, -.42 + Math.sin(a) * .1, .02); } },
+    // Wyvern: a small dragon, ribbed wings, horn and fangs.
+    (g, t) => { const a = Math.sin(t * 6.6) * .2;
+      poly(g, '#236069', .1, -.04, .26, -.42 - a, -.14, -.5 - a, -.06, -.3 - a * .6, -.12, -.14 - a * .4, .0, -.02); line(g, '#2f7d86', .09, -.14, .08, -.36, .14, -.52, .04); poly(g, '#2f7d86', -.5, .08, -.62, -.04, -.6, .12);
+      disc(g, '#2f7d86', 0, .03, .22, .75); disc(g, '#8fd3c8', .02, .1, .15, .5); line(g, '#2f7d86', .11, .12, -.02, .24, -.2); poly(g, '#3a929b', .16, -.3, .3, -.36, .5, -.22, .46, -.16, .24, -.12);
+      poly(g, '#e9dfc2', .2, -.32, .14, -.46, .26, -.34); poly(g, '#fff', .38, -.17, .41, -.1, .44, -.17); disc(g, '#ffe96b', .3, -.26, .03); disc(g, INK, .31, -.26, .012);
+      poly(g, '#4fb3ba', .02, -.04, .1, -.48 - a, -.4, -.54 - a, -.26, -.32 - a * .6, -.36, -.16 - a * .4, -.14, .02); line(g, '#bff0ee', .02, .02, -.04, .1, -.46 - a, -.38, -.52 - a); line(g, '#bff0ee', .015, .1, -.46 - a, -.26, -.32 - a * .6); line(g, '#bff0ee', .015, .1, -.46 - a, -.34, -.16 - a * .4);
+      for (const x of [-.06, .08]) line(g, '#236069', .04, x, .18, x + .04, .28); },
+    // Stone golem: snow on its shoulders, moss, and a fire in its cracks.
+    (g, t) => { const s = Math.sin(t * 5) * .03, gl = .6 + Math.sin(t * 3) * .4, A = g.globalAlpha;
+      poly(g, '#566268', -.24, .14, -.06, .14, -.05, .4 + s, -.27, .4 + s); poly(g, '#465258', .06, .14, .24, .14, .27, .4 - s, .05, .4 - s);
+      for (const x of [-.4, .4]) { disc(g, '#6f7d83', x, -.02 + s * x, .17, 1.2); disc(g, '#8a989e', x - .03, -.08 + s * x, .1); disc(g, '#566268', x * 1.08, .2 + s * x, .12); }
+      poly(g, '#8a989e', -.36, -.24, .02, -.4, .36, -.22, .28, .22, -.28, .22); poly(g, '#66747a', .06, -.38, .36, -.22, .28, .22, .06, .22); poly(g, '#f2f8fa', -.3, -.26, .02, -.4, .3, -.25, .16, -.24, .04, -.3, -.12, -.22);
+      g.globalAlpha = A * gl; line(g, '#ffb347', .035, -.12, -.02, -.04, .06, -.1, .16); line(g, '#ffb347', .03, .1, -.1, .16, .02, .12, .12); g.globalAlpha = A;
+      disc(g, '#3a4449', 0, -.14, .15, .6); eyes(g, '#ff8a2a', -.055, -.14, .04); eyes(g, '#ffe9a8', -.055, -.14, .018); disc(g, '#7da36a', -.3, -.2, .06); disc(g, '#7da36a', .26, -.18, .05); },
     // The Winter King: tall, robed and crowned in ice. He does not walk, he glides, with snow turning around him.
     (g, t) => { const s = Math.sin(t * 3) * .03, b = Math.sin(t * 3) * .015, glow = .5 + Math.sin(t * 6) * .5;
       g.save(); g.translate(0, b);
@@ -360,7 +410,7 @@ const Art = (() => {
     edge(u * 1.6, u * 1.6, '#fff', .3); edge(u * .7, u * .7, '#fff', .4); edge(-u * 2.2, -u * 1.6, '#0a1830', .22); edge(-u, -u * .8, '#0a1830', .32);
     g.globalAlpha = 1; const l = g.createLinearGradient(w * .25, h * .1, w * .75, h * .95); l.addColorStop(0, '#ffffff30'); l.addColorStop(.45, '#ffffff00'); l.addColorStop(1, '#08142c4d'); g.fillStyle = l; g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .1; g.fillStyle = g.createPattern(noise(), 'repeat'); g.fillRect(0, 0, w, h);
-    if (rim) { f.globalCompositeOperation = 'source-in'; f.fillStyle = '#0d1c2a'; f.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-over'; g.globalAlpha = .5; const o = Math.max(.6, w / 110); for (const [x, y] of [[o, 0], [-o, 0], [0, o], [0, -o]]) g.drawImage(flat, x, y); }
+    if (rim) { f.globalCompositeOperation = 'source-in'; f.fillStyle = '#0d1c2a'; f.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-over'; g.globalAlpha = rim > 1 ? .9 : .5; const o = Math.max(.6, w / 110) * (rim > 1 ? 1.5 : 1); for (const [x, y] of rim > 1 ? [[o, 0], [-o, 0], [0, o], [0, -o], [o * .7, o * .7], [-o * .7, o * .7], [o * .7, -o * .7], [-o * .7, -o * .7]] : [[o, 0], [-o, 0], [0, o], [0, -o]]) g.drawImage(flat, x, y); } // rim 2: a firm dark outline, for creeps
     g.restore(); return cv;
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); relief(cv, 0); }
