@@ -57,6 +57,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,
 #callR{color:#ff9b97;font-weight:700;font-size:13px}#score .low b{color:#ff8d8a}#score b{font-size:26px}
 nav button{white-space:nowrap}
 @media(max-width:1500px){header{gap:12px;padding:6px 10px}nav{gap:4px}nav button{padding:4px 7px}#score{gap:9px}h1{font-size:28px}}@media(max-width:1240px){#score .tm{display:none}}
+@media(max-width:1500px){#bSend3 span{display:none}}@media(max-width:1420px){nav button{padding:4px 5px;font-size:15px}}
 @media(max-width:1090px){h1{display:none}nav button{padding:4px 5px;font-size:15px}}
 @media(max-width:980px){
   #team{width:110px}#meter{width:196px;font-size:14px}#banner{top:32%}#banner strong{font-size:34px}#chat{bottom:auto;top:46%}
@@ -242,7 +243,7 @@ body.attract #boss{display:none}
 @media(prefers-reduced-motion:reduce){#held.on{animation:none;opacity:1}}
 #banner.lv.boss em{font-style:normal;font-weight:800;font-size:22px;color:#ffd86b;margin-top:4px}
 body.attract #held{display:none}
-#bNote{min-width:40px;font-size:20px;padding:0 8px}
+#bNote,#bFx{min-width:42px;padding:0 8px}button.ic{display:inline-flex;align-items:center;justify-content:center;gap:6px}button.ic svg{flex:none}nav .ic[aria-pressed=false]{text-decoration:none;opacity:1;color:#9fb5b1}
 nav{flex:none;margin-left:auto}nav button{flex:none}#next{min-width:0;flex-shrink:1}#next b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stage.lost canvas{filter:grayscale(.85) brightness(.75);transition:filter 2.6s}
 h1{flex:none}
@@ -263,4 +264,86 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #cap{position:absolute;z-index:4;left:50%;top:12px;transform:translateX(-50%);padding:9px 22px 10px;border-radius:12px;border:2px solid #ffd86b;background:#0a2422e6;color:var(--snow,#eef6f2);text-align:center;pointer-events:none;box-shadow:0 8px 30px #0009;max-width:92%}#cap[hidden]{display:none}#cap strong{display:block;color:#ffd86b;font-size:22px;letter-spacing:.08em;text-transform:uppercase}#cap p{margin:2px 0 3px;font-size:16px}#cap small{opacity:.7}
 #end .bp{display:block;width:100%;margin:10px 0 2px;padding:9px 12px;text-align:left;border-color:#ffd86b88;background:#12332f}#end .bp b{color:#ffd86b;margin-right:8px}#end .bp:hover{border-color:#ffd86b}
 #stage.clip canvas{filter:none!important;transition:none!important}#stage.clip #banner,#stage.clip #toast,#stage.clip #coach,#stage.clip #open,#stage.clip #halt{display:none!important}#stage.clip:after{animation:none!important}
-#end .go button{flex:1 1 auto}
+#end .go{flex-wrap:wrap}#end .go button{flex:1 1 auto;white-space:nowrap;padding-left:14px;padding-right:14px}
+#boss.slim{padding:5px 12px 6px;gap:8px}#boss.slim span{width:110px;min-width:0}
+
+/* the way back to the title screen from the setup, and the buttons of the score always in view */
+#menu .card{position:relative}#bTitle{position:absolute;top:18px;right:clamp(16px,3vw,30px);z-index:1}#bTitle[hidden]{display:none}
+#end{place-items:start center}#end .card{padding-bottom:0;margin:auto 0}#end .go{position:sticky;bottom:-16px;margin-top:8px;padding:10px 0 16px;background:var(--spruce)}#end .go #eM{order:-1}#end .go #eA{order:-2}
+#bDice{font-size:13px;padding:3px 10px;margin-left:8px;vertical-align:2px}
+/* why a build was refused, at the cursor */
+#near{position:fixed;left:0;top:0;z-index:6;pointer-events:none;max-width:210px;padding:4px 10px;border-radius:8px;background:#d2323a;color:#fff;font-weight:700;font-size:14px;box-shadow:0 3px 0 #0005;opacity:0;transition:opacity .15s}#near.on{opacity:1}
+#info kbd,#callW kbd{display:inline-block;background:#0a1f1e;color:#fff;border:1px solid #4c7f78;border-radius:5px;padding:0 5px;font:700 12px "Alegreya Sans",sans-serif;vertical-align:1px}
+/* an enemy's page, after the monster pages of tabletop books: parchment, a red rule, plain facts */
+#foe{position:absolute;right:10px;top:10px;z-index:2;width:262px;padding:10px 14px 9px;background:linear-gradient(180deg,#f7eed8,#eadbb8);color:#2a1d12;border-radius:4px;box-shadow:0 0 0 2px #7a1f16,0 6px 0 #0005;font-size:15px;line-height:1.25}
+#foe[hidden]{display:none}#foe .hd{display:flex;gap:10px;align-items:center}#foe canvas{width:62px;height:62px;flex:none;background:#fffaf0;border:1px solid #c9b48a;border-radius:4px}
+#foe h3{margin:0;font:700 23px/1 "Grenze Gotisch","Alegreya",serif;color:#7a1f16;letter-spacing:.01em}#foe em{font-size:14px;color:#4a3826}
+#foe hr{border:0;height:3px;margin:7px 0 6px;background:linear-gradient(90deg,#7a1f16,#7a1f1600)}#foe p{margin:0 0 3px}#foe p b{color:#7a1f16}
+#foe .bar{height:7px;margin:1px 0 5px;background:#cdb98f;border-radius:4px;overflow:hidden}#foe .bar i{display:block;height:100%;background:#a3271c}
+#foe #foeN span{display:inline-block;margin:3px 5px 0 0;padding:0 7px;border-radius:9px;background:#7a1f16;color:#fff3dc;font-size:13px;font-weight:700}
+#foe .lore{font-style:italic;color:#4a3826;margin:0}#foe .gem{vertical-align:-2px}#foe p b[style]{filter:brightness(.62) saturate(1.4)}
+#foe .c:before{vertical-align:0}#foeX{position:absolute;right:4px;top:2px;padding:0 7px;background:none;border:0;color:#7a1f16;font-size:22px;line-height:1;box-shadow:none}
+.wv[data-w]{cursor:pointer}
+/* ---- the setup on one screen (class one on #menu; without it the earlier setup shows) ---- */
+#slotMap,#maps canvas,#maps small,#rules small,#rules i,#bRules,#bHow,#facShow{display:none}
+#menu.one:not(.title){place-items:stretch;padding:10px;overflow:hidden}
+#menu.one:not(.title) .card{width:100%;max-width:1860px;height:calc(100vh - 20px);overflow:hidden;margin:0 auto;box-sizing:border-box;padding:10px 20px 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"title fresh back" "crowd crowd crowd" "cols cols cols" "join join join" "go go go";column-gap:18px;align-items:center}
+#menu.one:not(.title) .big{grid-area:title;font-size:38px}
+#menu.one:not(.title) #fresh{grid-area:fresh;margin:0;padding:4px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#menu.one:not(.title) #fresh b{font-size:16px}
+#menu.one:not(.title) #bTitle{grid-area:back;position:static}
+#menu.one:not(.title) #crowd{grid-area:crowd;margin:6px 0 0}#menu.one:not(.title) .lede,#menu.one:not(.title) #chosen{display:none}
+#menu.one:not(.title) #joinNote{grid-area:join;margin:6px 0 0;padding:6px 14px}
+#menu.one:not(.title) .go{grid-area:go;position:static;margin:0;padding:10px 0 12px}
+#menu.one:not(.title) .cols{grid-area:cols;align-self:stretch;min-height:0;display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr) minmax(310px,380px);gap:20px;margin-top:8px}
+#menu.one:not(.title) .cols>div{min-height:0;overflow:auto;scrollbar-width:thin}
+#menu.one .cols h3{margin:0 0 5px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#9fc3bb}
+/* left: the maps as cards */
+#menu.one #maps{display:grid;gap:6px;margin-bottom:8px}#menu.one #maps button{display:grid;grid-template-columns:84px 1fr;gap:0 10px;align-items:center;text-align:left;padding:5px 8px 5px 5px}
+#menu.one #maps canvas{display:block;width:84px;height:auto;grid-row:1/3;border-radius:4px}#menu.one #maps b{font-size:18px;align-self:end;line-height:1.1}#menu.one #maps small{display:block;align-self:start;color:var(--mute);font-size:13.5px;line-height:1.15}#menu.one #maps .on2 small{color:#fff}
+#menu.one #mapNote{display:none}#menu.one #side3 p,#menu.one #third p{font-size:14px;color:var(--mute)}#menu.one #side3 .opts,#menu.one #split .opts,#menu.one #third .opts{flex-wrap:wrap}
+/* middle: the chosen map, large, with its seats */
+#menu.one .cSeat{display:flex;flex-direction:column;position:relative}#menu.one .cSeat>h3{flex:none}
+#menu.one #slots{position:relative;display:block;padding:0;background:none;flex:0 1 auto;min-height:0;aspect-ratio:var(--ar);max-height:100%;width:100%;max-width:calc((100vh - 318px)*var(--ar));margin:0 auto;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #2c5a53}
+#menu.one #slotMap{display:block;position:absolute;inset:0;width:100%;height:100%}
+#menu.one #slots button{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);min-height:0;padding:2px;border:3px solid var(--s);border-radius:6px;background:color-mix(in srgb,var(--s) 26%,transparent);color:#0d2a28;text-shadow:0 0 6px #fff,0 0 2px #fff;font-weight:800;font-size:clamp(13px,1.15vw,20px);line-height:1.1;transition:transform .12s,box-shadow .12s}
+#menu.one #slots button:hover:not(:disabled){transform:scale(1.03);background:color-mix(in srgb,var(--s) 48%,transparent);box-shadow:0 0 0 3px #fff8;z-index:1}
+#menu.one #slots .on2{background:color-mix(in srgb,var(--s) 82%,transparent)!important;border-color:#fff!important;color:#fff;text-shadow:0 1px 3px #000a;box-shadow:0 0 0 3px var(--s),0 6px 18px #0008;z-index:2}#menu.one #slots .on2::before{content:"You";display:block;font-size:.72em;letter-spacing:.08em;text-transform:uppercase;opacity:.9}
+#menu.one #slots button:disabled{opacity:.75}
+#menu.one #slotNote{flex:none;margin:6px 0 0;min-height:0;text-align:center;color:#d5e3df}
+#menu.one .strip{flex:none;display:flex;gap:10px;align-items:end;margin-top:8px}#menu.one #diffBox{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto max-content;gap:0 8px;align-items:center}#menu.one #diffBox h3{margin:0}#menu.one #diffBox .opts{margin:0}#menu.one #lens{flex:none}#menu.one #lens button{flex:none;white-space:nowrap;padding:4px 12px}#menu.one #diffs button{padding:4px 10px}
+#menu.one #bRules,#menu.one #bHow{display:inline-flex;gap:8px;align-items:center;white-space:nowrap;padding:4px 12px}#menu.one #bRules b{color:#ffd86b}#menu.one #bRules small{color:var(--mute)}
+/* the house rules behind their button */
+#menu.one #ruleBox{display:none;position:absolute;right:0;bottom:46px;z-index:5;width:min(900px,100%);max-height:calc(100% - 60px);overflow:auto;padding:12px 14px;border-radius:10px;background:#0a2422;border:2px solid #ffd86b;box-shadow:0 12px 40px #000a}#menu.one.r #ruleBox{display:block}
+#menu.one #rules{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0}#menu.one #rules button{align-content:start}#menu.one #rules button{display:grid;grid-template-columns:40px 1fr;gap:0 10px;text-align:left;padding:5px 8px;background:none!important;border-color:#24504a!important}
+#menu.one #rules i{display:block;grid-row:1/3;align-self:center;width:36px;height:20px;border-radius:10px;background:#31514c;position:relative;transition:background .15s}#menu.one #rules i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#9db3ae;transition:transform .15s,background .15s}
+#menu.one #rules .on2 i{background:#2f8f5b}#menu.one #rules .on2 i::after{transform:translateX(16px);background:#fff}#menu.one #rules b{font-size:16px}#menu.one #rules small{display:block;color:var(--mute);font-size:13.5px;line-height:1.2}#menu.one #rules button:disabled{opacity:1;cursor:default}#menu.one #ruleNote{display:none}
+#menu.one:not(.title) .how{display:none;position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:5;width:min(720px,90%);margin:0;padding:14px 18px;border-radius:10px;background:#0a2422;border:2px solid #ffd86b;box-shadow:0 12px 40px #000a}#menu.one.h:not(.title) .how{display:block}
+/* right: you and your builder */
+#menu.one #myName{margin-bottom:10px}#menu.one #facs{gap:5px}#menu.one #facs button{grid-template-columns:44px 1fr;padding:5px 8px}#menu.one #facs canvas{width:44px;height:44px}#menu.one #facs b{font-size:17px}#menu.one #facs span{font-size:13.5px}
+#menu.one #facShow{display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:#0a2422}#menu.one #facShow figure{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin:0 0 6px}#menu.one #facShow #facBig{width:150px;height:132px}#menu.one #facShow figcaption b{display:block;font-family:var(--head,inherit);font-size:24px;line-height:1.1}#menu.one #facShow figcaption span{display:block;margin-top:4px;font-style:italic;color:#d5e3df;line-height:1.25}#menu.one #facShow div{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}#menu.one #facShow span{display:grid;justify-items:center;text-align:center}#menu.one #facShow canvas{width:46px;height:46px}#menu.one #facShow b{font-size:12.5px;line-height:1.1}#menu.one #facShow small{font-size:11.5px;color:var(--mute);line-height:1.1}
+#bLook{font-size:13px;padding:2px 10px;opacity:.8}#menu.title #bLook{display:none}
+@media(min-width:1080px){#menu.one.talk:not(.title){grid-template-columns:minmax(0,1fr) minmax(230px,320px);gap:12px}#menu.one.talk #lobby{height:100%}}
+@media(max-width:1100px){#menu.one:not(.title){overflow:auto}#menu.one:not(.title) .card{height:auto;overflow:visible}#menu.one #rules{grid-template-columns:1fr}#menu.one:not(.title) .cols{grid-template-columns:1fr}#menu.one #slots{max-width:100%}}
+#menu.one .cSeat{container-type:inline-size}@container (max-width:1000px){#menu.one .strip{flex-wrap:wrap;gap:6px 8px}#menu.one #diffBox{flex:1 1 100%;grid-template-columns:minmax(0,1fr) max-content}#menu.one #diffBox h3{display:none}#menu.one #slots{max-width:calc((100vh - 364px)*var(--ar))}}
+@media(min-width:1101px) and (max-width:1640px){#menu.one:not(.title) .go{flex-wrap:nowrap;gap:6px}#menu.one:not(.title) .go button{padding-left:9px;padding-right:9px;white-space:nowrap}#menu.one:not(.title) .go #bStart{flex:1 1 160px;min-width:150px}#menu.one:not(.title) .go #ver{display:none}#menu.one:not(.title) .cols{grid-template-columns:minmax(220px,270px) minmax(0,1fr) minmax(280px,330px);gap:14px}}
+@media(max-height:800px){#menu.one #facShow figure{grid-template-columns:1fr}#menu.one #facShow #facBig{display:none}#menu.one #facs button{padding:3px 8px}#menu.one #facs canvas{width:38px;height:38px}}
+/* ---- after the match: the result as big numbers, the best moment, one clear next step; the rest behind a click ---- */
+#end .card.e2{width:min(880px,100%)}
+.e2 .eh{display:flex;gap:14px 22px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}.e2 .eh .big{font-size:60px}.e2 .eh .lede{margin:4px 0 0;font-size:17px;color:#d5e3df}
+.e2.won .eh .big{color:#ffe9a8;text-shadow:0 2px 0 #7a5a12,0 0 24px #ffd86b55}.e2.fell .eh .big{color:#ffb3ad;text-shadow:0 2px 0 #5c1a1d}
+.e2 .tiles{display:flex;gap:8px}.e2 .tiles div{min-width:118px;padding:9px 12px 8px;border-radius:10px;background:#0a2422;border:1px solid var(--line);text-align:center}
+.e2 .tiles b{display:block;font:800 44px/1 "Grenze Gotisch",Georgia,serif;font-variant-numeric:lining-nums}.e2 .tiles small{display:block;margin-top:4px;color:var(--mute);font-size:13px;white-space:nowrap}
+.e2 .tiles .hi{border-color:#ffd86b88}.e2 .tiles .hi b{color:#ffd86b}.e2 .tiles .bad b{color:#ff8d8a}
+#end .e2 .bp{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:10px 14px;font-size:17px}#end .e2 .bp i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#ffd86b;color:#2a1c00;font-style:normal;font-size:18px;padding-left:3px;box-sizing:border-box}#end .e2 .bp span{display:block}#end .e2 .bp b{display:block;margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em}
+.e2 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}#end .e2 .chips h3{margin:0 6px 0 0;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#9fc3bb}
+.e2 .chip{padding:3px 11px;border-radius:14px;background:#0a2422;border:1px solid var(--line);font-size:15px;white-space:nowrap}.e2 .chip i{font-style:normal;font-weight:800;color:#ff8d8a;margin-right:7px}
+.e2 details{border-top:1px solid var(--line)}.e2 summary{cursor:pointer;padding:9px 0;font-weight:700;color:#cfe3de}.e2 summary:hover{color:#fff}.e2 details[open] summary{color:#ffd86b}
+#end .e2 .go{align-items:center;gap:8px}#end .e2 .go #eA{flex:3 1 280px;font-size:26px;padding:12px 26px;box-shadow:0 0 0 3px #ffd86b}#end .e2 .go .brk{flex:0 0 100%;height:0}
+#end .e2 .go .sm{flex:none;min-height:30px;padding:2px 12px;font-size:14px;opacity:.9}#end .e2 .go small{flex:1 1 200px;color:var(--mute);font-size:13.5px;line-height:1.2}
+@media(max-width:700px){.e2 .eh .big{font-size:44px}.e2 .tiles{width:100%}.e2 .tiles div{flex:1;min-width:0}.e2 .tiles b{font-size:32px}}
+/* rank and achievements as one badge button */
+#bRank{gap:10px;padding:5px 14px 5px 8px;border-radius:10px;text-align:left}#bRank .rl{display:grid;gap:5px;min-width:0}#bRank .rl b{font-size:16px;line-height:1;white-space:nowrap}
+#bRank .xp{display:block;height:5px;border-radius:3px;background:#ffffff1c;position:relative;overflow:hidden;text-decoration:none}#bRank .xp::after{content:"";position:absolute;inset:0;width:var(--p);background:linear-gradient(90deg,#ffd86b,#ff9a3c);border-radius:3px}
+#bRank .pips{display:grid;grid-template-columns:repeat(5,9px);gap:3px;padding-left:10px;border-left:1px solid var(--line)}#bRank .pips i{width:9px;height:9px;border-radius:50%;border:1.5px solid #ffd86b77;box-sizing:border-box}#bRank .pips i.has{background:#ffd86b;border-color:#ffd86b;box-shadow:0 0 6px #ffd86b99}
+#bRank em{border:0;padding:0;margin:0;font-size:17px;line-height:1;text-align:left}#bRank em small{display:block;font-size:11px;font-weight:600;color:var(--mute);letter-spacing:.03em}
+#bRank:hover .pips i{border-color:#ffd86b}

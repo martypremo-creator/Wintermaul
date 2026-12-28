@@ -1,6 +1,6 @@
 // The next wave, waiting outside every gate: the creeps that will really come, as many as will come, in their real size.
 // They gather there while the countdown runs, walk in one after another when the level starts, and then the next wave gathers.
-//   Gates.draw(g, S, P, c, clock, { calm, speed, walker, who })   walker(kind, t) gives a creep's picture; who(g, creep, c, clock) may draw one itself and say so
+//   Gates.draw(g, S, P, c, clock, { calm, speed, walker, who, key, zoom })   walker(kind, t) gives a creep's picture; who(g, creep, c, clock) may draw one itself and say so
 //   Gates.out(M, s)      which way is outside at spawn s: [dx, dy]
 //   Gates.clear(g, M, c) tramples the snow there, called while the ground is painted
 const Gates = (() => {
@@ -18,8 +18,9 @@ const Gates = (() => {
     if (S.over || S.level >= Sim.len(S)) return []; const w = Sim.levelInfo(S, S.level + 1), l = Array.from({ length: w.from[i] || 0 }, () => ({ k: w.k, due: 99 })), open = Sim.SPAWNS.map((s, j) => j).filter(j => S.level + 1 >= (Sim.SPAWNS[j].from || 1)); let j = 0;
     for (const m of w.more || []) for (let n = 0; n < m.n; n++, j++) if (open[j % open.length] === i) l.push({ k: m.k, who: m.who, pid: m.id, due: 99 }); return l.slice(0, 30);
   }
-  function draw(g, S, P, c, clock, { calm, speed = 1, walker, who }) {
-    if (S !== game) { game = S; crowd = Sim.SPAWNS.map(() => null); last = clock; } const dt = Math.max(0, Math.min(.2, clock - last)); last = clock;
+  function draw(g, S, P, c, clock, { calm, speed = 1, walker, who, key, zoom = 1 }) { // zoom: how much a picture from walker is stretched, where it was drawn for another size
+    const id = key ?? S; // key: the same for as long as it is the same match, where the state itself is swapped for a fresh copy now and then
+    if (id !== game) { game = id; crowd = Sim.SPAWNS.map(() => null); last = clock; } const dt = Math.max(0, Math.min(.2, clock - last)); last = clock;
     Sim.SPAWNS.forEach((s, i) => {
       const [dx, dy] = out(Sim, s), want = waiting(S, i), fresh = !crowd[i], old = crowd[i] || [], now = []; const place = places(want.length, want.length === 1 && Sim.CREEPS[want[0].k].boss), inside = !dx && !dy, at = ([a, d], n) => inside ? [s.x + (n % 2 ? 1 : -1) * (1.35 + (n >> 1) * .8), s.y - .1] : dy ? [s.x + a, s.y + dy * d + (dy > 0 ? .3 : -.05)] : [s.x + dx * (d + .75), s.y + a * .8];
       // The same bodies as a moment ago, matched from the back: the one in front is the one that has gone in.
@@ -30,7 +31,7 @@ const Gates = (() => {
       for (const b of [...now].sort((p, q) => p.y - q.y)) {
         const q = P(b.x, b.y); if (q[0] < -c * 2 || q[1] < -c * 2 || q[0] > g.canvas.width + c * 2 || q[1] > g.canvas.height + c * 2) continue; const k = Sim.CREEPS[b.k], z = Art.SIZE[b.k], t = clock + b.id * .37, lift = k.air ? .55 + (calm ? 0 : Math.sin(clock * 3 + b.id) * .08) : calm ? 0 : b.go ? Math.abs(Math.sin(clock * 8 + b.id)) * .1 : Math.max(0, Math.sin(clock * 1.3 + b.id * 2.1) - .93) * 1.2;
         g.globalAlpha = b.a; Art.disc(g, '#2f4f5a55', q[0], q[1] + c * .26 * z, c * .28 * z, .4); g.save(); g.translate(q[0], q[1] - lift * c); if (b.f < 0) g.scale(-1, 1);
-        if (!(who && who(g, b, c, clock))) { const im = walker(b.k, b.go || k.air ? t * 1 : t * .35); g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); g.globalAlpha = 1;
+        if (!(who && who(g, b, c, clock))) { const im = walker(b.k, b.go || k.air ? t * 1 : t * .35); g.drawImage(im, -im.width / 2 * zoom, -im.height * .6 * zoom, im.width * zoom, im.height * zoom); } g.restore(); g.globalAlpha = 1;
       }
     });
   }

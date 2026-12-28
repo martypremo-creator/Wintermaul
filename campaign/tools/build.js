@@ -94,7 +94,7 @@ ${rules}
   // walk on, and nothing can stand on it. _ trodden snow: a way for everybody, but nobody builds there.
   ['ROCK[(s.y + y) * W + s.x + x] = 0;', `ROCK[(s.y + y) * W + s.x + x] = 0;
     LAY = new Array(W * H).fill(''); (M.ground || []).forEach((rows, i) => rows && rows.forEach((r, y) => [...r].forEach((q, x) => { const n = (SLOTS[i].y + y) * W + SLOTS[i].x + x; if (q === '.') return; LAY[n] = q; ROCK[n] = q === '~' ? 3 : q === '_' ? 4 : 1; }))); TOWN = M.town || (M.wild ? [-99, -99] : EXIT); BARE = null;`],
-  ['  function create(o) {\n    use(o.map);', '  function create(o) {\n    if (faced) { faced = false; mapId = null; } use(o.map);'],
+  ['    use(o.map, gated(o.map, o.levels, o.rules));', '    if (faced) { faced = false; M = null; } use(o.map);'],
   ['let M, W, H, EXIT,', "let LAY, TOWN, BARE, faced = false, M, W, H, EXIT,"],
   ["if (ROCK[y * W + x] === 2) return 'Gates must stay clear';", "if (ROCK[y * W + x] === 2) return 'Gates must stay clear'; if (ROCK[y * W + x] === 3) return 'The ice won’t carry a tower'; if (ROCK[y * W + x] === 4) return 'People are standing here';"],
   ['ROCK[y * W + x] === 1) return \'Cannot build on cliffs\';', 'ROCK[y * W + x] === 1) return LAY[y * W + x] === \'=\' ? \'Cannot build on water\' : \'Cannot build on cliffs\';'],
@@ -102,7 +102,7 @@ ${rules}
   ['          const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1];\n', '          const n = onward(S, c); c.nx = n[0]; c.ny = n[1]; if (c.wl) { bash(S, c, dt); break; }\n'],
   ['for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = next(S.D[c.f], S.grid, c.cx, c.cy);', 'for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = onward(S, c);'],
   ['    const w = levelInfo(S, S.level), R = S.rules,', '    if (M.turn === S.level) turn(S);\n    const w = levelInfo(S, S.level), R = S.rules,'],
-  ['use(S.map); S.fx = []; refresh(S); return S;', 'if (faced) { faced = false; mapId = null; } use(S.map); S.fx = []; if (S.turned) face(); refresh(S); return S;'],
+  ['use(S.map, S.gate); S.fx = []; refresh(S); return S;', 'if (faced) { faced = false; M = null; } use(S.map); S.fx = []; if (S.turned) face(); refresh(S); return S;'],
   ["const c = upCost(S, t); if (!c) return 'Fully upgraded';", "const c = upCost(S, t); if (M.dull && t.k === 0) return 'These walls take no upgrades'; if (!c) return 'Fully upgraded';"],
   ['return { V, RULES,', 'return { GIFT, PYRE, get LAY() { return LAY; }, get TOWN() { return TOWN; }, get hearth() { return !!M.hearth; }, get cap() { return M.cap || 0; }, stones, nearest, open: allow, priceAt, V, RULES,'],
 ]);
@@ -110,25 +110,24 @@ ${rules}
 make('ui.js', [
   ["log = pregame(); $('lines').textContent = '';", "log = pregame(); store.set('log', JSON.stringify({ t: Date.now(), l: log })); $('lines').textContent = '';"], // nothing of the last mission stays in the next one's report
   ["Sim.EXIT[0] + t[0]", "Sim.TOWN[0] + t[0]", 1], ["Sim.EXIT[1] + t[1]", "Sim.TOWN[1] + t[1]", 1], ["const [ex, ey] = Sim.EXIT, scare", "const [ex, ey] = Sim.TOWN, scare"],
+  ["Art.ground(scene.cv, t, likeMap(L, gate), RB, RB);", ""], // the setup of the main game and its picture of the map are never seen here
   // How many towers stand, where there is stone for only so many.
   ["<span class=\"tm\">${mmss(S.t)}</span>${coming()}", "${playing && Sim.cap ? `<span class=\"${Sim.stones(S) >= Sim.cap ? 'full' : ''}\">Towers<b>${Sim.stones(S)}/${Sim.cap}</b></span>` : ''}<span class=\"tm\">${mmss(S.t)}</span>${coming()}"],
-  // Facts only: what got through and what it is weak to, and no advice on what to build.
-  ["${k.n} hurt you most.</b> ${tip} They", "${k.n} hurt you most.</b> They"],
   // The hero: a right click sends them, a click on them picks them and the next click sends them.
   ["Sim.BASES.forEach((b, i) => { if (b) items.push(", "if (S.hero && playing) { const h = S.hero, x = h.px + (h.x - h.px) * al, y = h.py + (h.y - h.py) * al; Hero.under(g, h, P, c, performance.now()); items.push([P(x, y)[1] + c * (h.up ? 1.2 : .15), 4, h, P(x, y)]); } if (playing) for (const o of Cast.items(P)) items.push([o.q[1] + c * .1, 5, o, o.q]); Sim.BASES.forEach((b, i) => { if (b) items.push("],
   ["    for (const [, kind, o, q] of items) {\n", "    for (const [, kind, o, q] of items) {\n      if (kind === 4) { Hero.draw(g, o, q, c, clock, calm); continue; }\n      if (kind === 5) { Cast.draw(g, o, q, c, clock, calm); continue; }\n"],
   ["      const a = f.l / f.m, q = P(f.x, f.y),", "      if (Hero.HEARD[f.f] && !once.has(f)) { once.add(f); if (playing) { Hero.HEARD[f.f](beep); Camp.did(f, S); } }\n      const a = f.l / f.m, q = P(f.x, f.y),"],
   ["      if (f.f === 'nova')", "      Hero.news(g, f, P, c, a);\n      if (f.f === 'nova')"],
-  ["    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n", "    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n    { const [x, y] = pix(e); if (Hero.on) { sendHero(h); return; } const sp = Cast.spotAt((x - ox) / c, (y - oy) / c); const dig = pick >= 0 && inside(h) && mineAt(...h); if (sp && !dig && !id) { sel = 0; sendHero(sp); return; } if (!dig && !id && Hero.near(S, (x - ox) / c, (y - oy) / c)) { Hero.on = true; sel = 0; hover = null; hud(); return; } }\n"],
+  // A picked tower always builds. With nothing picked, a click on a thing to do sends the hero there, and a click on the hero picks them.
+  ["    if (id) { sel = id; pan = { p: pix(e), moved: 1 }; hud(); return; }\n", "    { const [x, y] = pix(e), tx = (x - ox) / c, ty = (y - oy) / c; if (Hero.on) { sendHero(h); return; } const sp = !id && Cast.spotAt(tx, ty); if (sp) { sel = 0; sendHero(sp); return; } if (!id && Hero.near(S, tx, ty)) { Hero.on = true; sel = 0; hover = null; hud(); return; } }\n    if (id) { sel = id; pan = { p: pix(e), moved: 1 }; hud(); return; }\n"],
   ["  const up = e => { if", "  const sendHero = h => { const r = Hero.send(Math.max(0, Math.min(W - 1, h[0])), Math.max(0, Math.min(H - 1, h[1])), act); if (r) toast(r); hud(); };\n  const up = e => { if"],
-  ["const id = pan.right && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) pick = -1;", "const id = pan.right && !S.hero && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) { if (!S.hero) pick = -1; else { const [x, y] = pix(e); sendHero(Cast.spotAt((x - ox) / c, (y - oy) / c) || at(e)); } }"],
+  // A right click puts away what is in hand (a ping, a tower, the question before a sale). With empty hands it closes every card and sends the hero.
+  ["if (pan.right) back(); else {", "if (pan.right) { if (!S.hero || !playing || aim || pick >= 0 || Hero.on || sure) back(); else { sel = 0; townOn = false; foe = null; const [x, y] = pix(e); sendHero(Cast.spotAt((x - ox) / c, (y - oy) / c) || at(e)); } } else {"],
+  ["if (aim) aiming(false); else if (pick >= 0) pick = -1;", "if (aim) aiming(false); else if (Hero.on) Hero.on = false; else if (pick >= 0) pick = -1;"],
   ["else if (k === 'Q') aiming(!aim);", "else if (k === 'Q') aiming(!aim); else if (k === 'H') { if (S.hero) Hero.on = !Hero.on; } else if (k === 'C') { if (!e.repeat) Camp.ask(); }"],
-  ["pick = pick === i ? -1 : i; sel = 0; hud(); };", "Hero.on = false; back = -1; pick = pick === i ? -1 : i; sel = 0; hud(); };"], // a tower picked: from here on a click builds, also beside the hero
-  ["if (id) { sel = id; pick = -1;", "if (id) { sel = id; if (pick >= 0) back = pick; pick = -1;"],
-  ["act({ a: 'sell', id: t.id }); sel = 0;", "act({ a: 'sell', id: t.id }); sel = 0; if (back >= 0 && pick < 0) pick = back;"], // moving a wall: sell it, and the next click builds again
-  ["hud(); }\n  cv.addEventListener('pointerdown'", "hud(); }\n  let back = -1;\n  cv.addEventListener('pointerdown'"],
-  ["if (e) { if (!quiet) toast(e); }", "if (e) { if (!quiet || /^Only/.test(e)) toast(e); }"],
-  ["else if (k === 'ESCAPE') { pick = -1;", "else if (k === 'ESCAPE') { Hero.on = false; back = pick = -1;"],
+  ["pick = pick === i ? -1 : i; sel = 0; hud(); };", "Hero.on = false; pick = pick === i ? -1 : i; sel = 0; hud(); };"],
+  // The page of somebody who was left behind carries their name, and the boss of part two is the Warden.
+  ["<h3>${s.n}</h3><em>${kind}", "<h3>${live && live.who || k === 9 && MAPS[S.map].boss || s.n}</h3><em>${kind}"], ["−${s.life || 1} ${(s.life || 1) === 1", "−${live && live.lf || s.life || 1} ${(live && live.lf || s.life || 1) === 1"],
   ["town: 9, clean: 10 }", "town: 9, clean: 10, hero: 11, gift: 12 }"], ["...(o.a === 'build' ? [o.k, o.x, o.y]", "...(o.a === 'hero' ? [o.x, o.y] : o.a === 'build' ? [o.k, o.x, o.y]"],
   ["'rimewall.' + k", "'rimewall.lastfire.' + k", 1], ["'rimewall.setup'", "'rimewall.lastfire.setup'", 1],
   [", { team: true }); opt.v = 8;", ", { team: false }); opt.v = 8; opt.rules = {};"],
@@ -148,11 +147,11 @@ make('ui.js', [
   ["const choose = i => { if (!playing) return;", "const choose = i => { if (!playing || !Sim.open(me().fac, i)) return;"],
   ["const T = FACTIONS[me().fac].towers[b.dataset.b]; h =", "const T0 = FACTIONS[me().fac].towers[b.dataset.b], T = { ...T0, r: T0.r + (S.bo?.r || 0) }; h ="],
   ["ring(hover[0], hover[1], T.r,", "ring(hover[0], hover[1], T.r + (S.bo?.r || 0),"],
-  ['    light(); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker });', '    light(); Above.over(g, P, c, clock); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker, who: Cast.waiting }); Cast.over(g, P, c, clock, dpr);'],
+  ['    light(); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker, zoom: zk, key: clip ? -1 : matchNo });', '    light(); Above.over(g, P, c, clock); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker, zoom: zk, key: clip ? -1 : matchNo, who: Cast.waiting }); Cast.over(g, P, c, clock, dpr);'],
   // Old footings: a ring of stones where a tower once stood, and the lower price beside the tower you are about to put there.
   ["if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < T.cost)", "if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < Sim.priceAt(S, T.cost, o.x, o.y))"],
   ["p.gold < T.cost ? '#d2a23277'", "p.gold < Sim.priceAt(S, T.cost, ...hover) ? '#d2a23277'"],
-  ["g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1;\n    }\n  }", "g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1; const less = Sim.priceAt(S, T.cost, ...hover); if (less < T.cost) label(`Old footing: ${less} gold`, q[0], q[1] - c * 1.1, '#8a5a00', .42);\n    }\n  }"],
+  ["g.drawImage(im, q[0] - im.width / 2 * zk, q[1] - im.height * .7 * zk, im.width * zk, im.height * zk); g.globalAlpha = 1;\n    }\n  }", "g.drawImage(im, q[0] - im.width / 2 * zk, q[1] - im.height * .7 * zk, im.width * zk, im.height * zk); g.globalAlpha = 1; const less = Sim.priceAt(S, T.cost, ...hover); if (less < T.cost) label(`Old footing: ${less} gold`, q[0], q[1] - c * 1.1, '#8a5a00', .42);\n    }\n  }"],
   ["  function graves() {\n", "  function footings() {\n    if (!playing) return; for (const n of S.o.camp?.foot || []) { if (S.grid[n]) continue; const x = n % Sim.W, q = P(x, (n - x) / Sim.W); g.globalAlpha = .5; for (let i = 0; i < 9; i++) { const w = i * .698 + n, r = c * (.09 + (n * 7 + i * 5) % 4 * .012); Art.disc(g, '#33444d', q[0] + Math.cos(w) * c * .33, q[1] + Math.sin(w) * c * .28 + c * .03, r); Art.disc(g, i % 3 ? '#8fa1a9' : '#b9c8cf', q[0] + Math.cos(w) * c * .33, q[1] + Math.sin(w) * c * .28, r * .85); } } g.globalAlpha = 1;\n  }\n  function graves() {\n    footings();\n"],
   ["S.lives <= 10 ? 'low'", "S.lives <= 6 ? 'low'"],
   ["${called(seat) || 'You are ' + SLOTS[seat].n}</span>`", "${MAPS[S.map].name}</span>`"],
@@ -169,7 +168,7 @@ make('ui.js', [
   [": `<strong>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}</span>`; b.className", ": `<strong>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}</span>`; b.innerHTML += Camp.come(w); b.className"],
   ["<p class=\"tr\">${w.n} creeps with ${num(w.hp)} health each</p>`; }", "<p class=\"tr\">${w.n} creeps with ${num(w.hp)} health each</p>${Camp.come(w)}`; }"],
   // The returned are pale, and the people among them still have their names.
-  ["g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit)", "if (o.pid || o.wd) Cast.walk(g, o, c / (o.sz || 1), clock); else { if (o.gh) g.globalAlpha = .62; g.drawImage(im, -im.width / 2, -im.height * .6); g.globalAlpha = 1; } } g.restore(); if (o.who) label(o.who, q[0], q[1] - c * 1.15, '#0f3a5c', .46); if (hit)"],
+  ["g.drawImage(im, -im.width / 2 * zk, -im.height * .6 * zk, im.width * zk, im.height * zk); } g.restore(); if (hit)", "if (o.pid || o.wd) Cast.walk(g, o, c / (o.sz || 1), clock); else { if (o.gh) g.globalAlpha = .62; g.drawImage(im, -im.width / 2 * zk, -im.height * .6 * zk, im.width * zk, im.height * zk); g.globalAlpha = 1; } } g.restore(); if (o.who) label(o.who, q[0], q[1] - c * 1.15, '#0f3a5c', .46); if (hit)"],
   ["if (off(q)) continue; Art.disc(g, '#2f4f5a40'", "if (off(q)) continue; if (o.gh) { const r = c * (.62 + (calm ? 0 : Math.sin(clock * 3 + o.id) * .06)) * (o.sz || 1); Art.disc(g, '#5fc7ff38', q[0], q[1], r); Art.disc(g, '#c9efff66', q[0], q[1], r * .6); } Art.disc(g, '#2f4f5a40'"],
   ["  const EVENT = {", "  const EVENT = {\n    turn() { bgc = 0; routeKey = ''; camera(); markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.2, 70); beep(150, 1.6, 'sine', .08, 600); note('They come from the other side now'); toast('The door is the gate now, and the gate is the door', 0, 5000); Camp.did({ f: 'turn' }, S); },\n    bash(f) { burst(f.x, f.y, '#c9b8a0', 4); beep(90 + Math.random() * 25, .12, 'square', .035, 50); },\n    broke(f) { routeKey = ''; burst(f.x, f.y, '#a98a6e', 16); if (!calm) shake = Math.max(shake, .35); thud(.18, .5, 80); note('A wall was knocked down'); Camp.did(f, S); },\n    wear(f) { if (calm) burst(f.x, f.y, f.c, 4); else Above.shot(f, clock); },\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); Camp.did(f, S); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
   ["else if (S.P[o].human) sign(s,", "else if (S.fallen?.includes(i)) sign(s, `Fallen: ${s.n}`, '#46606a'); else if (S.P[o].human) sign(s,"],
@@ -179,7 +178,7 @@ make('ui.js', [
   ["[k.n, k.boss ? .95 : .72]", "[k === CREEPS[9] && MAPS[S.map].boss || k.n, k.boss ? .95 : .72]"], [" : k.n}`, .5]]", " : k === CREEPS[9] && MAPS[S.map].boss || k.n}`, .5]]"], ["'The Winter King calls his guard.'", "`${MAPS[S.map].boss || 'The Winter King'} calls his guard.`"],
   ["Creeps will also come in at YOUR ${own.map(s => SLOTS[s.s].n).join(' and ')} gate next level", "The side gate opens next level"],
   ["const title = `Playtest: ", "const title = `Campaign playtest: "], ["`Version ${ver(BUILD)}\\n${logText()}`", "`Campaign, version ${ver(BUILD)}\\n${logText()}`"],
-  ["`Your area has ${SLOTS[seat].n.toLowerCase()} marks at its corners${common_() ? `, and you both build in ${common_().n} at the bottom` : ''}. Pick a tower,", "`Pick a tower,"],
+  ["`Your area has ${SLOTS[seat].n.toLowerCase()} marks at its corners${common_() ? `, and you both build in ${common_().n} at the bottom` : ''}. Press 1 to 5", "`Press 1 to 5"],
 ]);
 if (/Sim\.refund\(/.test(fs.readFileSync(path.join(here, 'ui.js'), 'utf8'))) { const f = path.join(here, 'ui.js'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/Sim\.refund\(t\)/g, 'Sim.refund(t, S)')); }
 
