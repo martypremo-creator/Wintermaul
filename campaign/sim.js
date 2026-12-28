@@ -92,7 +92,7 @@ const Sim = (() => {
       // what they send takes the same way through Gray as what the sides let through, and one maze there serves both. They send no fliers:
       // anti-air in Gray would otherwise see more fliers than anti-air anywhere else.
       name: 'Two sides', d: 'Made for two, with no computers. Each of you holds one side, two areas deep: the front has the big gate and pays full gold for a kill, the back catches what the front lets through and pays a quarter less. Both sides run together into Gray, where you both build and where two more gates open at level 7. Fliers and bosses only come from the top.',
-      W: 45, H: 39, exit: [22, 38], hp: 900, soft: .5, late: .2, packs: 1, start: 260, fade: .25, home: [8, 8, 0, 0], prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left side, front and back. Gray is for both of you, with gates of its own from level 7.', 'The right side, front and back. Gray is for both of you, with gates of its own from level 7.'],
+      W: 45, H: 39, exit: [22, 38], hp: 900, soft: .5, late: .2, packs: 1, start: 260, fade: .25, aid: 1.75, home: [8, 8, 0, 0], prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left side, front and back. Gray is for both of you, with gates of its own from level 7.', 'The right side, front and back. Gray is for both of you, with gates of its own from level 7.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left side, front. Holds the big gate, and a kill here pays in full.', x: 1, y: 1, w: 17, h: 11 }, { n: 'Teal', col: '#1fb5a3', d: 'Right side, front. Holds the big gate, and a kill here pays in full.', x: 27, y: 1, w: 17, h: 11 },
         { n: 'Red back', col: '#e0342f', d: 'Left side, back. Catches what your front lets through.', x: 1, y: 13, w: 17, h: 11 }, { n: 'Teal back', col: '#1fb5a3', d: 'Right side, back. Catches what your front lets through.', x: 27, y: 13, w: 17, h: 11 }], // one color for each player: a second one only made them wonder whose it was
@@ -141,13 +141,14 @@ const Sim = (() => {
     m.plus = id + 'Plus'; m.plus2 = id + 'All'; MAPS[m.plus] = { ...m, base: id, hp: Math.round(m.hp * 1.3), spawns: [...m.spawns, ...side], paths: [...m.paths, [3, 0], [4, 1]] };
     MAPS[m.plus2] = { ...m, ...(own ? { pay: { 0: .3, 1: .3, 2: .3, 7: .6 } } : {}), base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
   }
-  let M, W, H, EXIT, SLOTS, ROOMS, SPAWNS, DOORS, ROCK, BASES, PLANS, LANES, mapId;
+  let LAY, TOWN, BARE, faced = false, M, W, H, EXIT, SLOTS, ROOMS, SPAWNS, DOORS, ROCK, BASES, PLANS, LANES, mapId;
   const room = (x, y) => ROOMS.findIndex(s => x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h);
   // Switch the engine to a map. Everything below reads these.
   function use(id) {
     if (!Object.hasOwn(MAPS, id)) id = 'nine'; if (id === mapId) return; mapId = id; M = MAPS[id];
     W = M.W; H = M.H; EXIT = M.exit; SLOTS = M.slots; ROOMS = M.shared ? [...SLOTS, M.shared] : SLOTS; SPAWNS = M.spawns; DOORS = M.doors; ROCK = new Array(W * H).fill(1);
     for (const s of ROOMS) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
+    LAY = new Array(W * H).fill(''); (M.ground || []).forEach((rows, i) => rows && rows.forEach((r, y) => [...r].forEach((q, x) => { const n = (SLOTS[i].y + y) * W + SLOTS[i].x + x; if (q === '.') return; LAY[n] = q; ROCK[n] = q === '~' ? 3 : q === '_' ? 4 : 1; }))); TOWN = M.town || (M.wild ? [-99, -99] : EXIT); BARE = null;
     for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
     // Bases stand in the trees beside their area, off the building ground: [x, y] is the corner of a clearing three tiles by three.
     // They keep clear of the side gates and of the ways between columns, with room below for the woodcutters.
@@ -186,6 +187,7 @@ const Sim = (() => {
     grave: { n: 'Boss graves', d: 'Where a boss falls, its grave stays for the rest of the match. Towers within 2.5 tiles of a grave hit 25% harder.' },
     trick: { n: 'Boss tricks', d: 'Every boss has a trick. The Stone golem roars and stops the towers beside it for a moment, the Bone colossus breaks into three when it falls, the Rime troll heals unless it is poisoned, and the Winter King calls his guard three times.' },
     air: { n: 'Heavy fliers', d: 'On the maps for two, fliers have twice the health.' },
+    mate: { n: 'Stronger partner', d: 'Alone on Two sides, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours.' },
     shell: { n: 'Shelled stragglers', d: 'On Nine players with 30 levels, the last creep from each gate is small and wears a shell of ice. Nothing can hurt it until it reaches Gray, where the shell breaks.' } };
   const SQUAD = 12, LONG = 50, PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
   // What a boss does on a level with boss tricks: [parts it breaks into, calls for its guard]. Its health is cut to make up for it.
@@ -313,7 +315,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   function rule(S, i) { const mine = M.group && M.group.find(g => g.includes(i)); if (mine) for (const j of mine) { const q = S.P[j]; if (j !== i && q.ai && q.lord == null) { S.P[i].gold += q.gold; q.gold = 0; q.ai = null; q.lord = i; held(q); } } }
 
   function create(o) {
-    use(o.map);
+    if (faced) { faced = false; mapId = null; } use(o.map);
     const S = { v: V, map: mapId, L: M.waves ? M.waves.length : o.levels === 30 || o.levels === 40 ? o.levels : M.levels || 40, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0, lost: {}, last: 0, push: 0, pend: [], clean: 0, graves: [],
       rules: Object.fromEntries(Object.keys(RULES).map(k => [k, o.rules && !o.rules[k] ? 0 : 1])),
       // What it takes to play this match again: how it was set up, and every order that worked as [step, player, order].
@@ -327,13 +329,14 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); share(S);
     S.bo = o.camp?.bo || {}; S.o.camp = o.camp; S.got = {}; if (M.lives) S.lives = M.lives + (S.bo.lives || 0);
     { const p = S.P[S.me]; p.gold += S.bo.gold || 0; p.base = S.bo.base || 0; refresh(S); }
-    if (o.camp?.hero) { const q = o.camp.hero, [x, y] = stand(S, EXIT[0], EXIT[1] - 3), W_ = q.w === 'wren'; S.hero = { w: q.w, lv: q.lv, sk: q.sk || {}, c: q.c || 0, x, y, px: x, py: y, tx: x, ty: y, hp: 1, dn: 0, rest: q.sk?.wind ? 5 : 15, cd: 0, cd2: 0, kills: 0, dealt: 0, T: 0, r: W_ ? 4.5 + (q.sk?.far ? 2 : 0) : 1.6, ward: q.sk?.ward ? 3 : 0 }; }
+    if (o.camp?.hero) { const q = o.camp.hero, g0 = SPAWNS[0], [x, y] = stand(S, g0.x, g0.y + 4), W_ = q.w === 'wren'; S.hero = { w: q.w, lv: q.lv, sk: q.sk || {}, c: q.c || 0, x, y, px: x, py: y, tx: x, ty: y, hp: 1, dn: 0, rest: q.sk?.wind ? 5 : 15, cd: 0, cd2: 0, kills: 0, dealt: 0, T: 0, r: W_ ? 4.5 + (q.sk?.far ? 2 : 0) : 1.6, ward: q.sk?.ward ? 3 : 0, gift: q.gift ? 1 : 0, cdg: 0, left: q.left }; if (M.spots) S.spots = M.spots.map(s => ({ ...s, st: s.st || 0, p: 0 })); }
+    if (M.stood) { const p = S.P[S.me], T = FACTIONS[p.fac].towers[0]; for (const [x, y] of M.stood) { const t = { id: S.nid++, o: p.id, x, y, k: 0, lv: 1, cd: 1.2, md: 0, spent: T.cost, dealt: 0, b: 0 }; S.towers.push(t); S.grid[y * W + x] = t.id; p.worth += T.cost; } refresh(S); }
     return S;
   }
   // ---- the hero (S.o.camp.hero: { w: who, lv: level, sk: { skill: 1 }, c: how cold }) ----
   // Joren and Wren hurt creeps by a share of full health, so they matter as much in the last level as in the first.
   // They walk straight over walls, stand on open ground, and hold up ground creeps that come close.
-  const stand = (S, x, y) => { let b = null, bd = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (ROCK[j * W + i] || S.grid[j * W + i]) continue; const d = Math.hypot(i - x, j - y); if (d < bd) { bd = d; b = [i, j]; } } return b || [x, y]; };
+  const stand = (S, x, y) => { let b = null, bd = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (ROCK[j * W + i] && ROCK[j * W + i] < 3 || S.grid[j * W + i]) continue; const d = Math.hypot(i - x, j - y); if (d < bd) { bd = d; b = [i, j]; } } return b || [x, y]; };
   function strike(S, c, part) { const h = S.hero, s = CREEPS[c.k], d = c.mx * part * (s.boss ? h.sk.slayer ? .6 : .2 : 1), real = Math.min(d, Math.max(0, c.hp)); if (c.hp <= 0) return; c.hp -= d; c.by = S.me; h.dealt += real; S.P[S.me].dealt += real; if (c.hp <= 0) h.kills++; if (h.sk.brand && !s.boss) { c.po = Math.max(c.pt > 0 ? c.po : 0, c.mx * .02); c.pt = 3; } if (h.sk.pin && !s.free) { c.sf = Math.max(c.sl > 0 ? c.sf : 0, s.boss ? .15 : .3); c.sl = 1.5; } }
   function lead(S, dt) {
     const h = S.hero; if (!h) return; h.T += dt; h.px = h.x; h.py = h.y; const wren = h.w === 'wren', sk = h.sk;
@@ -347,9 +350,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     for (const [d, c] of foot) { if (d > 1.05 || n >= most) break; const s = CREEPS[c.k]; if ((c.hd || 0) >= long * (s.boss || s.free ? .5 : 1)) continue; c.hd = (c.hd || 0) + dt; c.hh = S.n; n++; pain += s.boss ? .16 : .05; }
     h.hp = pain ? h.hp - pain / (1 + .12 * (h.lv - 1)) * dt : Math.min(1, h.hp + (sk.wind ? .12 : .05) * dt);
     if (h.hp <= 0) { h.hp = 0; h.dn = h.rest; h.at = null; fx(S, { f: 'down', x: h.x, y: h.y, l: 1, m: 1 }, 1); return; }
-    h.cd -= dt; h.cd2 -= dt; const rate = (wren ? .1 : .1) + .02 * (h.lv - 1) + (sk.oath ? .04 : 0);
+    h.cd -= dt; h.cd2 -= dt; const rate = wren ? .07 + .012 * (h.lv - 1) : .1 + .02 * (h.lv - 1) + (sk.oath ? .04 : 0);
     if (h.cd <= 0) {
-      const list = (wren ? by : foot).filter(q => q[0] <= h.r).map(q => q[1]); if (wren) list.sort((a, b) => a.rem - b.rem || a.id - b.id);
+      const list = by.filter(q => q[0] <= h.r).map(q => q[1]); if (wren) list.sort((a, b) => a.rem - b.rem || a.id - b.id);
       if (list.length) { h.cd = .8; h.sw = h.T; h.at = [list[0].x, list[0].y]; const many = sk.sweep || sk.split ? 3 : 1; list.slice(0, many).forEach((c, i) => { if (wren) fx(S, { f: 'dart', x: h.x, y: h.y, a: c.x, b: c.y, l: .22, m: .22 }); strike(S, c, rate * .8 * (i ? .35 : 1)); }); if (!wren) fx(S, { f: 'hew', x: (h.x + list[0].x) / 2, y: (h.y + list[0].y) / 2, l: .25, m: .25 }); }
       else h.cd = .1;
     }
@@ -360,9 +363,73 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       else if (sk.volley && by.some(q => q[0] <= h.r)) { const c = by.find(q => q[0] <= h.r)[1]; h.cd2 = 8; h.sw = h.T; for (const q of S.creeps) if (q.hp > 0 && Math.hypot(q.x - c.x, q.y - c.y) <= 2.5) strike(S, q, .07); fx(S, { f: 'volley', x: c.x, y: c.y, r: 2.5, l: .6, m: .6 }, 1); }
     }
   }
-  const horn = (S, t) => S.hero && S.hero.sk.horn && !S.hero.dn && Math.hypot(S.hero.x - t.x, S.hero.y - t.y) <= 3 ? 1.15 : 1;
+  const horn = (S, t) => (S.hero && S.hero.sk.horn && !S.hero.dn && Math.hypot(S.hero.x - t.x, S.hero.y - t.y) <= 3 ? 1.35 : 1) * (S.pyre ? 1 + PYRE * S.pyre : 1);
+  // ---- things to walk up to (M.spots: { id, x, y, need: seconds beside it, from: level, till: level }) ----
+  const PYRE = .25, told = (S, s, ev) => fx(S, { f: 'spot', id: s.id, ev, j: S.spots.indexOf(s), x: s.x, y: s.y, l: .8, m: .8 }, 1);
+  // A hero who was sent to one of them counts as beside it, also when towers keep them a little further off.
+  const nearest = s => [Math.max(0, Math.min(W - 1, Math.round(s.x))), Math.max(0, Math.min(H - 1, Math.round(s.y)))];
+  const beside = (S, s) => { const h = S.hero; return !!h && !h.dn && !h.go && (h.sp === S.spots.indexOf(s) || Math.hypot(h.x - s.x, h.y - s.y) <= 2.6); };
+  function work(S, dt) {
+    if (S.allies) for (const a of S.allies) { a.cd -= dt; if (a.cd > 0) continue; const c = S.creeps.filter(c => c.hp > 0 && Math.hypot(c.x - a.x, c.y - a.y) <= 7).sort((p, q) => p.rem - q.rem || p.id - q.id)[0]; if (!c) { a.cd = .2; continue; } a.cd = 1; a.sw = S.t; a.f = c.x >= a.x ? 1 : -1; const d = c.mx * (CREEPS[c.k].boss ? .012 : .06), real = Math.min(d, Math.max(0, c.hp)); c.hp -= d; c.by = S.me; S.P[S.me].dealt += real; fx(S, { f: 'dart', x: a.x, y: a.y, a: c.x, b: c.y, l: .25, m: .25 }); }
+    if (S.spots) for (const s of S.spots) {
+      if (s.id === 'pyre') { s.st = Math.max(0, s.st - dt / 150); S.pyre = s.st; if (s.st <= .3 && !s.low) { s.low = 1; told(S, s, 'low'); } }
+      if (s.id === 'bell' && s.st && S.t >= s.till_) s.st = 0;
+      if (s.done || S.level < (s.from || 0)) continue; if (s.from && !s.seen) { s.seen = 1; told(S, s, 'seen'); }
+      if (s.till && S.level > s.till) { s.done = 1; s.st = 1; told(S, s, 'lost'); continue; }
+      const near = beside(S, s) && !(s.cd > S.t);
+      if (s.id === 'bricks') { // while somebody leans on the bricked door, what is behind it waits
+        if (s.l !== S.level) { s.l = S.level; s.left = 14; } if (S.level >= 3 && !s.st) { s.st = 1; told(S, s, 'crack'); } const due = S.queue.some(q => q.i === 1 && q.t <= S.t + .5), hold = near && s.left > 0 && due; if (S.level >= 4 && S.queue.some(q => q.i === 1 && q.t <= S.t) && s.st < 2) { s.st = 2; told(S, s, 'open'); }
+        s.on = hold ? 1 : 0; if (hold) { s.left -= dt; s.p = s.left / 14; for (const q of S.queue) if (q.i === 1) q.t += dt; if (!s.said) { s.said = 1; told(S, s, 'lean'); } } continue; }
+      if (s.id === 'lantern') { s.on = 0; continue; }
+      if (s.id === 'winch' && s.st) continue; if (s.id === 'stone' && s.st) continue; if (s.id === 'pyre' && s.st > .85) { s.p = 0; continue; }
+      if (!near) { s.p = Math.max(0, s.p - dt / s.need); continue; } s.p += dt / s.need; if (s.p < 1) continue; s.p = 0;
+      if (s.id === 'cage') { s.done = 1; s.st = 1; S.found = (S.found || 0) + 1; pay(S, S.me, 30); }
+      else if (s.id === 'bell') { s.st = 1; s.till_ = S.t + 5; s.cd = S.t + 30; for (const c of S.creeps) if (CREEPS[c.k].air) { c.gd = S.t + 5; c.fz = Math.max(c.fz, 5); } }
+      else if (s.id === 'sign') { s.st = s.st === 1 ? 2 : 1; s.cd = S.t + 12; S.sign = s.st; for (const c of S.creeps) if (!CREEPS[c.k].air && room(c.cx, c.cy) === 0) { c.f = s.st - 1; const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1]; } for (const q of S.queue) q.f = s.st - 1; }
+      else if (s.id === 'pyre') { s.st = 1; s.low = 0; }
+      else if (s.id === 'winch') s.st = 1;
+      else if (s.id === 'stone') s.st = 2; // the next two times he reaches for the gold, he finds nothing
+      else if (s.id === 'archer') { s.done = 1; s.st = 1; (S.allies ||= []).push({ x: s.x, y: s.y, cd: 0, f: 1 }); }
+      told(S, s, 'done');
+    }
+    // The Warden stops when Wren says his name close by. Three times.
+    if (M.boss) { const c = S.creeps.find(c => c.k === 9 && !c.part), h = S.hero; if (c) { c.wd = 1; if (h && !h.dn && Math.hypot(c.x - h.x, c.y - h.y) <= 3 && !(c.hush > S.t) && (S.names || 0) < 3) { S.names = (S.names || 0) + 1; c.hush = S.t + 14; c.fz = Math.max(c.fz, 5); fx(S, { f: 'name', x: c.x, y: c.y, n: S.names, l: 1, m: 1 }, 1); } if (S.o.camp.old) recalls(S, c, dt); } }
+  }
+  // What the player taught Joren in part one, the Warden still knows (S.o.camp.old: { skill: 1 }): one of throw and horn, one of slam and wind.
+  function recalls(S, c, dt) {
+    const o = S.o.camp.old, h = S.hero, tell = k => { const first = !(S.recall ||= {})[k]; S.recall[k] = 1; fx(S, { f: 'recall', k, first, x: c.x, y: c.y, l: .8, m: .8 }, 1); }; if (c.hp <= 0) return; const up = h && !h.dn, d = up ? Math.hypot(c.x - h.x, c.y - h.y) : 99;
+    c.rc = (c.rc ?? 5) - dt; if (o.horn) for (const q of S.creeps) if (q !== c && Math.hypot(q.x - c.x, q.y - c.y) <= 4) q.sl = 0;
+    if (c.rc > 0 || c.fz > 0) return; if (o.horn && !S.recall?.horn) { c.rc = 6; tell('horn'); }
+    else if (o.throw && d <= 6) { c.rc = 7; fx(S, { f: 'dart', axe: 1, x: c.x, y: c.y, a: h.x, b: h.y, l: .35, m: .35 }); h.hp = Math.max(.02, h.hp - .3); tell('throw'); }
+    else if (o.slam && d <= 2.6) { c.rc = 9; fx(S, { f: 'slam', x: c.x, y: c.y, r: 2.6, l: .5, m: .5 }, 1); h.hp = Math.max(.02, h.hp - .2); h.cd = Math.max(h.cd, 2.5); tell('slam'); } else c.rc = .5;
+  }
+  // Second wind: the first time he falls, he gets up again with a quarter of his strength.
+  const again = (S, c) => { if (!c.wd || c.again || !S.o.camp?.old?.wind) return false; c.again = 1; c.hp = c.mx * .25; c.fz = 2.5; (S.recall ||= {}).wind = 1; fx(S, { f: 'recall', k: 'wind', first: true, x: c.x, y: c.y, l: .8, m: .8 }, 1); return true; };
+  // The King's help: everything on the field freezes and loses part of its health, and somebody gets up from the sled.
+  const GIFT = { part: .4, wait: 40 };
+  function gift(S) {
+    const h = S.hero; if (!h || !h.gift) return 'Not yet'; if (h.dn) return 'Still getting up'; if (h.left != null && (S.dark || 0) >= h.left + 2 * (S.found || 0)) return 'Nobody is left on the sled'; if (S.t < h.cdg) return `Again in ${Math.ceil(h.cdg - S.t)} seconds`; if (!S.creeps.some(c => c.hp > 0)) return 'Nothing to turn it on';
+    h.cdg = S.t + GIFT.wait; S.dark = (S.dark || 0) + 1; h.c = Math.min(1, h.c + .125); for (const c of S.creeps) { const b = CREEPS[c.k].boss, d = c.mx * GIFT.part * (b ? .33 : 1), real = Math.min(d, Math.max(0, c.hp)); c.hp -= d; c.by = S.me; h.dealt += real; S.P[S.me].dealt += real; c.fz = Math.max(c.fz, b ? 1 : 2.5); } fx(S, { f: 'gift', x: h.x, y: h.y, n: S.dark, l: 1.4, m: 1.4 }, 1); return '';
+  }
   // The ward on the door: the first few that would get through are back at the gate they came in by.
   function warded(S, c) { const h = S.hero; if (!h || !h.ward || CREEPS[c.k].boss) return false; h.ward--; const s = SPAWNS[(M.paths[c.ln] || [0])[0]]; fx(S, { f: 'ward', x: c.x, y: c.y, l: 1, m: 1 }, 1); Object.assign(c, { out: 0, x: s.x, y: s.y, px: s.x, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, wp: 0, rem: 999, hd: 0, at: s.n ? SLOTS.length : s.s }); return true; }
+  // ---- the ground, and what it does to a maze ----
+  // ICE: how much faster feet go on it. BREAK: seconds a creep that breaks walls needs for one. It walks as if nothing were built,
+  // and knocks down what is in its way: one tower in every area, then it takes the long way round like the rest. A boss never stops.
+  const ICE = 1.7, BREAK = 2.4, stones = S => S.towers.filter(t => owner(S, t.o) === S.me).length;
+  const breaks = (S, c) => !!M.breaks && M.breaks.includes(c.k) && !c.gh && !c.part && (CREEPS[c.k].boss || c.bk !== room(c.cx, c.cy));
+  function onward(S, c) {
+    c.wl = 0; if (!breaks(S, c)) return next(S.D[c.f], S.grid, c.cx, c.cy);
+    const bare = BARE ||= { g: new Array(W * H).fill(0), D: null }, D = (bare.D ||= flows(bare.g))[c.f], [x, y] = next(D, bare.g, c.cx, c.cy), id = S.grid[y * W + x] || x !== c.cx && y !== c.cy && (S.grid[c.cy * W + x] || S.grid[y * W + c.cx]);
+    if (id) { c.wl = id; return [c.cx, c.cy]; } return [x, y];
+  }
+  function bash(S, c, dt) {
+    const t = S.towers.find(t => t.id === c.wl), boss = CREEPS[c.k].boss; if (!t) { c.wl = 0; return; } c.bh = (c.bh || 0) + dt; if (Math.floor(c.bh * 2) !== Math.floor((c.bh - dt) * 2)) fx(S, { f: 'bash', x: t.x, y: t.y, a: c.x, b: c.y, l: .3, m: .3 });
+    if (c.bh < BREAK * (boss ? .7 : 1)) return; c.bh = 0; c.wl = 0; c.bk = room(c.cx, c.cy); const g = refund(t, S); pay(S, t.o, g); S.P[t.o].worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; S.broke = (S.broke || 0) + (t.o === S.me ? 1 : 0); fx(S, { f: 'broke', x: t.x, y: t.y, g, own: t.o === S.me ? 1 : 0, l: 1, m: 1 }, 1); refresh(S);
+  }
+  // The hold turns round (M.turn: at which level): the door becomes the gate and the gate becomes the door. Whatever is on the way falls down.
+  function face() { const s = M.spawns[0]; EXIT = [s.x, s.y]; SPAWNS = M.spawns.map(q => ({ ...q, x: M.exit[0], y: M.exit[1] })); LANES = M.paths.map(() => [EXIT]); BARE = null; faced = true; }
+  function turn(S) { face(); S.turned = 1; for (const c of S.creeps) fx(S, { f: 'gone', x: c.x, y: c.y, l: .1, m: .1 }); S.pend = S.pend.filter(l => l === S.level); S.creeps = []; S.queue = []; S.sky = {}; refresh(S); fx(S, { f: 'turn', x: EXIT[0], y: EXIT[1], l: 2, m: 2 }, 1); }
   // Towers open up hold by hold. M.tier: how many of a builder's five may be built here.
   const allow = (fac, k) => !M.tier || (FACTIONS[fac].id === 'brass' ? [0, 2, 3, 1, 4] : [0, 1, 3, 2, 4]).indexOf(k) < M.tier;
   function refresh(S) {
@@ -370,12 +437,12 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const oaks = S.towers.filter(t => typ(S, t).buff);
     const gr = S.rules && S.rules.grave ? S.graves || [] : [];
     for (const t of S.towers) { t.gv = gr.some(q => Math.hypot(q[0] - t.x, q[1] - t.y) <= GRAVE_R) ? 1 : 0; t.b = 0; let n = 0; for (const u of oaks) if (u !== t && n < 3 && Math.hypot(u.x - t.x, u.y - t.y) <= 2.01) { n++; t.b += typ(S, u).buff; } }
-    for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1]; }
+    for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = onward(S, c); c.nx = n[0]; c.ny = n[1]; }
   }
   // Returns '' when this player may build on the tile, or the reason they may not.
   function why(S, p, x, y) {
-    if (x < 0 || y < 0 || x >= W || y >= H || ROCK[y * W + x] === 1) return 'Cannot build on cliffs';
-    if (ROCK[y * W + x] === 2) return 'Gates must stay clear';
+    if (x < 0 || y < 0 || x >= W || y >= H || ROCK[y * W + x] === 1) return LAY[y * W + x] === '=' ? 'Cannot build on water' : 'Cannot build on cliffs';
+    if (ROCK[y * W + x] === 2) return 'Gates must stay clear'; if (ROCK[y * W + x] === 3) return 'The ice won’t carry a tower'; if (ROCK[y * W + x] === 4) return 'People are standing here';
     const at = room(x, y); if (S.fallen?.includes(at)) return 'This gate has fallen'; if (at < SLOTS.length && !runs(S, at, p.id)) return `This is ${SLOTS[at].n}'s area`;
     if (S.grid[y * W + x]) return 'Tile is taken';
     for (const c of S.creeps) if (!CREEPS[c.k].air && ((c.cx === x && c.cy === y) || (c.nx === x && c.ny === y))) return 'A creep is in the way';
@@ -386,7 +453,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   }
   function build(S, p, k, x, y) {
     const T = FACTIONS[p.fac].towers[k]; if (!allow(p.fac, k)) return 'Not yet';
-    const c = priceAt(S, T.cost, x, y); if (p.gold < c) return 'Not enough gold'; if (T.most && S.towers.filter(t => t.o === p.id && t.k === k).length >= T.most) return `You can own ${T.most} of these`;
+    const c = priceAt(S, T.cost, x, y); if (p.gold < c) return 'Not enough gold'; if (M.cap && p.id === S.me && stones(S) >= M.cap) return `Only ${M.cap} towers here: sell one to move it`; if (T.most && S.towers.filter(t => t.o === p.id && t.k === k).length >= T.most) return `You can own ${T.most} of these`;
     const e = why(S, p, x, y); if (e) return e;
     const t = { id: S.nid++, o: p.id, x, y, k, lv: 1, cd: 1.2, md: 0, spent: c, dealt: 0, b: 0 };
     p.gold -= c; p.worth += c; S.towers.push(t); S.grid[y * W + x] = t.id; refresh(S); return '';
@@ -395,10 +462,10 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const upCost = (S, t) => t.lv >= MAXLV ? 0 : priceAt(S, Math.round(typ(S, t).cost * UP[t.lv]), t.x, t.y);
   function upgrade(S, p, t, f) {
     if (!runs(S, t.o, p.id)) return 'That tower belongs to ' + SLOTS[t.o].n;
-    const c = upCost(S, t); if (!c) return 'Fully upgraded'; if (p.gold < c) return 'Not enough gold';
+    const c = upCost(S, t); if (M.dull && t.k === 0) return 'These walls take no upgrades'; if (!c) return 'Fully upgraded'; if (p.gold < c) return 'Not enough gold';
     p.gold -= c; t.spent += c; S.P[t.o].worth += c; t.lv++; if (t.lv === MAXLV) { t.f = f === 1 ? 1 : 0; refresh(S); } return '';
   }
-  const refund = (t, S) => Math.floor(t.spent * (S.bo?.sell || .75));
+  const refund = (t, S) => Math.floor(t.spent * (M.stood ? 1 : S.bo?.sell || .75));
   function sell(S, t) { const p = S.P[t.o]; pay(S, t.o, refund(t, S)); p.worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; refresh(S); }
   function give(S, a, b, n) { n = Math.min(n, Math.floor(a.gold)); if (n <= 0) return 0; a.gold -= n; b.gold += n; return n; }
 
@@ -432,27 +499,28 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const P = pace(S), shelled = S.rules.shell && M.shell != null && len(S) === 30 && S.level >= 1; S.level++; S.next = gap(S);
     for (const p of S.P) pay(S, p.id, stipend(S, p.id, S.level) + Math.round(early * hurry(S, S.level)));
     for (const t of S.towers) { const T = typ(S, t); if (T.pays) { const n = T.pays[t.lv]; pay(S, t.o, n); fx(S, { f: 'wood', x: t.x, y: t.y, o: owner(S, t.o), g: n, l: 1.1, m: 1.1 }); } }
+    if (M.turn === S.level) turn(S);
     const w = levelInfo(S, S.level), R = S.rules, hp = w.hp * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
     S.pend.push(S.level);
     if (CREEPS[w.k].air) (S.sky ||= {})[S.level] = w.n; // fliers of this level still in the air or to come
     const plain = !CREEPS[w.k].air && !CREEPS[w.k].boss; // the last one out of each gate keeps its shell until Gray
-    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 ? SQUAD : 0), i, k: w.k, hp: hp * (shelled && plain && j === n - 1 ? .3 : 1), g: w.gold, ug: 0 }); }); if (M.waves) follow(S);
+    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: S.sign ? S.sign - 1 : sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 ? SQUAD : 0), i, k: w.k, hp: hp * (shelled && plain && j === n - 1 ? .3 : 1), g: w.gold, ug: 0 }); }); if (M.waves) follow(S);
   }
   // The holds above still shoot at whatever comes down the pass (S.o.camp.wear: { i: which hold, p: its share of a creep's health, c: its color }).
   function wear(S, c) { for (const w of S.o.camp?.wear || []) { const d = c.mx * w.p; c.hp -= d; (S.wore ||= {})[w.i] = (S.wore[w.i] || 0) + d; fx(S, { f: 'wear', x: c.x, y: c.y, c: w.c, i: w.i, l: .1, m: .1 }); } }
   function follow(S) {
     const gates = SPAWNS.map((s, i) => i).filter(i => S.level >= (SPAWNS[i].from || 1)), E = M.waves[S.level - 1][2]; let j = 0;
-    for (const q of S.o.camp?.extra || []) if (q.l === S.level) { const c = CREEPS[q.k], hp = pool(S, E) * c.hp * q.hp / (c.boss ? 1 : c.c); for (let n = 0; n < q.n; n++, j++) { const i = gates[j % gates.length]; S.queue.push({ l: S.level, f: sides(i)[j % sides(i).length], t: S.t + 2 + j * .8, i, k: q.k, hp, g: Math.round((95 + 34 * E) / 30), gh: 1, who: q.who }); } }
+    for (const q of S.o.camp?.extra || []) if (q.l === S.level) { const c = CREEPS[q.k], hp = pool(S, E) * c.hp * q.hp / (c.boss ? 1 : c.c); for (let n = 0; n < q.n; n++, j++) { const i = gates[j % gates.length]; S.queue.push({ l: S.level, f: S.sign ? S.sign - 1 : sides(i)[j % sides(i).length], t: S.t + 2 + j * .8, i, k: q.k, hp, g: Math.round((95 + 34 * E) / 30), gh: 1, who: q.who, id: q.id }); } }
     // A gate of your own falls (M.lose: [area, level]): its towers give back half their gold, and nothing can be built there again.
-    for (const [i, l] of M.lose || []) if (S.level === l) { const p = S.P[S.me]; let n = 0; S.towers = S.towers.filter(t => { if (t.o !== i) return true; n += t.spent / 2; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += Math.floor(n); S.P[i].ai = null; (S.fallen ||= []).push(i); refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, own: 1, l: 2, m: 2 }, 1); }
+    for (const [i, l] of M.lose || []) if (S.level === l) { const p = S.P[S.me]; let n = 0; S.towers = S.towers.filter(t => { if (t.o !== i) return true; n += S.spots?.some(q => q.id === 'winch' && q.room === i && q.st) ? t.spent : t.spent / 2; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += Math.floor(n); S.P[i].ai = null; (S.fallen ||= []).push(i); refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, own: 1, l: 2, m: 2 }, 1); }
     // The King takes a share of whatever is unspent, up to a level where he has to give all of it back.
-    if (M.tithe) { const p = S.P[S.me], [part, end] = M.tithe; if (S.level === end) { p.gold += S.taken || 0; fx(S, { f: 'tithe', x: 0, y: 0, g: S.taken || 0, back: 1, l: 2, m: 2 }, 1); S.taken = 0; } else if (!end || S.level < end) { const n = Math.floor(p.gold * part); p.gold -= n; S.taken = (S.taken || 0) + n; fx(S, { f: 'tithe', x: 0, y: 0, g: n, l: 2, m: 2 }, 1); } }
+    if (M.tithe) { const p = S.P[S.me], stone = S.spots?.find(q => q.id === 'stone' && q.st), [part, end] = M.tithe; if (stone && S.level !== end) { stone.st--; fx(S, { f: 'spot', id: 'stone', ev: 'kept', x: stone.x, y: stone.y, l: 1, m: 1 }, 1); } else if (S.level === end) { p.gold += S.taken || 0; fx(S, { f: 'tithe', x: 0, y: 0, g: S.taken || 0, back: 1, l: 2, m: 2 }, 1); S.taken = 0; } else if (!end || S.level < end) { const n = Math.floor(p.gold * part); p.gold -= n; S.taken = (S.taken || 0) + n; fx(S, { f: 'tithe', x: 0, y: 0, g: n, l: 2, m: 2 }, 1); } }
     // The neighbor's hold goes dark: every tower there is gone, and the ground and the gold are yours.
-    if (M.fall && S.level === M.fall[1]) { const i = M.fall[0], q = S.P[i], p = S.P[S.me]; S.towers = S.towers.filter(t => { if (t.o !== i) return true; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += q.gold; q.gold = 0; q.worth = 0; q.ai = null; q.lord = S.me; refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, l: 2, m: 2 }, 1); }
+    if (M.fall && !S.felled && S.level >= M.fall[1] && !(S.hero && !S.hero.dn && S.level < M.fall[1] + 3 && room(Math.round(S.hero.x), Math.round(S.hero.y)) === M.fall[0] && (fx(S, { f: 'spot', id: 'lantern', ev: 'stays', x: SLOTS[0].x, y: SLOTS[0].y, l: 1, m: 1 }, 1), true))) { S.felled = 1; const lamp = S.spots?.find(q => q.id === 'lantern'); if (lamp) lamp.st = 1; const i = M.fall[0], q = S.P[i], p = S.P[S.me]; S.towers = S.towers.filter(t => { if (t.o !== i) return true; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += q.gold; q.gold = 0; q.worth = 0; q.ai = null; q.lord = S.me; refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, l: 2, m: 2 }, 1); }
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * .8 : 0;
-    S.creeps.push({ id: S.nid++, ug: q.ug ? 1 : 0, l: q.l, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, ln: M.paths.findIndex(p => p[0] === q.i && p[1] === q.f), cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.n ? SLOTS.length : s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) }); wear(S, S.creeps.at(-1));
+    S.creeps.push({ id: S.nid++, ug: q.ug ? 1 : 0, l: q.l, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, ln: M.paths.findIndex(p => p[0] === q.i && p[1] === q.f), cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.n ? SLOTS.length : s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2, ...(q.id ? { pid: q.id } : {}) } : {}) }); wear(S, S.creeps.at(-1));
   }
 
   // A flier is gone, shot down or through. When the last one of its level is gone and none got through, the sky was held:
@@ -482,13 +550,13 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (T.stun && c.fi <= 0) { c.fz = s.boss ? T.stun / 2 : T.stun; c.fi = 2.5; }
   }
   const fx = (S, f, must) => { if (must || S.fx.length < 160) S.fx.push(f); }; // must: news the players have to see, however busy the field is
-  function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
+  function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air || c.gd > S.t) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
   function fire(S, t, T) {
     if (T.pays) return false;
     const r = T.r + (t.lv - 1) * REACH, d = power(T, t.lv) * (1 + boost(S, t)) * horn(S, t), list = [];
     for (const c of S.creeps) {
       const dx = c.x - t.x, dy = c.y - t.y; if (dx > r || dx < -r || dy > r || dy < -r || c.hp <= 0 || c.ug) continue;
-      const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && s.air)) continue;
+      const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && s.air && !(c.gd > S.t))) continue;
       let v = t.md === 1 ? -c.hp : t.md === 2 ? q : c.rem;
       if (T.spread && !t.md && ((T.poison ? c.pt : c.sl) > .5 || (T.slow && s.free))) v += 5000;
       if (T.am && s.air) v -= 1e7;
@@ -562,8 +630,11 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       if (S.rules.push) S.push = Math.round(Math.max(0, Math.min(PUSH.max, S.push + (n ? -PUSH.down * n : PUSH.up))) * 100) / 100;
       fx(S, { f: 'held', x: EXIT[0], y: EXIT[1], lv: l, n, c: S.clean, p: S.push, l: 2.5, m: 2.5 }, 1); return false; });
     for (const p of S.P) for (let j = cutters(S, p.id); j--;) if (!trip(S, p.id, j)) { const n = BASE[p.base].load; p.wood += n; pay(S, p.id, n); fx(S, { f: 'wood', x: BASES[p.id][0] + 1, y: BASES[p.id][1], o: owner(S, p.id), g: n, l: 1.1, m: 1.1 }); }
-    for (const p of S.P) if (p.ai) { p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = .8 + rnd(S) * .8; think(S, p); } }
-    const byId = new Map(), born = []; let grave = 0; lead(S, dt);
+    // A computer that stands in for a person on a map made for people earns more (house rule 'mate'): whatever came in since it was
+    // last looked at is topped up. A computer builds far worse than a person, and with a person's income it left its own side all but empty.
+    const aid = M.aid && S.rules.mate ? M.aid : 0;
+    for (const p of S.P) if (p.ai) { if (aid && !p.human) { if (p.gold > p.ai.g) p.gold += (p.gold - p.ai.g) * (aid - 1); p.ai.g = p.gold; } p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = .8 + rnd(S) * .8; think(S, p); if (aid && !p.human) p.ai.g = p.gold; } }
+    const byId = new Map(), born = []; let grave = 0; lead(S, dt); work(S, dt);
     for (const c of S.creeps) {
       const s = CREEPS[c.k]; byId.set(c.id, c); c.px = c.x; c.py = c.y;
       if (c.pt > 0) { c.pt -= dt; const d = c.po * dt * (c.sh > 0 ? 1 + (c.sa || .25) : 1); S.P[c.by].dealt += Math.min(d, Math.max(0, c.hp)); c.hp -= d; }
@@ -576,7 +647,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
           c.cl = (c.cl || 0) + 1; const g = levelInfo(S, len(S) - 2); for (let i = 0; i < 5; i++) born.push({ ...c, id: S.nid++, k: g.k, hp: g.hp * .45, mx: g.hp * .45, b: 0, part: 1, w: 0, cl: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .3 + i * .22, fi: 0, lf: 1 }); fx(S, { f: 'guard', x: c.x, y: c.y, l: 1.2, m: 1.2 }, 1); }
       }
       if (c.fz > 0) { c.fz -= dt; continue; } if (c.hh === S.n) continue;
-      let step = s.sp * (c.fast || 1) * (1 - (S.bo?.slow || 0)) * (c.sl > 0 && !s.free ? 1 - c.sf : 1) * dt;
+      let step = s.sp * (c.fast || 1) * (1 - (S.bo?.slow || 0)) * (c.sl > 0 && !s.free ? 1 - c.sf : 1) * (!s.air && ROCK[c.cy * W + c.cx] === 3 ? ICE : 1) * dt;
       if (s.air) { const lane = LANES[c.ln]; let to = lane[c.wp], dx = to[0] - c.x, dy = to[1] - c.y, l = Math.hypot(dx, dy); c.rem = l; for (let i = c.wp; i < lane.length - 1; i++) c.rem += Math.hypot(lane[i + 1][0] - lane[i][0], lane[i + 1][1] - lane[i][1]); if (l <= step + (c.wp < lane.length - 1 ? .35 : 0)) { if (c.wp === lane.length - 1) c.out = 1; else c.wp++; } else { c.x += dx / l * step; c.y += dy / l * step; } }
       else {
         while (step > 0) {
@@ -584,7 +655,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
           if (l > step) { c.x += dx / l * step; c.y += dy / l * step; break; }
           c.x = c.cx = c.nx; c.y = c.cy = c.ny; step -= l;
           if (c.cx === EXIT[0] && c.cy === EXIT[1]) { c.out = 1; break; }
-          const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1];
+          const n = onward(S, c); c.nx = n[0]; c.ny = n[1]; if (c.wl) { bash(S, c, dt); break; }
         }
         c.rem = S.D[c.f][c.ny * W + c.nx] + Math.hypot(c.nx - c.x, c.ny - c.y);
       }
@@ -601,7 +672,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       return false;
     });
     S.creeps = S.creeps.filter(c => {
-      if (c.hp <= 0) {
+      if (c.hp <= 0 && !again(S, c)) {
         if (CREEPS[c.k].boss && !c.part) {
           if (S.rules.grave && c.l < len(S)) { S.graves.push([Math.round(c.x), Math.round(c.y)]); grave = 1; fx(S, { f: 'grave', x: Math.round(c.x), y: Math.round(c.y), l: 3, m: 3 }, 1); }
           const n = S.rules.trick ? trick(c.k).parts || 0 : 0; // the colossus breaks into smaller, faster ones that walk on from where it fell
@@ -640,7 +711,8 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (c.a === 'clean') { if (!p.may || S.t > p.may[1]) return 'Too late for that'; clear(S, p, S.P.map(q => q.id).filter(j => owner(S, j) === i), p.may[0], c.f); p.may = null; return ''; }
     if (c.a === 'buy') return int(c.to, S.P.length) ? buy(S, p, c.to) : 'No such area';
     if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
-    if (c.a === 'hero') { const h = S.hero; if (!h) return 'Nobody to send'; if (!int(c.x, W) || !int(c.y, H)) return 'Not a tile'; if (h.dn) return 'Still getting up'; [h.tx, h.ty] = stand(S, c.x, c.y); return ''; }
+    if (c.a === 'hero') { const h = S.hero; if (!h) return 'Nobody to send'; if (!int(c.x, W) || !int(c.y, H)) return 'Not a tile'; if (h.dn) return 'Still getting up'; [h.tx, h.ty] = stand(S, c.x, c.y); h.sp = (S.spots || []).findIndex(s => { const [x, y] = nearest(s); return x === c.x && y === c.y; }); return ''; }
+    if (c.a === 'gift') return gift(S);
     if (c.a === 'town') return c.to === p.base ? improve(S, p) : 'Already upgraded'; // names the level it upgrades from, so a double click buys one
     if (c.a === 'call') { if (S.level >= len(S)) return 'That was the last level'; const live = S.creeps.length || S.queue.length, n = locked(S); if (live && n) return `Beat level ${n} first: one early call at a time`; if (S.level) S.early.push([S.level + 1, i, Math.ceil(Math.max(0, S.next))]); call(S); if (live) S.hot = S.level; return ''; } // who called what early, and the seconds skipped
     if (c.a === 'give') { const q = int(c.to, S.P.length) && !common(S, c.to) && owner(S, c.to) !== i && purse(S, c.to); return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
@@ -649,9 +721,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     return 'Unknown order';
   }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
-  function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map); S.fx = []; refresh(S); return S; }
+  function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; if (faced) { faced = false; mapId = null; } use(S.map); S.fx = []; if (S.turned) face(); refresh(S); return S; }
   use('trio');
-  return { open: allow, priceAt, V, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
+  return { GIFT, PYRE, get LAY() { return LAY; }, get TOWN() { return TOWN; }, get hearth() { return !!M.hearth; }, get cap() { return M.cap || 0; }, stones, nearest, open: allow, priceAt, V, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
     get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

@@ -11,7 +11,7 @@ h1,.big{font:800 34px/1 "Grenze Gotisch",Georgia,serif;margin:0}
 #score span{white-space:nowrap}#score b{font-size:22px;font-weight:800;margin-left:5px}#score .them b{color:#ff8d8a}
 .gold{color:var(--gold);font-weight:800;font-size:24px;line-height:1}.gold:before,.c:before{content:"";display:inline-block;width:.6em;height:.6em;border-radius:50%;background:var(--gold);box-shadow:inset -.1em -.1em 0 #b8862c;margin-right:.25em}
 claude-share{--claude-height:40px;--claude-radius:6px;--claude-background:#1b423e;--claude-color:#eef3f1}
-nav{display:flex;gap:6px}#bSpeed{min-width:46px}nav [aria-pressed=false]{text-decoration:line-through;opacity:.6}
+nav{display:flex;gap:6px}#bSpeed{min-width:46px;white-space:nowrap}#bSpeed.ask{border-color:#ffd86b;color:#ffe9a8;animation:ask 1s infinite}@keyframes ask{50%{background:#6a5416}}nav [aria-pressed=false]{text-decoration:line-through;opacity:.6}
 main{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:0}
 #stage{grid-row:1;grid-column:1;position:relative;overflow:hidden;background:#cfdcdc}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
@@ -259,3 +259,8 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #end td .badge{margin-right:5px;vertical-align:-3px}
 #info .btns.two .fl{flex:none;width:96px;height:96px;margin:0 0 4px;pointer-events:none;background:radial-gradient(#e6f0f0 55%,#c5d6d6);border-radius:8px;box-shadow:inset 0 0 0 1px #0003}
 #bRank em{font-style:normal;font-weight:800;color:var(--gold);border-left:1px solid var(--line);padding-left:8px;margin-left:2px}
+
+#cap{position:absolute;z-index:4;left:50%;top:12px;transform:translateX(-50%);padding:9px 22px 10px;border-radius:12px;border:2px solid #ffd86b;background:#0a2422e6;color:var(--snow,#eef6f2);text-align:center;pointer-events:none;box-shadow:0 8px 30px #0009;max-width:92%}#cap[hidden]{display:none}#cap strong{display:block;color:#ffd86b;font-size:22px;letter-spacing:.08em;text-transform:uppercase}#cap p{margin:2px 0 3px;font-size:16px}#cap small{opacity:.7}
+#end .bp{display:block;width:100%;margin:10px 0 2px;padding:9px 12px;text-align:left;border-color:#ffd86b88;background:#12332f}#end .bp b{color:#ffd86b;margin-right:8px}#end .bp:hover{border-color:#ffd86b}
+#stage.clip canvas{filter:none!important;transition:none!important}#stage.clip #banner,#stage.clip #toast,#stage.clip #coach,#stage.clip #open,#stage.clip #halt{display:none!important}#stage.clip:after{animation:none!important}
+#end .go button{flex:1 1 auto}

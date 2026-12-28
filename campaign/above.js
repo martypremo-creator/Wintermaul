@@ -1,26 +1,26 @@
 // The player's own old holds, as they were left: stacked down the pass on the mission map, and live beside the map
 // during a hold, where they shoot at each level on its way down and their last shots land in the player's own yard.
 const Above = (() => {
-  const EL = { sharp: '#f2f7fa', fire: '#ff9a3c', frost: '#8fe0ff', storm: '#ffe066', poison: '#a6e85a', shadow: '#c9a0ff' }, STEP = 3.2, LAG = .32, ROOM = 2.4, FLAT = .68, $ = i => document.getElementById(i), kept = new Map();
+  const EL = { sharp: '#f2f7fa', fire: '#ff9a3c', frost: '#8fe0ff', storm: '#ffe066', poison: '#a6e85a', shadow: '#c9a0ff' }, STEP = 3.2, LAG = .32, ROOM = 3.9, FLAT = .68, $ = i => document.getElementById(i), kept = new Map();
   let S = null, holds = [], run = null, was = 0, raf = 0, drawn = 0, box = null, bolts = [], large = -1;
   const keep = (key, make) => { let v = kept.get(key); if (!v) { if (kept.size > 1200) kept.clear(); v = make(); kept.set(key, v); } return v; };
   const tower = (f, k, l, u, col) => keep(['t', f, k, l, u, col].join(), () => { const c = document.createElement('canvas'), z = Math.ceil(u * 2.7); c.width = c.height = z; const g = c.getContext('2d'); g.translate(z / 2, z * .7); g.scale(u, u); Art.tower(g, f, k, l, col); return u > 11 ? Art.relief(c, u > 20 ? 2 : 1) : c; });
   const beast = (k, u, i) => keep(['c', k, u, i].join(), () => { const c = document.createElement('canvas'), z = Math.ceil(u * 2.6 * Math.max(1, Art.SIZE[k] * .8)); c.width = c.height = z; const g = c.getContext('2d'); g.translate(z / 2, z * .6); g.scale(u, u); Art.creep(g, k, i / 6 * 2.094); return u > 11 ? Art.relief(c, 1) : c; });
   // The shortest way from the gate to the way out, around the towers.
   function way(h, walls) {
-    const W = h.W, open = new Set(); for (const s of h.slots) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) open.add((s.y + y) * W + s.x + x); for (const [x, y] of [...h.doors, h.exit, ...h.spawns.map(s => [s.x, s.y])]) open.add(y * W + x); for (const [x, y] of walls) open.delete(y * W + x);
+    const W = h.W, open = new Set(); for (const s of h.slots) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) open.add((s.y + y) * W + s.x + x); for (const [x, y] of [...h.doors, h.exit, ...h.spawns.map(s => [s.x, s.y])]) open.add(y * W + x); for (const [x, y] of walls) open.delete(y * W + x); (h.ground || []).forEach((rows, i) => rows && rows.forEach((r, y) => [...r].forEach((q, x) => { if (q === '#' || q === '=') open.delete((h.slots[i].y + y) * W + h.slots[i].x + x); })));
     const at = h.spawns[0].y * W + h.spawns[0].x, end = h.exit[1] * W + h.exit[0], from = new Map([[at, -1]]), q = [at]; for (const n of q) { if (n === end) break; for (const m of [n - W, n + W, n % W ? n - 1 : -1, n % W < W - 1 ? n + 1 : -1]) if (open.has(m) && !from.has(m)) { from.set(m, n); q.push(m); } }
     if (!from.has(end)) return [[h.spawns[0].x, h.spawns[0].y], h.exit]; const out = []; for (let n = end; n >= 0; n = from.get(n)) out.unshift([n % W, Math.floor(n / W)]); return out;
   }
   // One old hold as the player left it. t: its towers, own: whether they are the player's.
-  function old(i, r, fac) { const z = r.maze?.[i] || r.ruin?.[i], h = Holds.LIST[i], t = z ? Holds.towers(z) : Holds.plain(i).map(([x, y]) => [x, y, 0, 1]); return { i, h, own: !!z, fell: !r.won[i], f: z ? z.f : fac || 0, t: t.sort((a, b) => a[1] - b[1]), way: way(h, t) }; }
+  function old(i, r, fac) { const z = r.maze?.[i] || r.ruin?.[i], h = Holds.geo(i, z), t = z ? Holds.towers(z) : Holds.plain(i).map(([x, y]) => [x, y, 0, 1]); return { i, h, own: !!z, fell: !r.won[i], f: z ? z.f : fac || 0, t: t.sort((a, b) => a[1] - b[1]), way: way(h, t) }; }
   // A terrace cut into the slope, seen from the front and above, with every tower on it. u: pixels a tile.
   const X = (o, u, x) => (x + .5) * u, Y = (o, u, y) => ((y + .5) * FLAT + 1.5) * u, wide = h => h.W, tall = h => h.H * FLAT + 2.7;
   function plate(o, u) {
     const h = o.h, c = document.createElement('canvas'); c.width = Math.ceil(wide(h) * u); c.height = Math.ceil(tall(h) * u); const g = c.getContext('2d'), R = (x, y, w, d, col, dy = 0) => { g.fillStyle = col; g.fillRect(x * u, ((y) * FLAT + 1.5) * u + dy * u, w * u, d * FLAT * u); };
     g.fillStyle = '#2b3f4c'; g.fillRect(0, 1.5 * u + h.H * FLAT * u, h.W * u, u); g.fillStyle = '#3d5564'; for (let x = 0; x < h.W; x += 1.6) g.fillRect((x + .1) * u, (1.62 + h.H * FLAT) * u, 1.4 * u, .36 * u); g.fillStyle = '#334a58'; for (let x = -.8; x < h.W; x += 1.6) g.fillRect(Math.max(0, x + .1) * u, (2.05 + h.H * FLAT) * u, 1.4 * u, .4 * u);
     R(0, 0, h.W, h.H, '#8ba7b3'); for (const s of h.slots) { R(s.x - .2, s.y - .2, s.w + .4, s.h + .4, '#5f7c8a'); R(s.x, s.y, s.w, s.h, '#dbe6ea'); for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) if ((x + y) % 2) R(s.x + x, s.y + y, 1, 1, '#d1dfe5'); }
-    for (const [x, y] of h.doors) R(x, y, 1, 1, '#dbe6ea'); for (const s of h.spawns) R(s.x, s.y, 1, 1, '#4a2a2a'); R(h.exit[0], h.exit[1], 1, 1, '#8a3a2c'); R(0, h.H - .25, h.W, .35, '#f4f8fa');
+    Ground.small(h, R); for (const [x, y] of h.doors) R(x, y, 1, 1, '#dbe6ea'); for (const s of h.spawns) R(s.x, s.y, 1, 1, '#4a2a2a'); R(h.exit[0], h.exit[1], 1, 1, '#8a3a2c'); R(0, h.H - .25, h.W, .35, '#f4f8fa');
     if (o.fell) g.globalAlpha = .4; for (const [x, y, k, l] of o.t) { const im = tower(o.f, k, l, u, h.col); g.drawImage(im, X(o, u, x) - im.width / 2, Y(o, u, y) - im.height * .7); } return c;
   }
   // The old hold with n of kind k walking through it, a: how far the first one is. Returns nothing; draws on g at 0, 0.
