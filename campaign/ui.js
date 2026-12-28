@@ -6,7 +6,7 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: false }); opt.v = 8; opt.rules = {}; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'c1'; opt.slot = 0; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 35; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 37.2; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
   const NEWS = '';
@@ -83,11 +83,11 @@ ui: {
   function zoomAt(f, px, py) { const x = (px - ox) / c, y = (py - oy) / c, z = Math.max(fit, Math.min(64 * dpr, c * f)); cam.z = z; cam.x = x - (px - cv.width / 2) / z; cam.y = y - (py - cv.height / 2) / z; camera(); }
   function sprite(f, k, lv, o, part = 0, fi = -1) {
     const id = f + '/' + k + '/' + lv + '/' + tint(o) + '/' + part + '/' + fi; if (sprites[id]) return sprites[id];
-    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, tint(o), part); Art.relief(s); if (fi >= 0) Art.dye(s, Art.tone(FACTIONS[f].towers[k].fin[fi]), .62, part === 2 ? z : z * .7 + c * .06); return sprites[id] = s; // a final form is dyed in its own colour; the foot keeps the owner's
+    const s = document.createElement('canvas'), z = Math.ceil(c * 2.7); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .7); q.scale(c, c); Art.tower(q, f, k, lv, tint(o), part); Art.relief(s, 2); if (fi >= 0) Art.dye(s, Art.tone(FACTIONS[f].towers[k].fin[fi]), .62, part === 2 ? z : z * .7 + c * .06); return sprites[id] = s; // a final form is dyed in its own colour; the foot keeps the owner's
   }
 
   // Creeps are drawn once per step of their walk and kept, which leaves time for the shading. A cycle is 24 pictures.
-  function walker(k, t) { const i = Math.floor(mod(t / 2.094) * 24), id = 'c' + k + '/' + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'), z = Math.ceil(c * 2.4 * Math.max(1, Art.SIZE[k] * .8)); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .6); q.scale(c * .82, c * .82); Art.creep(q, k, i / 24 * 2.094); return sprites[id] = Art.relief(s); }
+  function walker(k, t) { const i = Math.floor(mod(t / 2.094) * 24), id = 'c' + k + '/' + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'), z = Math.ceil(c * 2.4 * Math.max(1, Art.SIZE[k] * .8)); s.width = s.height = z; const q = s.getContext('2d'); q.translate(z / 2, z * .6); q.scale(c * .82, c * .82); Art.creep(q, k, i / 24 * 2.094); return sprites[id] = Art.relief(s, 2); }
 
   // A base has eight pictures, for its fire and flags.
   function manor(lv, own) { const i = calm ? 0 : Math.floor(mod(clock * .64) * 8), id = 'b' + lv + own + i; if (sprites[id]) return sprites[id]; const s = document.createElement('canvas'); s.width = Math.ceil(c * 4); s.height = Math.ceil(c * 5); const q = s.getContext('2d'); q.translate(s.width / 2, s.height * .74); q.scale(c * 1.1, c * 1.1); Art.hall(q, lv, own, i / 8 * Math.PI / 2); return sprites[id] = Art.relief(s); }

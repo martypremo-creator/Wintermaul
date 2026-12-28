@@ -1,7 +1,7 @@
 // The campaign around the holds: the pass with its six fires, the seat on the sled, and what is kept between holds.
 const Camp = (() => {
   const $ = i => document.getElementById(i), { LIST, PEOPLE, part, bonus } = Holds, F = Sim.FACTIONS, C = Sim.CREEPS, KEY = 'rimewall.lastfire.run';
-  const fresh = () => ({ won: {}, seat: [], maze: {}, ruin: {}, tries: [], fac: 0, diff: 'normal', at: 0 });
+  const fresh = () => ({ won: {}, seat: [], maze: {}, ruin: {}, seen: [], word: [], tries: [], fac: 0, diff: 'normal', at: 0 });
   let run = fresh(); try { run = { ...run, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { } if (!F[run.fac]) run.fac = 0; if (!Sim.DIFF[run.diff]) run.diff = 'normal';
   // On the game's site there is a way back to it. Anywhere else, a link takes the progress along to the site, in the address.
   // What comes in that way is rebuilt number by number, because an address can hold anything.
@@ -10,7 +10,7 @@ const Camp = (() => {
   try {
     const m = /^#run-([\w-]+)$/.exec(location.hash); if (m) {
       const q = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))), r = fresh(); r.fac = int(q.fac, 4) ?? 0; r.at = int(q.at, LIST.length - 1) ?? 0; if (['easy', 'normal', 'hard'].includes(q.diff)) r.diff = q.diff;
-      LIST.forEach((h, i) => { const w = q.won && q.won[i], s = q.seat && int(q.seat[i], 1), n = w && int(w.lives, 99); if (n != null) { r.won[i] = { lives: n, got: {}, diff: ['easy', 'normal', 'hard'].includes(w.diff) ? w.diff : 'normal' }; C.forEach((c, k) => { const g = w.got && int(w.got[k], 99); if (g) r.won[i].got[k] = g; }); if (s != null) r.seat[i] = s; }
+      LIST.forEach((h, i) => { const w = q.won && q.won[i], s = q.seat && int(q.seat[i], 1), n = w && int(w.lives, 99); if (n != null) { r.won[i] = { lives: n, got: {}, diff: ['easy', 'normal', 'hard'].includes(w.diff) ? w.diff : 'normal' }; C.forEach((c, k) => { const g = w.got && int(w.got[k], 99); if (g) r.won[i].got[k] = g; }); if (s != null) r.seat[i] = s; } const sn = q.seen && int(q.seen[i], 7), wd = q.word && int(q.word[i], 1); if (sn) r.seen[i] = sn; if (wd != null) r.word[i] = wd;
         for (const k of ['maze', 'ruin']) { const z = q[k] && q[k][i]; if (z && int(z.f, 4) != null && int(z.w, 999) != null && typeof z.t === 'string' && z.t.length < 2400 && /^([0-9a-z]{2}[0-4][1-6])*$/.test(z.t)) r[k][i] = { f: z.f, t: z.t, w: z.w }; } });
       if (q.skip) r.skip = 1;
       if (Object.keys(r.won).length >= Object.keys(run.won).length) { run = r; localStorage.setItem(KEY, JSON.stringify(run)); } history.replaceState(null, '', location.pathname);
@@ -42,23 +42,35 @@ const Camp = (() => {
       ${two ? '' : [[196, 772, .8], [244, 790, .95], [372, 788, .95], [424, 768, .8], [310, 794, 1.25]].map(([x, y, z]) => house(x, y, z, '#ffc861')).join('') + '<text x="310" y="738" class="town">The town</text>'}${holds}${snow}</svg>`;
   }
 
+  // ---- the story around a hold ----
+  // run.seen[i]: 1 the scene before it, 2 the scene after it, 4 the one at the sled. run.word[i]: what Joren told whoever stayed.
+  const saw = (i, b) => !!((run.seen[i] || 0) & b), mark = (i, b) => { run.seen[i] = (run.seen[i] || 0) | b; keep(); };
+  // Who sits on the sled and who stands in the trees when hold i begins (or, with one more, when it is over and the choice is made).
+  const with_ = (i, more = 0) => { const v = Story.view(run), n = i > 5 ? 0 : i + more; return { hold: i, on: v.on.slice(0, n).filter(Boolean), off: v.off.slice(0, n).filter(Boolean) }; };
+  const before = (i, then) => Scene.play(Story.lines(run, i, 'before'), with_(i), () => { mark(i, 1); then(); });
+  const after = (i, then) => Scene.play(Story.lines(run, i, 'after'), with_(i), () => { mark(i, 2); then(); });
+  const farewell = (i, then) => i > 4 ? then() : Scene.play(Story.farewell(run, i), { ...with_(i, 1), pick: v => { run.word[i] = v; keep(); } }, () => { mark(i, 4); then(); });
+  const tell = (i, then) => before(i, () => run.won[i] ? after(i, () => run.seat[i] != null && i < 5 ? farewell(i, then) : then()) : then());
+  // What happened in holds that were won before anyone in them had anything to say, one after the other.
+  const missed = () => LIST.map((h, i) => i).filter(i => part(i) === part(sel) && run.won[i] && !saw(i, 1));
+  function catchUp(then) { const i = missed()[0]; if (i == null) return then(); tell(i, () => catchUp(then)); }
+
   // ---- screens ----
   let sel = null, mode = '';
   const facs = () => `<div class="facs">${F.map((f, i) => `<button data-fac="${i}" class="${run.fac === i ? 'on' : ''}" title="${f.blurb}"><canvas width="96" height="96" data-ic="${i}"></canvas><b>${f.name}</b></button>`).join('')}</div><p class="note">${F[run.fac].blurb}</p>`;
   function paint(box) {
     box.querySelectorAll('[data-ic]').forEach(e => Art.icon(e, q => Art.tower(q, +e.dataset.ic, 4, 3)));
     box.querySelectorAll('[data-cr]').forEach(e => { const k = +e.dataset.cr; Art.icon(e, q => { q.translate(0, -.08); Art.creep(q, k, 0); }, 1.45 / Art.SIZE[k] * (k ? 1 : 1.25)); });
-    box.querySelectorAll('[data-who]').forEach(e => { const [i, s] = e.dataset.who.split(',').map(Number), p = PEOPLE[i][s], g = e.getContext('2d'); if (!('job' in p)) return; g.translate(110, 176); g.scale(150, 150); Crew.show(g, [0, 3, 2, 1, 4][i], p.job, 'idle', 0, LIST[i].col, 150); });
   }
   let asked = 0; function show() {
     if (!asked++) setTimeout(recall, 300);
     const e = $('camp'); e.hidden = false; $('verse').className = ''; if (sel == null || !opened(sel)) sel = opened(run.at) ? run.at : front(part(run.at || 0)); if (mode === 'end') return;
     // Someone still has to be picked: the choice comes back every time until it is made, also after a reload.
-    const due = PEOPLE.findIndex((p, i) => p && part(i) === part(sel) && run.won[i] && run.seat[i] == null); if (due >= 0 && !(Camp.kept && Camp.kept())) { sel = due; seat(due); return; }
+    const due = PEOPLE.findIndex((p, i) => p && part(i) === part(sel) && run.won[i] && run.seat[i] == null); if (due >= 0 && !(Camp.kept && Camp.kept())) { sel = due; if (!Scene.on) { if (saw(due, 2)) seat(due); else { e.innerHTML = ''; after(due, () => seat(due)); } } return; }
     mode = ''; const h = LIST[sel], two = part(sel), w = two ? [] : waiting(), held = run.won[sel], again = held && sel !== LAST[two], ready = opened(sel + 1) && again, kinds = [...new Set(h.waves.map(v => v[0]))];
     e.innerHTML = `<div class="pass">${pass(sel)}</div><div class="page">
       <h1>${two ? 'The Thorn Gates' : 'The Last Fire'}</h1>${two ? '<p class="note">Part two. This is Captain Wren’s story, and the Warden is coming south.</p>' : !Object.keys(run.won).length ? '<p class="note">Six holds, one road down to the last warm town. You are alone, and you hold each one until morning.</p>' : ''}
-      <h2 style="--h:${h.col}">${h.name}</h2><p class="tale">${held ? h.won : h.tale}</p><p class="job">${h.job}</p>
+      <h2 style="--h:${h.col}">${h.name}</h2>${missed().length ? `<div class="go up"><button class="prime" data-go="catch">The story so far</button><span class="note">What was said in the ${missed().length > 1 ? missed().length + ' holds' : 'hold'} you already won. About ${Math.max(1, Math.round(missed().length * .9))} min.</span></div>` : ''}<p class="job">${h.job}</p>
       <div class="come">${kinds.map(k => `<figure title="${C[k].d}"><canvas width="88" height="88" data-cr="${k}"></canvas><figcaption>${(k === 9 && h.boss || C[k].n).replace(/^The /, '')}</figcaption></figure>`).join('')}</div>
       <p class="facts"><b>${h.waves.length}</b> levels, <b>${(h.lives || 20) + (bonus(run, sel).lives || 0)}</b> lives. ${two ? '' : sel < 5 ? 'Whatever gets past you here comes back at Gray Hold.' : `${w.length ? `You let through ${list(w.map(([k, n]) => one(n, k)))}. They are here.` : 'Nothing got past you on the way down. Only the people you left are here.'}`}</p>
       ${old(sel)}
@@ -66,6 +78,7 @@ const Camp = (() => {
       <div class="go">${Camp.kept && Camp.kept() ? '<button class="prime" data-go="resume">Go back to the hold in progress</button>' : ''}<button class="${Camp.kept && Camp.kept() ? '' : 'prime'}" data-go="play">${again ? `Defend ${h.name.replace(/^The /, 'the ')} again` : `Defend ${h.name.replace(/^The /, 'the ')}`}</button>${ready ? `<button data-go="next">Go on to ${LIST[sel + 1].name.replace(/^The /, 'the ')}</button>` : again && PEOPLE[sel] && run.seat[sel] == null ? `<button data-go="seat" data-i="${sel}">${two ? 'Choose what she keeps' : 'Go to the sled'}</button>` : ''}${run.won[LAST[two]] ? '<button data-go="end">Read the ending</button>' : ''}</div>
       ${chosen(two).length ? `<h3>${two ? 'What she still remembers' : 'On the sled'}</h3><ul>${chosen(two).map(p => `<li><b>${p.n}.</b> ${p.d}</li>`).join('')}</ul>` : ''}${w.length && sel < 5 ? `<h3>Waiting at Gray Hold</h3><p>${list(w.map(([k, n]) => one(n, k)))}</p>` : ''}
       <button class="quiet" data-go="part">${two ? 'Part one: The Last Fire' : opened(6) ? 'Part two: The Thorn Gates' : 'Skip to part two (it tells you how part one ends)'}</button>
+      ${saw(sel, 1) ? `<button class="quiet" data-go="tell">Hear the story of ${h.name.replace(/^The /, 'the ')} again</button>` : ''}
       ${home ? '<a class="quiet" href="../">Back to Rimewall</a>' : Object.keys(run.won).length ? `<a class="quiet" href="${carry()}">Carry on with this progress on the Rimewall site</a>` : ''}
       ${Object.keys(run.won).length ? '<button class="quiet" data-go="wipe">Start the campaign over</button>' : ''}</div>`; paint(e); bind(e);
   }
@@ -81,30 +94,30 @@ const Camp = (() => {
   // After a hold: two people, one seat.
   function seat(i) {
     mode = 'seat'; const two = part(i), e = $('camp'); e.hidden = false; $('end').hidden = true;
-    e.innerHTML = `<div class="pass dim">${pass(i)}</div><div class="page wide"><h1>${two ? 'One thing she keeps' : 'One seat on the sled'}</h1><p class="tale">${two ? 'The King is going through her memory like a man clearing a house. She can hold on to one of these. He has the other.' : i ? 'The road goes down tonight, and there is room for one more.' : 'The road goes down tonight. There is room on the sled for one more, and whoever stays, stays here.'}</p><div class="two">${PEOPLE[i].map((p, s) => `<button data-seat="${i},${s}">${two ? '' : `<canvas width="220" height="220" data-who="${i},${s}"></canvas>`}<b>${p.n}</b><span>${p.t}</span><strong>${p.d}</strong></button>`).join('')}</div></div>`; paint(e); bind(e);
+    e.innerHTML = `<div class="pass dim">${pass(i)}</div><div class="page wide"><h1>${two ? 'One thing she keeps' : 'One seat on the sled'}</h1><p class="tale">${two ? 'The King is going through her memory like a man clearing a house. She can hold on to one of these. He has the other.' : i ? 'The road goes down tonight, and there is room for one more.' : 'The road goes down tonight. There is room on the sled for one more, and whoever stays, stays here.'}</p><div class="two">${PEOPLE[i].map((p, s) => `<button data-seat="${i},${s}">${two ? '' : Story.face(p.id)}<b>${p.n}</b><span>${two ? p.t : '“' + Story.TALK[p.id].ask + '”'}</span><strong>${p.d}</strong></button>`).join('')}</div></div>`; paint(e); bind(e);
   }
   function ending(two) {
     mode = 'end'; if (two) {
       const e = $('camp'); e.hidden = false; $('end').hidden = true;
       e.innerHTML = `<div class="pass">${pass(9)}</div><div class="page"><h1>The dark holds</h1><p class="tale">${LIST[9].won}</p><h3>What she still remembers</h3><ul>${chosen(1).map(p => `<li><b>${p.n}</b></li>`).join('')}</ul><h3>Buried properly, under their own names</h3><ul>${Holds.saved(run).map(n => `<li>${n}</li>`).join('')}<li>The Warden of Gray Hold</li></ul><p class="facts">The Warden’s Door fell with <b>${run.won[9]?.lives ?? 0}</b> lives left, on ${Sim.DIFF[run.won[9]?.diff || run.diff].name}.</p><div class="go"><button class="prime" data-go="map">Back to the wood</button></div></div>`; paint(e); bind(e); return;
     } const e = $('camp'); e.hidden = false; $('end').hidden = true; const w = waiting().reduce((a, [, n]) => a + n, 0);
-    e.innerHTML = `<div class="pass">${pass(5)}</div><div class="page"><h1>The Last Fire</h1><p class="tale">${LIST[5].won}</p><p class="tale">In the gateway the King’s crown is lying on the snow. It is warm to the touch, and when you pick it up it already fits.</p><h3>By the fire</h3><ul>${chosen(0).map(p => `<li><b>${p.n}</b></li>`).join('')}</ul><h3>Seen for the last time at Gray Hold</h3><ul>${[...chosen(0, 1).map(p => p.n), 'Hanne, who kept the upper yard'].map(n => `<li>${n}</li>`).join('')}</ul><p class="facts">${w ? `<b>${w}</b> creeps got past you on the way down.` : 'Nothing got past you on the way down.'} Gray Hold stood with <b>${run.won[5]?.lives ?? 0}</b> lives left, on ${Sim.DIFF[run.won[5]?.diff || run.diff].name}.</p><div class="go"><button class="prime" data-go="part">Part two: The Thorn Gates</button><button data-go="map">Back to the pass</button></div></div>`; paint(e); bind(e);
+    e.innerHTML = `<div class="pass">${pass(5)}</div><div class="page"><h1>The Last Fire</h1><p class="tale">${LIST[5].won}</p><p class="tale">Joren Hale puts on the King’s crown and goes back up the pass, for everyone he left there.</p><h3>By the fire</h3><ul>${chosen(0).map(p => `<li><b>${p.n}</b></li>`).join('')}</ul><h3>Seen for the last time at Gray Hold</h3><ul>${[...chosen(0, 1).map(p => p.n), 'Hanne, who kept the upper yard'].map(n => `<li>${n}</li>`).join('')}</ul><p class="facts">${w ? `<b>${w}</b> creeps got past you on the way down.` : 'Nothing got past you on the way down.'} Gray Hold stood with <b>${run.won[5]?.lives ?? 0}</b> lives left, on ${Sim.DIFF[run.won[5]?.diff || run.diff].name}.</p><div class="go"><button class="prime" data-go="part">Part two: The Thorn Gates</button><button data-go="map">Back to the pass</button></div></div>`; paint(e); bind(e);
   }
   // The page after a hold, over the map it was fought on.
   function result(S, report, time) {
     const i = LIST.findIndex(h => h.id === S.map), h = LIST[i], won = S.over.win, two = part(i); let better = false;
     if (won) { const old = run.won[i]; better = !old || S.lives >= old.lives; if (better) run.won[i] = { lives: S.lives, got: S.got, diff: S.diff }; if (better || !run.maze[i]) run.maze[i] = Holds.layout(S); delete run.ruin[i]; } else run.ruin[i] = Holds.layout(S); keep();
     const past = Object.entries(S.got).map(([k, n]) => one(n, +k));
-    return `<div class="card"><h2 class="big">${won ? `${h.name} stands` : `${h.name} fell`}</h2><p class="lede">${won ? h.won : two ? 'The snow comes up to her knees, and then to her hands. He says her name, and she has to begin again.' : i === 5 ? 'They walk past you without looking, down toward the lights.' : 'The door comes in. The sled is already moving, and somebody on it is calling your name.'}</p><p class="tr">${won ? `All ${Sim.len(S)} levels, ${S.lives} lives left, ${time}.` : `Level ${S.level} of ${Sim.len(S)}, after ${time}.`}</p>${won && i < 5 ? `<p><b>${past.length ? `Past you, and waiting at Gray Hold: ${list(past)}.` : 'Nothing got past you. Nothing from here will be waiting at Gray Hold.'}</b>${better ? '' : ' Your earlier, better hold still counts.'}</p><p>Your maze stays standing: ${run.maze[i].w} tiles to walk. What comes back through it will be ${Math.round(Holds.worn(run, i) * 100)}% weaker at Gray Hold.</p>` : won ? '' : '<p>The footings of what you built stay in the ground. Next time, building on them costs a quarter less.</p>'}${report}<div class="go">${won ? `<button class="prime" data-go="${i === LAST[two] ? 'end' : 'seat'}" data-i="${i}">${i === 5 ? 'Go down to the town' : i === 9 ? 'Go up the stair' : run.seat[i] == null && !two ? 'Go to the sled' : 'Go on'}</button><button data-go="retry" data-i="${i}">Hold it again</button>` : `<button class="prime" data-go="retry" data-i="${i}">Try again</button><button data-go="map">Leave</button>`}<button data-go="look">Look at the map</button></div></div>`;
+    return `<div class="card"><h2 class="big">${won ? `${h.name} stands` : `${h.name} fell`}</h2><p class="lede">${won ? '' : two ? 'The snow comes up to her knees, and then to her hands. He says her name, and she has to begin again.' : i === 5 ? 'They walk past you without looking, down toward the lights.' : 'The door comes in. The sled is already moving, and somebody on it is calling your name.'}</p><p class="tr">${won ? `All ${Sim.len(S)} levels, ${S.lives} lives left, ${time}.` : `Level ${S.level} of ${Sim.len(S)}, after ${time}.`}</p>${won && i < 5 ? `<p><b>${past.length ? `Past you, and waiting at Gray Hold: ${list(past)}.` : 'Nothing got past you. Nothing from here will be waiting at Gray Hold.'}</b>${better ? '' : ' Your earlier, better hold still counts.'}</p><p>Your maze stays standing: ${run.maze[i].w} tiles to walk. What comes back through it will be ${Math.round(Holds.worn(run, i) * 100)}% weaker at Gray Hold.</p>` : won ? '' : '<p>The footings of what you built stay in the ground. Next time, building on them costs a quarter less.</p>'}${report}<div class="go">${won ? `<button class="prime" data-go="${i === LAST[two] ? 'end' : 'seat'}" data-i="${i}">Go on</button><button data-go="retry" data-i="${i}">Hold it again</button>` : `<button class="prime" data-go="retry" data-i="${i}">Try again</button><button data-go="map">Leave</button>`}<button data-go="look">Look at the map</button></div></div>`;
   }
-  const play = i => { run.at = i; keep(); mode = ''; Camp.play(Holds.setup(run, i, run.fac, run.diff)); };
+  const start = i => { mode = ''; Scene.hush(); Camp.play(Holds.setup(run, i, run.fac, run.diff)); }, play = i => { run.at = i; keep(); if (saw(i, 1)) start(i); else before(i, () => start(i)); };
   let sure = 0; function bind(box) {
     if (box.dataset.on) return; box.dataset.on = 1; box.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.hold')) { e.preventDefault(); e.target.closest('.hold').dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
     box.addEventListener('click', e => { const b = e.target.closest('[data-h],[data-fac],[data-d],[data-seat],[data-go]'); if (!b) return; const d = b.dataset;
       if (d.h) { if (mode || !opened(+d.h)) return; sel = +d.h; run.at = sel; keep(); show(); } else if (d.go === 'part') { if (mode === 'end') Camp.menu(); mode = ''; const to = part(sel) ? 0 : 1; if (to) run.skip = 1; sel = run.at = front(to); keep(); show(); $('camp').scrollTop = 0; } else if (d.fac) { run.fac = +d.fac; keep(); show(); } else if (d.d) { run.diff = d.d; keep(); show(); }
-      else if (d.seat) { const [i, s] = d.seat.split(',').map(Number); run.seat[i] = s; sel = run.at = i + 1; keep(); mode = ''; show(); $('camp').scrollTop = 0; }
-      else if (d.go === 'play') play(sel); else if (d.go === 'retry') play(+d.i); else if (d.go === 'resume') { mode = ''; Camp.resume(); } else if (d.go === 'next') { sel = run.at = sel + 1; keep(); show(); }
-      else if (d.go === 'seat') { const i = +d.i; mode = ''; Camp.menu(); if (run.seat[i] == null) seat(i); else { sel = run.at = i + 1; keep(); show(); } } else if (d.go === 'end') { const p = part(d.i ? +d.i : sel); Camp.menu(); sel = run.at = LAST[p]; keep(); ending(p); } else if (d.go === 'map') { mode = ''; Camp.menu(); } else if (d.go === 'look') Camp.map();
+      else if (d.seat) { const [i, s] = d.seat.split(',').map(Number); run.seat[i] = s; keep(); farewell(i, () => { sel = run.at = i + 1; keep(); mode = ''; show(); $('camp').scrollTop = 0; }); }
+      else if (d.go === 'catch') catchUp(show); else if (d.go === 'tell') tell(sel, show); else if (d.go === 'play') play(sel); else if (d.go === 'retry') play(+d.i); else if (d.go === 'resume') { mode = ''; Camp.resume(); } else if (d.go === 'next') { sel = run.at = sel + 1; keep(); show(); }
+      else if (d.go === 'seat') { const i = +d.i; const on = () => { mode = ''; Camp.menu(); if (run.seat[i] == null) seat(i); else { sel = run.at = i + 1; keep(); show(); } }; if (saw(i, 2)) on(); else after(i, on); } else if (d.go === 'end') { const p = part(d.i ? +d.i : sel), on = () => { Camp.menu(); sel = run.at = LAST[p]; keep(); ending(p); }; if (d.i == null || saw(LAST[p], 2)) on(); else after(LAST[p], on); } else if (d.go === 'map') { mode = ''; Camp.menu(); } else if (d.go === 'look') Camp.map();
       else if (d.go === 'wipe') { if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = 'Press again to lose all progress'; return; } sure = 0; run = { ...fresh(), fac: run.fac, diff: run.diff }; keep(); Camp.drop(); sel = 0; mode = ''; show(); } });
   }
 
@@ -123,9 +136,12 @@ const Camp = (() => {
 
   // ---- during a hold ----
   let t; const verse = (m, ms = 7500) => { const e = $('verse'); e.textContent = m; e.className = 'on'; clearTimeout(t); t = setTimeout(() => { e.className = ''; }, ms); };
-  function level(S) { const h = LIST.find(h => h.id === S.map); const v = h && h.verse.find(v => v[0] === S.level); if (v) setTimeout(() => verse(v[1], v[1].length > 110 ? 10000 : 7500), 2300); }
+  // Someone says something when a level starts, when the first creep gets past, and when the lives run low.
+  let now = null, lives = 0, told = {}; setInterval(() => { if (!now) return; if (now.over || !$('camp').hidden) { now = null; return; } const i = LIST.findIndex(h => h.id === now.map), h = Story.HOLDS[i]; if (now.lives < lives && !told.leak) { told.leak = 1; Scene.bark(...h.leak, i); } if (now.lives <= 6 && !told.low) { told.low = 1; Scene.bark(...h.low, i); } lives = now.lives; }, 400);
+  function level(S) { const n = LIST.findIndex(h => h.id === S.map); if (now !== S) { now = S; lives = S.lives; told = {}; } const hasVerse = LIST[n].verse.some(v => v[0] === S.level); for (const [l, id, words, dead] of Story.barks(run, n)) if (l === S.level) setTimeout(() => { if (now === S && !S.over) Scene.bark(id, words, n, dead || 0); }, hasVerse ? 9000 : 3000);
+    const h = LIST.find(h => h.id === S.map); const v = h && h.verse.find(v => v[0] === S.level); if (v) setTimeout(() => verse(v[1], v[1].length > 110 ? 10000 : 7500), 2300); }
   const also = w => { const n = (w.more || []).reduce((a, q) => a + q.n, 0), who = (w.more || []).filter(q => q.who).map(q => q.who); return !n ? '' : `<b class="more">+ ${who.length ? list(who) : n + ' returned'}</b>`; };
   const come = w => { const back = (w.more || []).filter(q => !q.who).map(q => one(q.n, q.k)), who = (w.more || []).filter(q => q.who).map(q => q.who); return (back.length ? `<em class="more">With ${list(back)} that got past you</em>` : '') + (who.length ? `<em class="more">${list(who)} ${who.length > 1 ? 'have' : 'has'} come ${part(LIST.findIndex(h => h.id === Sim.map)) ? 'with the Warden' : 'down after you'}</em>` : ''); };
-  const hide = () => { $('camp').hidden = true; $('verse').className = ''; mode = ''; };
+  const hide = () => { Scene.hush(); $('camp').hidden = true; $('verse').className = ''; mode = ''; };
   return { show, hide, level, also, come, done: result, bind };
 })();
