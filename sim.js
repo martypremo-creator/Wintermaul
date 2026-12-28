@@ -91,7 +91,7 @@ const Sim = (() => {
       // a front sees its gate first, a back what the front let through, and Gray has a job of its own. They stand in Gray's two doorways, so
       // what they send takes the same way through Gray as what the sides let through, and one maze there serves both. They send no fliers:
       // anti-air in Gray would otherwise see more fliers than anti-air anywhere else.
-      name: 'Two sides', d: 'Made for two, with no computers. Each of you holds one side, two areas deep: the front has the big gate and pays full gold for a kill, the back catches what the front lets through and pays a quarter less. Both sides run together into Gray, where you both build and where two more gates open at level 7. Fliers and bosses only come from the top.',
+      name: 'Last Stand', d: 'Made for two, with no computers. Each of you holds one side, two areas deep: the front has the big gate and pays full gold for a kill, the back catches what the front lets through and pays a quarter less. Both sides run together into Gray, where you both build and where two more gates open at level 7. Fliers and bosses only come from the top.',
       W: 45, H: 39, exit: [22, 38], hp: 900, soft: .5, late: .2, packs: 1, start: 260, fade: .25, aid: 1.75, home: [8, 8, 0, 0], prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left side, front and back. Gray is for both of you, with gates of its own from level 7.', 'The right side, front and back. Gray is for both of you, with gates of its own from level 7.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left side, front. Holds the big gate, and a kill here pays in full.', x: 1, y: 1, w: 17, h: 11 }, { n: 'Teal', col: '#1fb5a3', d: 'Right side, front. Holds the big gate, and a kill here pays in full.', x: 27, y: 1, w: 17, h: 11 },
@@ -101,7 +101,7 @@ const Sim = (() => {
       doors: [...span(12, 2, 4), ...span(12, 40, 42), ...span(24, 14, 16), ...span(24, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
     side: {
-      name: 'Side by side', d: 'For two, with no computers. Smaller and quicker than Two sides. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
+      name: 'Neighbors', d: 'For two, with no computers. Smaller and quicker than Last Stand. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
       W: 33, H: 31, exit: [16, 30], hp: 600, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you.', 'The right lane, two areas deep. The Crossing is for both of you.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
@@ -194,7 +194,7 @@ const Sim = (() => {
     grave: { n: 'Boss graves', d: 'Where a boss falls, its grave stays for the rest of the match. Towers within 2.5 tiles of a grave hit 25% harder.' },
     trick: { n: 'Boss tricks', d: 'Every boss has a trick. The Stone golem roars and stops the towers beside it for a moment, the Bone colossus breaks into three when it falls, the Rime troll heals unless it is poisoned, and the Winter King calls his guard three times.' },
     air: { n: 'Heavy fliers', d: 'On the maps for two, fliers have twice the health.' },
-    mate: { n: 'Stronger partner', d: 'Alone on Two sides, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours.' },
+    mate: { n: 'Stronger partner', d: 'Alone on Last Stand, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours.' },
     gate: { n: 'Gates for Gray', d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Gray’s side walls at level 4. They send a tenth of what a top gate sends at first and a third by level 30, on top of the normal waves. No fliers and no bosses come from them.' },
     odd: { n: 'Uneven computers', d: 'On Nine players the computers are drawn anew for every match: two earn less and have a bad habit, one earns more, and each one builds its own maze and has its own favorite tower and its own way with gold. Never Gray. Nothing on the map marks them.' },
     shell: { n: 'Shelled stragglers', d: 'On Nine players with 30 levels, the last creep from each gate is small and wears a shell of ice. Nothing can hurt it until it reaches Gray, where the shell breaks.' } };
