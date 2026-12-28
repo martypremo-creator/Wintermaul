@@ -37,5 +37,6 @@ const Scene = (() => {
     if (busy) { if (wait.length < 2) wait.push([id, words, hold, dead]); return; } busy = 1; const e = $('bark');
     e.innerHTML = `${face(id, Story.look(id, hold, dead))}<div><b>${CAST[id].n}</b><p></p></div>`; e.querySelector('p').textContent = words; e.className = 'on'; t = setTimeout(() => { e.className = ''; t = setTimeout(() => { busy = 0; const q = wait.shift(); if (q) bark(...q); }, 600); }, 3200 + words.length * 45);
   }
-  return { play, bark, hush, get on() { return !!go; } };
+  const quit = () => { if (!go) return; go = end = null; $('scene').hidden = true; $('scene').innerHTML = ''; };
+  return { play, quit, bark, hush, get on() { return !!go; } };
 })();
