@@ -36,7 +36,7 @@ const Above = (() => {
 
   // ---- beside the map ----
   function size() {
-    const n = holds.length, d = Math.min(devicePixelRatio || 1, 2), st = $('stage').getBoundingClientRect(), fit = Math.min(st.width / (Sim.W + 7), st.height / (Sim.H + 2.4)), side = (st.width - Sim.W * fit) / 2 - 20; box.innerHTML = ''; box.style.top = st.top + 8 + 'px';
+    const n = holds.length, d = Math.min(devicePixelRatio || 1, 2), st = $('stage').getBoundingClientRect(), fit = Math.min(st.width / (Sim.W + 7), st.height / (Sim.H + 3.9)), side = (st.width - Sim.W * fit) / 2 - 20; box.innerHTML = ''; box.style.top = st.top + 8 + 'px';
     for (const o of holds) {
       const h = o.h, big = large === o.i, u = big ? Math.min(innerWidth * .62 / wide(h), st.height * .86 / tall(h)) : Math.max(3, Math.min(Math.max(150, Math.min(370, side)) / wide(h), ((st.height - 16) / n - 22) / tall(h))), e = document.createElement('button'); e.title = big ? 'Click to close' : `${h.name}: click to look at it large`; e.className = big ? 'big' : ''; e.innerHTML = `<b style="--c:${h.col}">${h.name}<span></span></b><canvas></canvas>`; e.onclick = () => { large = big ? -1 : o.i; size(); }; box.append(e);
       o.say = e.querySelector('span'); o.cv = e.querySelector('canvas'); o.u = Math.max(3, Math.round(u * d)); o.base = plate(o, o.u); o.cv.width = o.base.width; o.cv.height = o.base.height; o.cv.style.width = o.cv.width / d + 'px'; o.el = e; o.told = '';

@@ -83,12 +83,20 @@ const Art = (() => {
     if (n > 1) line(g, n > 3 ? GOLD : l, .035, -w, .24, w, .24); if (n > 4) line(g, GOLD, .03, -w + .04, .42, w - .04, .42);
     disc(g, c, 0, .1 - h, w, .4); disc(g, '#ffffff66', 0, .1 - h, w, .4); disc(g, hue(f, k), 0, .108 - h, w * .84, .38); disc(g, m, 0, .118 - h, w * (.74 - n * .035), .38);
   }
+  // What every tower of a builder stands in, from level 1: stakes, ice, bones, roots or brass. w widens it for the big tower.
+  const COLLAR = [
+    (g, n, w) => { for (const x of [-.29, -.15, 0, .15, .29]) { const h = .1 + n * .012 + (x ? 0 : .03); poly(g, '#3a261b', x * w - .065, .13, x * w + .065, .13, x * w + .065, -h + .03, x * w, -h - .05, x * w - .065, -h + .03); poly(g, '#9a7650', x * w - .05, .12, x * w + .05, .12, x * w + .05, -h + .03, x * w, -h - .03, x * w - .05, -h + .03); poly(g, '#6b4c3d', x * w + .005, .12, x * w + .05, .12, x * w + .05, -h + .03, x * w + .005, -h - .025); } line(g, '#3b4247', .045, -.33 * w, .06, .33 * w, .06); for (const x of [-.22, 0, .22]) disc(g, '#c9d3d6', x * w, .06, .018); },
+    (g, n, w) => { for (const [x, l] of [[-.3, -.1], [-.16, -.04], [.16, .04], [.3, .1]]) { const h = .16 + n * .02 + Math.abs(l) * .4; poly(g, '#2f6f96', x * w - .07, .13, x * w + .07, .13, x * w + l, -h - .02); poly(g, '#9fdcf5', x * w - .055, .12, x * w + .055, .12, x * w + l, -h); poly(g, '#e9fbff', x * w - .055, .12, x * w - .01, .12, x * w + l, -h); } },
+    (g, n, w) => { for (const s of [-1, 1]) { for (const x of [.3, .2]) { line(g, '#3a3528', .075, s * x * w, .12, s * (x + .04) * w, -.02 - n * .01, s * (x - .07) * w, -.12 - n * .012); line(g, '#efe8d3', .045, s * x * w, .12, s * (x + .04) * w, -.02 - n * .01, s * (x - .07) * w, -.12 - n * .012); } disc(g, '#3a3528', s * .33 * w, .1, .075); disc(g, '#f4eedc', s * .33 * w, .1, .06); disc(g, INK, s * .33 * w - .02, .09, .014); disc(g, INK, s * .33 * w + .02, .09, .014); } },
+    (g, n, w) => { for (const s of [-1, 1]) { line(g, '#3d2a16', .085, s * .34 * w, .13, s * .3 * w, 0, s * .2 * w, -.06 - n * .01); line(g, '#7a5632', .055, s * .34 * w, .13, s * .3 * w, 0, s * .2 * w, -.06 - n * .01); for (const [x, y, r] of [[.33, -.02, .5], [.24, -.1, -.3], [.36, .08, 1]]) { g.save(); g.translate(s * x * w, y - n * .008); g.rotate(s * r); poly(g, '#2f5a1f', 0, -.1, .06, 0, 0, .1, -.06, 0); poly(g, '#7ec850', 0, -.085, .045, 0, 0, .085, -.045, 0); g.restore(); } } },
+    (g, n, w) => { poly(g, '#3b2a10', -.33 * w, .13, .33 * w, .13, .29 * w, -.01, -.29 * w, -.01); poly(g, '#c9a04a', -.31 * w, .12, .31 * w, .12, .275 * w, .005, -.275 * w, .005); poly(g, '#8f6a22', .04, .12, .31 * w, .12, .275 * w, .005, .04, .005); for (const x of [-.22, -.08, .08, .22]) disc(g, '#fff0c0', x * w, .065, .02); line(g, '#3b2a10', .085, .3 * w, .06, .4 * w, .06, .4 * w, -.1 - n * .01); line(g, '#b87333', .055, .3 * w, .06, .4 * w, .06, .4 * w, -.1 - n * .01); disc(g, '#ffffffb0', .4 * w, -.17 - n * .01, .05); },
+  ];
   const grow = (k, n) => k === 4 ? (1.02 + n * .095) * (n > 5 ? 1.14 : 1) : (1 + n * .07) * (n > 5 ? 1.09 : 1); // the weapon is what tells towers apart: big from level 1
   function tower(g, f, k, lv, own, part = 0) {
     if (part < 2) {
     // Light on the snow in the colour of the damage type: none at level 1, a wide pool at level 6.
     if (lv > 1) { const r = .42 + lv * .055, q = g.createRadialGradient(0, 0, .1, 0, 0, r); q.addColorStop(0, hue(f, k)); q.addColorStop(1, hue(f, k) + '00'); g.save(); g.translate(0, .3); g.scale(1, .55); g.globalAlpha = .25 + lv * .11; g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); }
-    base(g, f, k, lv, own); }
+    base(g, f, k, lv, own); g.save(); g.translate(0, -(lv - 1) * .02); COLLAR[f](g, lv, k === 4 ? 1.16 : 1); g.restore(); }
     if (part !== 1) { g.save(); g.translate(0, -(lv - 1) * .02); const s = grow(k, lv); g.scale(s, s); TOP[f][k](g, lv); g.restore(); }
     if (own && lv > 1 && part !== 2) { const gold = lv > 4; poly(g, gold ? '#5a3c00' : '#0b2220', -.13, .2, .13, .2, .13, .37, 0, .44, -.13, .37); poly(g, gold ? GOLD : lv > 2 ? '#e8eef0' : '#c98a55', -.105, .22, .105, .22, .105, .355, 0, .41, -.105, .355); g.fillStyle = '#12201f'; g.font = '800 .2px "Alegreya Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(0, .3); g.scale(.05, .05); g.font = '800 4px "Alegreya Sans",sans-serif'; g.fillText(lv, 0, .1); g.restore(); }
   }
@@ -391,14 +399,14 @@ const Art = (() => {
     // Bases stand in clearings, each with six trees below it for its woodcutters.
     const yard = (x, y) => M.BASES.some(b => b && Math.abs(x - b[0] - 1) < 2.4 && y > b[1] - 1.5 && y < b[1] + 7);
     const town = (x, y) => y >= M.H - .5 && Math.abs(x - ex) < 8.5 && y < ey + 6.2;
-    for (let y = -Math.floor(m); y < M.H + m - 1; y++) for (let x = -Math.floor(mx); x < M.W + mx; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2) && !town(x, y) && !yard(x, y)) {
+    for (let y = -Math.floor(m); y < M.H + m - 1; y++) for (let x = -Math.floor(mx); x < M.W + mx; x++) if (rock(x, y) && !busy.some(b => Math.abs(b[0] - x) < 2 && Math.abs(b[1] - y) < 2) && !town(x, y) && !yard(x, y) && !Gates.taken(M, x, y)) {
       const r = R(), p = at(x + (R() - .5) * .3, y + .28), out = x < 0 || y < 0 || x >= M.W || y >= M.H; if (out && (y < -1 || (x > M.W + m * .45 && Math.abs(y - M.H * .55) < m * .85))) continue;
       if (r < .1) rock_(g, p[0], p[1] - c * .1, c * .95); else if (r < (out ? .72 : .82)) pine(g, p[0], p[1], c * (.6 + R() * (out ? .6 : .28)));
     }
     for (const b of M.BASES) if (b) { const p = at(b[0] + 1, b[1] + 3.6); disc(g, '#dbe4e3', p[0], p[1], c * 1.5, 1.5); for (let j = 6; j--;) { const q = at(...tree(b, j)); pine(g, q[0], q[1], c * .8); } }
     TOWN.slice().sort((a, b) => a[1] - b[1]).forEach(t => { const p = at(ex + t[0], ey + t[1]); t === TOWN[0] ? church(g, p[0], p[1], c * t[2]) : house(g, p[0], p[1], c * t[2], t[3]); });
     { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .07; g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(noise(), 'repeat'); g.fillRect(0, 0, w, h); g.restore(); }
-    M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
+    Gates.clear(g, M, c); M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
   }
   // Turns a flat picture into a rounded one: light from the upper left, shade to the lower right, a grain, and a dark rim.
   let grain = null; function noise() { if (grain) return grain; grain = document.createElement('canvas'); grain.width = grain.height = 128; const q = grain.getContext('2d'), d = q.createImageData(128, 128); let s = 11; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = s % 256; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } q.putImageData(d, 0, 0); return grain; }

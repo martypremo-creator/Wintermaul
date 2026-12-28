@@ -2,13 +2,19 @@
 // Nothing in the main game is changed. Every change below names the text it replaces and fails loudly if a new release
 // has moved it, so a newer engine is picked up by running this again and mending what no longer fits.
 const fs = require('fs'), path = require('path'), up = path.join(__dirname, '../..'), here = path.join(__dirname, '..');
+// The waiting wave (gates.js) comes from the main game once it is there, and until then from here.
+const staged = fs.existsSync(path.join(up, 'gates.js')), extra = staged ? {} : require('./staging.js');
+const source = name => { let t = fs.readFileSync(path.join(up, name), 'utf8'); for (const [a, b] of extra[name] || []) { const n = typeof a === 'string' ? t.split(a).length - 1 : a.test(t) ? 1 : 0; if (n !== 1) throw new Error(`staging, ${name}: found ${n} times: ${a}`); t = typeof a === 'string' ? t.split(a).join(b) : t.replace(a, b); } return t; };
+if (staged) fs.copyFileSync(path.join(up, 'gates.js'), path.join(here, 'gates.js'));
 function make(name, edits) {
-  let t = fs.readFileSync(path.join(up, name), 'utf8');
+  let t = source(name);
   for (const [a, b, all] of edits) { const n = t.split(a).length - 1; if (!n || n > 1 && !all) throw new Error(`${name}: found ${n} times: ${a.slice(0, 90)}`); t = t.split(a).join(b); }
   fs.writeFileSync(path.join(here, name), t);
 }
 for (const f of ['art.js', 'crew.js', 'music.js', 'net.js', 'rank.js', 'style.css']) make(f, []);
 
+// The rules of the hero, of the things to walk up to and of the King's power are written out in rules.js and go into the engine as they are.
+const rules = fs.readFileSync(path.join(__dirname, 'rules.js'), 'utf8').replace(/^\/\/.*\n/, '').trimEnd();
 // S.bo: what the people on the sled give (dmg, air, big, r, slow, pay, sell). S.o.camp.extra: creeps that come on top of a level.
 make('sim.js', [
   ['pace = S => 40 / len(S);', 'pace = S => M.waves ? 1 : 40 / len(S);'],
@@ -31,42 +37,10 @@ make('sim.js', [
   ['share(S); return S;\n  }\n  function refresh', `share(S);
     S.bo = o.camp?.bo || {}; S.o.camp = o.camp; S.got = {}; if (M.lives) S.lives = M.lives + (S.bo.lives || 0);
     { const p = S.P[S.me]; p.gold += S.bo.gold || 0; p.base = S.bo.base || 0; refresh(S); }
-    if (o.camp?.hero) { const q = o.camp.hero, [x, y] = stand(S, EXIT[0], EXIT[1] - 3), W_ = q.w === 'wren'; S.hero = { w: q.w, lv: q.lv, sk: q.sk || {}, c: q.c || 0, x, y, px: x, py: y, tx: x, ty: y, hp: 1, dn: 0, rest: q.sk?.wind ? 5 : 15, cd: 0, cd2: 0, kills: 0, dealt: 0, T: 0, r: W_ ? 4.5 + (q.sk?.far ? 2 : 0) : 1.6, ward: q.sk?.ward ? 3 : 0 }; }
+    if (o.camp?.hero) { const q = o.camp.hero, g0 = SPAWNS[0], [x, y] = stand(S, g0.x, g0.y + 4), W_ = q.w === 'wren'; S.hero = { w: q.w, lv: q.lv, sk: q.sk || {}, c: q.c || 0, x, y, px: x, py: y, tx: x, ty: y, hp: 1, dn: 0, rest: q.sk?.wind ? 5 : 15, cd: 0, cd2: 0, kills: 0, dealt: 0, T: 0, r: W_ ? 4.5 + (q.sk?.far ? 2 : 0) : 1.6, ward: q.sk?.ward ? 3 : 0, gift: q.gift ? 1 : 0, cdg: 0, left: q.left }; if (M.spots) S.spots = M.spots.map(s => ({ ...s, st: s.st || 0, p: 0 })); }
     return S;
   }
-  // ---- the hero (S.o.camp.hero: { w: who, lv: level, sk: { skill: 1 }, c: how cold }) ----
-  // Joren and Wren hurt creeps by a share of full health, so they matter as much in the last level as in the first.
-  // They walk straight over walls, stand on open ground, and hold up ground creeps that come close.
-  const stand = (S, x, y) => { let b = null, bd = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (ROCK[j * W + i] || S.grid[j * W + i]) continue; const d = Math.hypot(i - x, j - y); if (d < bd) { bd = d; b = [i, j]; } } return b || [x, y]; };
-  function strike(S, c, part) { const h = S.hero, s = CREEPS[c.k], d = c.mx * part * (s.boss ? h.sk.slayer ? .6 : .2 : 1), real = Math.min(d, Math.max(0, c.hp)); if (c.hp <= 0) return; c.hp -= d; c.by = S.me; h.dealt += real; S.P[S.me].dealt += real; if (c.hp <= 0) h.kills++; if (h.sk.brand && !s.boss) { c.po = Math.max(c.pt > 0 ? c.po : 0, c.mx * .02); c.pt = 3; } if (h.sk.pin && !s.free) { c.sf = Math.max(c.sl > 0 ? c.sf : 0, s.boss ? .15 : .3); c.sl = 1.5; } }
-  function lead(S, dt) {
-    const h = S.hero; if (!h) return; h.T += dt; h.px = h.x; h.py = h.y; const wren = h.w === 'wren', sk = h.sk;
-    if (h.dn > 0) { h.dn -= dt; if (h.dn <= 0) { h.dn = 0; h.hp = 1; fx(S, { f: 'rise', x: h.x, y: h.y, r: 1.5, l: .6, m: .6 }, 1); } return; }
-    if (S.grid[h.ty * W + h.tx]) [h.tx, h.ty] = stand(S, h.tx, h.ty); // somebody built where they stood
-    const dx = h.tx - h.x, dy = h.ty - h.y, l = Math.hypot(dx, dy), v = 4.2 * dt; h.go = l > .01 ? 1 : 0; h.up = h.go && S.grid[Math.round(h.y) * W + Math.round(h.x)] ? 1 : 0;
-    if (h.go) { if (l <= v) { h.x = h.tx; h.y = h.ty; } else { h.x += dx / l * v; h.y += dy / l * v; } h.at = null; return; }
-    const by = S.creeps.filter(c => c.hp > 0 && !c.ug && Math.hypot(c.x - h.x, c.y - h.y) <= 7).map(c => [Math.hypot(c.x - h.x, c.y - h.y), c]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id), foot = by.filter(q => !CREEPS[q[1].k].air);
-    // Held: a creep stands and fights for a while, then shoves past. A boss is held half as long.
-    const most = (wren ? 1 : h.lv < 4 ? 1 : 2) + (sk.wall ? 2 : 0), long = (wren ? 1 : h.lv < 4 ? 1.5 : 3) + (sk.wall ? 1 : 0); let n = 0, pain = 0;
-    for (const [d, c] of foot) { if (d > 1.05 || n >= most) break; const s = CREEPS[c.k]; if ((c.hd || 0) >= long * (s.boss || s.free ? .5 : 1)) continue; c.hd = (c.hd || 0) + dt; c.hh = S.n; n++; pain += s.boss ? .16 : .05; }
-    h.hp = pain ? h.hp - pain / (1 + .12 * (h.lv - 1)) * dt : Math.min(1, h.hp + (sk.wind ? .12 : .05) * dt);
-    if (h.hp <= 0) { h.hp = 0; h.dn = h.rest; h.at = null; fx(S, { f: 'down', x: h.x, y: h.y, l: 1, m: 1 }, 1); return; }
-    h.cd -= dt; h.cd2 -= dt; const rate = (wren ? .1 : .1) + .02 * (h.lv - 1) + (sk.oath ? .04 : 0);
-    if (h.cd <= 0) {
-      const list = (wren ? by : foot).filter(q => q[0] <= h.r).map(q => q[1]); if (wren) list.sort((a, b) => a.rem - b.rem || a.id - b.id);
-      if (list.length) { h.cd = .8; h.sw = h.T; h.at = [list[0].x, list[0].y]; const many = sk.sweep || sk.split ? 3 : 1; list.slice(0, many).forEach((c, i) => { if (wren) fx(S, { f: 'dart', x: h.x, y: h.y, a: c.x, b: c.y, l: .22, m: .22 }); strike(S, c, rate * .8 * (i ? .35 : 1)); }); if (!wren) fx(S, { f: 'hew', x: (h.x + list[0].x) / 2, y: (h.y + list[0].y) / 2, l: .25, m: .25 }); }
-      else h.cd = .1;
-    }
-    if (h.cd2 <= 0) {
-      const far = sk.throw && (by.find(q => CREEPS[q[1].k].air && q[0] <= 5) || by.find(q => q[0] > h.r && q[0] <= 5));
-      if (far) { h.cd2 = 2; h.sw = h.T; h.at = [far[1].x, far[1].y]; fx(S, { f: 'dart', axe: 1, x: h.x, y: h.y, a: far[1].x, b: far[1].y, l: .3, m: .3 }); strike(S, far[1], .22); }
-      else if (sk.slam && foot.filter(q => q[0] <= 2.2).length > 1) { h.cd2 = 9; h.sw = h.T; for (const [d, c] of foot) if (d <= 2.2) { c.fz = Math.max(c.fz, CREEPS[c.k].boss || CREEPS[c.k].free ? .7 : 1.6); strike(S, c, .05); } fx(S, { f: 'slam', x: h.x, y: h.y, r: 2.4, l: .5, m: .5 }, 1); }
-      else if (sk.volley && by.some(q => q[0] <= h.r)) { const c = by.find(q => q[0] <= h.r)[1]; h.cd2 = 8; h.sw = h.T; for (const q of S.creeps) if (q.hp > 0 && Math.hypot(q.x - c.x, q.y - c.y) <= 2.5) strike(S, q, .07); fx(S, { f: 'volley', x: c.x, y: c.y, r: 2.5, l: .6, m: .6 }, 1); }
-    }
-  }
-  const horn = (S, t) => S.hero && S.hero.sk.horn && !S.hero.dn && Math.hypot(S.hero.x - t.x, S.hero.y - t.y) <= 3 ? 1.15 : 1;
-  // The ward on the door: the first few that would get through are back at the gate they came in by.
-  function warded(S, c) { const h = S.hero; if (!h || !h.ward || CREEPS[c.k].boss) return false; h.ward--; const s = SPAWNS[(M.paths[c.ln] || [0])[0]]; fx(S, { f: 'ward', x: c.x, y: c.y, l: 1, m: 1 }, 1); Object.assign(c, { out: 0, x: s.x, y: s.y, px: s.x, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, wp: 0, rem: 999, hd: 0, at: s.n ? SLOTS.length : s.s }); return true; }
+${rules}
   // Towers open up hold by hold. M.tier: how many of a builder's five may be built here.
   const allow = (fac, k) => !M.tier || (FACTIONS[fac].id === 'brass' ? [0, 2, 3, 1, 4] : [0, 1, 3, 2, 4]).indexOf(k) < M.tier;
   function refresh`],
@@ -83,17 +57,18 @@ make('sim.js', [
   function wear(S, c) { for (const w of S.o.camp?.wear || []) { const d = c.mx * w.p; c.hp -= d; (S.wore ||= {})[w.i] = (S.wore[w.i] || 0) + d; fx(S, { f: 'wear', x: c.x, y: c.y, c: w.c, i: w.i, l: .1, m: .1 }); } }
   function follow(S) {
     const gates = SPAWNS.map((s, i) => i).filter(i => S.level >= (SPAWNS[i].from || 1)), E = M.waves[S.level - 1][2]; let j = 0;
-    for (const q of S.o.camp?.extra || []) if (q.l === S.level) { const c = CREEPS[q.k], hp = pool(S, E) * c.hp * q.hp / (c.boss ? 1 : c.c); for (let n = 0; n < q.n; n++, j++) { const i = gates[j % gates.length]; S.queue.push({ l: S.level, f: sides(i)[j % sides(i).length], t: S.t + 2 + j * .8, i, k: q.k, hp, g: Math.round((95 + 34 * E) / 30), gh: 1, who: q.who }); } }
+    for (const q of S.o.camp?.extra || []) if (q.l === S.level) { const c = CREEPS[q.k], hp = pool(S, E) * c.hp * q.hp / (c.boss ? 1 : c.c); for (let n = 0; n < q.n; n++, j++) { const i = gates[j % gates.length]; S.queue.push({ l: S.level, f: S.sign ? S.sign - 1 : sides(i)[j % sides(i).length], t: S.t + 2 + j * .8, i, k: q.k, hp, g: Math.round((95 + 34 * E) / 30), gh: 1, who: q.who, id: q.id }); } }
     // A gate of your own falls (M.lose: [area, level]): its towers give back half their gold, and nothing can be built there again.
-    for (const [i, l] of M.lose || []) if (S.level === l) { const p = S.P[S.me]; let n = 0; S.towers = S.towers.filter(t => { if (t.o !== i) return true; n += t.spent / 2; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += Math.floor(n); S.P[i].ai = null; (S.fallen ||= []).push(i); refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, own: 1, l: 2, m: 2 }, 1); }
+    for (const [i, l] of M.lose || []) if (S.level === l) { const p = S.P[S.me]; let n = 0; S.towers = S.towers.filter(t => { if (t.o !== i) return true; n += S.spots?.some(q => q.id === 'winch' && q.room === i && q.st) ? t.spent : t.spent / 2; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += Math.floor(n); S.P[i].ai = null; (S.fallen ||= []).push(i); refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, own: 1, l: 2, m: 2 }, 1); }
     // The King takes a share of whatever is unspent, up to a level where he has to give all of it back.
-    if (M.tithe) { const p = S.P[S.me], [part, end] = M.tithe; if (S.level === end) { p.gold += S.taken || 0; fx(S, { f: 'tithe', x: 0, y: 0, g: S.taken || 0, back: 1, l: 2, m: 2 }, 1); S.taken = 0; } else if (!end || S.level < end) { const n = Math.floor(p.gold * part); p.gold -= n; S.taken = (S.taken || 0) + n; fx(S, { f: 'tithe', x: 0, y: 0, g: n, l: 2, m: 2 }, 1); } }
+    if (M.tithe) { const p = S.P[S.me], stone = S.spots?.find(q => q.id === 'stone' && q.st), [part, end] = M.tithe; if (stone && S.level !== end) { stone.st--; fx(S, { f: 'spot', id: 'stone', ev: 'kept', x: stone.x, y: stone.y, l: 1, m: 1 }, 1); } else if (S.level === end) { p.gold += S.taken || 0; fx(S, { f: 'tithe', x: 0, y: 0, g: S.taken || 0, back: 1, l: 2, m: 2 }, 1); S.taken = 0; } else if (!end || S.level < end) { const n = Math.floor(p.gold * part); p.gold -= n; S.taken = (S.taken || 0) + n; fx(S, { f: 'tithe', x: 0, y: 0, g: n, l: 2, m: 2 }, 1); } }
     // The neighbor's hold goes dark: every tower there is gone, and the ground and the gold are yours.
-    if (M.fall && S.level === M.fall[1]) { const i = M.fall[0], q = S.P[i], p = S.P[S.me]; S.towers = S.towers.filter(t => { if (t.o !== i) return true; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += q.gold; q.gold = 0; q.worth = 0; q.ai = null; q.lord = S.me; refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, l: 2, m: 2 }, 1); }
+    if (M.fall && !S.felled && S.level >= M.fall[1] && !(S.hero && !S.hero.dn && S.level < M.fall[1] + 3 && room(Math.round(S.hero.x), Math.round(S.hero.y)) === M.fall[0] && (fx(S, { f: 'spot', id: 'lantern', ev: 'stays', x: SLOTS[0].x, y: SLOTS[0].y, l: 1, m: 1 }, 1), true))) { S.felled = 1; const lamp = S.spots?.find(q => q.id === 'lantern'); if (lamp) lamp.st = 1; const i = M.fall[0], q = S.P[i], p = S.P[S.me]; S.towers = S.towers.filter(t => { if (t.o !== i) return true; S.grid[t.y * W + t.x] = 0; fx(S, { f: 'gone', x: t.x, y: t.y, l: .1, m: .1 }); return false; }); p.gold += q.gold; q.gold = 0; q.worth = 0; q.ai = null; q.lord = S.me; refresh(S); fx(S, { f: 'fall', x: SLOTS[i].x, y: SLOTS[i].y, l: 2, m: 2 }, 1); }
   }
   function spawn(S, q) {`],
   ['  function spawn(S, q) {\n    const s = SPAWNS[q.i]', '  function spawn(S, q) {\n    const s = SPAWNS[q.i]'],
-  ["b: q.g, wp: 0, w: rnd(S) * 2 });", "b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) }); wear(S, S.creeps.at(-1));"],
+  ["b: q.g, wp: 0, w: rnd(S) * 2 });", "b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2, ...(q.id ? { pid: q.id } : {}) } : {}) }); wear(S, S.creeps.at(-1));"],
+  ['f: sides(i)[(j + S.level) % sides(i).length],', 'f: S.sign ? S.sign - 1 : sides(i)[(j + S.level) % sides(i).length],'],
   ['ug: shelled && plain && j === n - 1 ? 1 : 0 }); });\n', 'ug: 0 }); }); if (M.waves) follow(S);\n'],
   // M.camp: where the base stands, on a map whose yards leave no room at the usual place.
   ['BASES = SLOTS.map((s, i) => M.group', 'BASES = M.camp || SLOTS.map((s, i) => M.group'],
@@ -101,33 +76,36 @@ make('sim.js', [
   ['const V = 29,', 'const V = 28,'],
   ['if (!S.sky || S.sky[c.l] == null', 'if (c.gh || !S.sky || S.sky[c.l] == null'],
   ['if (c.out) { const n = c.lf', 'if (c.out) { if (warded(S, c)) return true; if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf'],
-  ['const byId = new Map(), born = []; let grave = 0;', 'const byId = new Map(), born = []; let grave = 0; lead(S, dt);'],
+  ['S.creeps = S.creeps.filter(c => {\n      if (c.hp <= 0) {', 'S.creeps = S.creeps.filter(c => {\n      if (c.hp <= 0 && !again(S, c)) {'],
+  ['const byId = new Map(), born = []; let grave = 0;', 'const byId = new Map(), born = []; let grave = 0; lead(S, dt); work(S, dt);'],
+  ["if (q > r || (!T.air && s.air)) continue;", "if (q > r || (!T.air && s.air && !(c.gd > S.t))) continue;"],
+  ["if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r)", "if (c.hp > 0 && (T.air || !CREEPS[c.k].air || c.gd > S.t) && Math.hypot(c.x - x, c.y - y) <= r)"],
   ['if (c.fz > 0) { c.fz -= dt; continue; }', 'if (c.fz > 0) { c.fz -= dt; continue; } if (c.hh === S.n) continue;'],
   ['d = power(T, t.lv) * (1 + boost(S, t)), list = [];', 'd = power(T, t.lv) * (1 + boost(S, t)) * horn(S, t), list = [];'],
-  ["if (c.a === 'town') return", "if (c.a === 'hero') { const h = S.hero; if (!h) return 'Nobody to send'; if (!int(c.x, W) || !int(c.y, H)) return 'Not a tile'; if (h.dn) return 'Still getting up'; [h.tx, h.ty] = stand(S, c.x, c.y); return ''; }\n    if (c.a === 'town') return"],
-  ['return { V, RULES,', 'return { open: allow, priceAt, V, RULES,'],
+  ["if (c.a === 'town') return", "if (c.a === 'hero') { const h = S.hero; if (!h) return 'Nobody to send'; if (!int(c.x, W) || !int(c.y, H)) return 'Not a tile'; if (h.dn) return 'Still getting up'; [h.tx, h.ty] = stand(S, c.x, c.y); h.sp = (S.spots || []).findIndex(s => { const [x, y] = nearest(s); return x === c.x && y === c.y; }); return ''; }\n    if (c.a === 'gift') return gift(S);\n    if (c.a === 'town') return"],
+  ['return { V, RULES,', 'return { GIFT, PYRE, nearest, open: allow, priceAt, V, RULES,'],
 ]);
 
 make('ui.js', [
   // The hero: a right click sends them, a click on them picks them and the next click sends them.
-  ["Sim.BASES.forEach((b, i) => { if (b) items.push(", "if (S.hero && playing) { const h = S.hero, x = h.px + (h.x - h.px) * al, y = h.py + (h.y - h.py) * al; Hero.under(g, h, P, c, performance.now()); items.push([P(x, y)[1] + c * (h.up ? 1.2 : .15), 4, h, P(x, y)]); } Sim.BASES.forEach((b, i) => { if (b) items.push("],
-  ["    for (const [, kind, o, q] of items) {\n", "    for (const [, kind, o, q] of items) {\n      if (kind === 4) { Hero.draw(g, o, q, c, clock, calm); continue; }\n"],
+  ["Sim.BASES.forEach((b, i) => { if (b) items.push(", "if (S.hero && playing) { const h = S.hero, x = h.px + (h.x - h.px) * al, y = h.py + (h.y - h.py) * al; Hero.under(g, h, P, c, performance.now()); items.push([P(x, y)[1] + c * (h.up ? 1.2 : .15), 4, h, P(x, y)]); } if (playing) for (const o of Cast.items(P)) items.push([o.q[1] + c * .1, 5, o, o.q]); Sim.BASES.forEach((b, i) => { if (b) items.push("],
+  ["    for (const [, kind, o, q] of items) {\n", "    for (const [, kind, o, q] of items) {\n      if (kind === 4) { Hero.draw(g, o, q, c, clock, calm); continue; }\n      if (kind === 5) { Cast.draw(g, o, q, c, clock, calm); continue; }\n"],
   ["      const a = f.l / f.m, q = P(f.x, f.y),", "      if (Hero.HEARD[f.f] && !once.has(f)) { once.add(f); if (playing) { Hero.HEARD[f.f](beep); Camp.did(f, S); } }\n      const a = f.l / f.m, q = P(f.x, f.y),"],
   ["      if (f.f === 'nova')", "      Hero.news(g, f, P, c, a);\n      if (f.f === 'nova')"],
-  ["    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n", "    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n    { const [x, y] = pix(e); if (Hero.on) { sendHero(h); return; } if (Hero.near(S, (x - ox) / c, (y - oy) / c)) { Hero.on = true; sel = 0; hover = null; hud(); return; } }\n"],
+  ["    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n", "    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n    { const [x, y] = pix(e); if (Hero.on) { sendHero(h); return; } const sp = Cast.spotAt((x - ox) / c, (y - oy) / c); if (sp) { sel = 0; pick = -1; sendHero(sp); return; } if (Hero.near(S, (x - ox) / c, (y - oy) / c)) { Hero.on = true; sel = 0; hover = null; hud(); return; } }\n"],
   ["  const up = e => { if", "  const sendHero = h => { const r = Hero.send(Math.max(0, Math.min(W - 1, h[0])), Math.max(0, Math.min(H - 1, h[1])), act); if (r) toast(r); hud(); };\n  const up = e => { if"],
-  ["const id = pan.right && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) pick = -1;", "const id = pan.right && !S.hero && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) { pick = -1; if (S.hero) sendHero(at(e)); }"],
-  ["else if (k === 'Q') aiming(!aim);", "else if (k === 'Q') aiming(!aim); else if (k === 'H') { if (S.hero) Hero.on = !Hero.on; }"],
+  ["const id = pan.right && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) pick = -1;", "const id = pan.right && !S.hero && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) { pick = -1; if (S.hero) { const [x, y] = pix(e); sendHero(Cast.spotAt((x - ox) / c, (y - oy) / c) || at(e)); } }"],
+  ["else if (k === 'Q') aiming(!aim);", "else if (k === 'Q') aiming(!aim); else if (k === 'H') { if (S.hero) Hero.on = !Hero.on; } else if (k === 'C') { if (!e.repeat) Camp.ask(); }"],
   ["else if (k === 'ESCAPE') { pick = -1;", "else if (k === 'ESCAPE') { Hero.on = false; pick = -1;"],
-  ["town: 9, clean: 10 }", "town: 9, clean: 10, hero: 11 }"], ["...(o.a === 'build' ? [o.k, o.x, o.y]", "...(o.a === 'hero' ? [o.x, o.y] : o.a === 'build' ? [o.k, o.x, o.y]"],
+  ["town: 9, clean: 10 }", "town: 9, clean: 10, hero: 11, gift: 12 }"], ["...(o.a === 'build' ? [o.k, o.x, o.y]", "...(o.a === 'hero' ? [o.x, o.y] : o.a === 'build' ? [o.k, o.x, o.y]"],
   ["'rimewall.' + k", "'rimewall.lastfire.' + k", 1], ["'rimewall.setup'", "'rimewall.lastfire.setup'", 1],
   [", { team: true }); opt.v = 8;", ", { team: false }); opt.v = 8; opt.rules = {};"],
   ["opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; }", "opt.map = 'c1'; opt.slot = 0; }"],
   [/const NEWS = '.*';/.exec(fs.readFileSync(path.join(up, 'ui.js'), 'utf8'))[0], "const NEWS = '';"],
   [/const OLD = \{[^}]*\}/.exec(fs.readFileSync(path.join(up, 'ui.js'), 'utf8'))[0], 'const OLD = {}'],
   // Setting off, coming back, and how it ended belong to camp.js.
-  ["if (was && Net.role === 'host') Net.lobby(); invite();\n  }", "if (was && Net.role === 'host') Net.lobby(); invite(); Camp.show();\n  }\n  Camp.kept = () => !!store.get('save' + Sim.V); Camp.drop = () => store.set('save' + Sim.V, null); Camp.resume = () => $('bResume').click(); Camp.menu = () => menu(); Camp.map = () => showMap(); Camp.asks = () => wishes(); Camp.live = () => playing && !S.over ? S : null;\n  Camp.play = o => { store.set('save' + Sim.V, null); big(); seat = o.slot; begin(Sim.create(o), true); };"],
-  ["function begin(s, play, as) { said", "function begin(s, play, as) { if (play) { Camp.hide(); Camp.begin(s); } else Above.stop(); said"],
+  ["if (was && Net.role === 'host') Net.lobby(); invite();\n  }", "if (was && Net.role === 'host') Net.lobby(); invite(); Camp.show();\n  }\n  Camp.kept = () => !!store.get('save' + Sim.V); Camp.drop = () => store.set('save' + Sim.V, null); Camp.resume = () => $('bResume').click(); Camp.menu = () => menu(); Camp.map = () => showMap(); Camp.asks = () => wishes(); Camp.live = () => playing && !S.over ? S : null; Camp.still = () => paused; Camp.ask = () => { if (!playing || !Camp.offered(S)) return; const r = act({ a: 'gift' }); if (r) toast(r); };\n  Camp.play = o => { store.set('save' + Sim.V, null); big(); seat = o.slot; begin(Sim.create(o), true); };"],
+  ["function begin(s, play, as) {", "function begin(s, play, as) { if (play) { Camp.hide(); Camp.begin(s); } else { Above.stop(); Cast.stop(); }"],
   ["const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();", "store.set('save' + Sim.V, null); opt.seen++; keep(); note(S.over.win ? 'The hold stood' : 'The hold fell'); setTimeout(stash); $('end').innerHTML = Camp.done(S, report(), mmss(S.t)); $('end').hidden = false; Camp.bind($('end')); Camp.paint($('end')); return; const won = S.over.win, e = $('end');"],
   ["<strong>The wall held</strong>", "<strong>The hold stands</strong>"], ["<strong>The wall fell</strong>", "<strong>The hold fell</strong>"],
   // Every hold is one night: dusk, dark, a storm, and dawn at the end. At Gray Hold the last sky is the King's.
@@ -138,7 +116,7 @@ make('ui.js', [
   ["const choose = i => { if (!playing) return;", "const choose = i => { if (!playing || !Sim.open(me().fac, i)) return;"],
   ["const T = FACTIONS[me().fac].towers[b.dataset.b]; h =", "const T0 = FACTIONS[me().fac].towers[b.dataset.b], T = { ...T0, r: T0.r + (S.bo?.r || 0) }; h ="],
   ["ring(hover[0], hover[1], T.r,", "ring(hover[0], hover[1], T.r + (S.bo?.r || 0),"],
-  ['    light(); if (playing) { gateTalk();', '    light(); Above.over(g, P, c, clock); if (playing) { gateTalk();'],
+  ['    light(); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker });', '    light(); Above.over(g, P, c, clock); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker, who: Cast.waiting }); Cast.over(g, P, c, clock, dpr);'],
   // Old footings: a ring of stones where a tower once stood, and the lower price beside the tower you are about to put there.
   ["if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < T.cost)", "if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < Sim.priceAt(S, T.cost, o.x, o.y))"],
   ["p.gold < T.cost ? '#d2a23277'", "p.gold < Sim.priceAt(S, T.cost, ...hover) ? '#d2a23277'"],
@@ -148,7 +126,10 @@ make('ui.js', [
   ["${called(seat) || 'You are ' + SLOTS[seat].n}</span>`", "${MAPS[S.map].name}</span>`"],
   ["${bots ? `Computers play the other ${bots === 1 ? 'area' : bots + ' areas'}. ` : ''}", "${MAPS[S.map].cue || ''} "],
   ["<b>${nm(p.id)}</b><span>${SLOTS[p.id].n}, ${FACTIONS[p.fac].name}</span>", "<b>${FACTIONS[p.fac].name}</b><span>${SLOTS[p.id].n}</span>"],
-  ["<p class=\"you\">${areasText()}</p>", "<p class=\"you\">${MAPS[S.map].job}</p>"],
+  ["<p class=\"you\">${areasText()}</p>", "<p class=\"you\">${MAPS[S.map].deed}</p>"],
+  // The sled, the fires and the hero carry light of their own through the night.
+  ["gate(...Sim.EXIT, 9); for (const", "gate(...Sim.EXIT, 9); if (playing) Cast.lights().forEach(([x, y, r], i) => glow(q, X(x), Y(y), u * r * fl(i + 2), 1)); for (const"],
+  ["warm(...Sim.EXIT, 3, 9);", "warm(...Sim.EXIT, 3, 9); if (playing) Cast.lights().forEach(([x, y, r, w], i) => { if (w) warm(x, y, r * w, i + 2); });"],
   ["else if (S.level < 5 && !mine.some(t => t.k === 3)) m = 'Level 4 is all fliers, and they ignore walls. Anti-air towers hit them hardest.';", ""],
   ["if (S.level !== told) { if (playing", "if (S.level !== told) { if (playing && S.level > told) Camp.level(S); if (playing"],
   // What walks in on top of a level is said wherever the level is.
@@ -156,13 +137,14 @@ make('ui.js', [
   [": `<strong>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}</span>`; b.className", ": `<strong>${S.level === Sim.len(S) ? 'Last level' : 'Level ' + S.level}</strong><span>${w.n} ${k.n}</span>`; b.innerHTML += Camp.come(w); b.className"],
   ["<p class=\"tr\">${w.n} creeps with ${num(w.hp)} health each</p>`; }", "<p class=\"tr\">${w.n} creeps with ${num(w.hp)} health each</p>${Camp.come(w)}`; }"],
   // The returned are pale, and the people among them still have their names.
-  ["g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit)", "if (o.gh) g.globalAlpha = .62; g.drawImage(im, -im.width / 2, -im.height * .6); g.globalAlpha = 1; } g.restore(); if (o.who) label(o.who, q[0], q[1] - c * 1.15, '#0f3a5c', .46); if (hit)"],
+  ["g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit)", "if (o.pid || o.wd) Cast.walk(g, o, c / (o.sz || 1), clock); else { if (o.gh) g.globalAlpha = .62; g.drawImage(im, -im.width / 2, -im.height * .6); g.globalAlpha = 1; } } g.restore(); if (o.who) label(o.who, q[0], q[1] - c * 1.15, '#0f3a5c', .46); if (hit)"],
   ["if (off(q)) continue; Art.disc(g, '#2f4f5a40'", "if (off(q)) continue; if (o.gh) { const r = c * (.62 + (calm ? 0 : Math.sin(clock * 3 + o.id) * .06)) * (o.sz || 1); Art.disc(g, '#5fc7ff38', q[0], q[1], r); Art.disc(g, '#c9efff66', q[0], q[1], r * .6); } Art.disc(g, '#2f4f5a40'"],
-  ["  const EVENT = {", "  const EVENT = {\n    wear(f) { if (calm) burst(f.x, f.y, f.c, 4); else Above.shot(f, clock); },\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
+  ["  const EVENT = {", "  const EVENT = {\n    wear(f) { if (calm) burst(f.x, f.y, f.c, 4); else Above.shot(f, clock); },\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); Camp.did(f, S); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
   ["else if (S.P[o].human) sign(s,", "else if (S.fallen?.includes(i)) sign(s, `Fallen: ${s.n}`, '#46606a'); else if (S.P[o].human) sign(s,"],
   ["if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true);", "if (play && !wide()) goTo(S.level ? seat : MAPS[S.map].look ?? seat, true);"],
   // The last boss of part two is somebody the player has met.
   ["<b>${k.n}${l.length > 1", "<b>${MAPS[S.map].boss || k.n}${l.length > 1"], ["<strong>${k.n}</strong><span>One at every gate. Each one through costs ${k.life} lives</span>", "<strong>${MAPS[S.map].boss && w.k === 9 ? MAPS[S.map].boss : k.n}</strong><span>If it gets through, it costs ${k.life} lives</span>"],
+  ["[k.n, k.boss ? .95 : .72]", "[k === CREEPS[9] && MAPS[S.map].boss || k.n, k.boss ? .95 : .72]"], [" : k.n}`, .5]]", " : k === CREEPS[9] && MAPS[S.map].boss || k.n}`, .5]]"], ["'The Winter King calls his guard.'", "`${MAPS[S.map].boss || 'The Winter King'} calls his guard.`"],
   ["Creeps will also come in at YOUR ${own.map(s => SLOTS[s.s].n).join(' and ')} gate next level", "The side gate opens next level"],
   ["const title = `Playtest: ", "const title = `Campaign playtest: "], ["`Version ${ver(BUILD)}\\n${logText()}`", "`Campaign, version ${ver(BUILD)}\\n${logText()}`"],
   ["`Your area has ${SLOTS[seat].n.toLowerCase()} marks at its corners${common_() ? `, and you both build in ${common_().n} at the bottom` : ''}. Pick a tower,", "`Pick a tower,"],
@@ -170,13 +152,13 @@ make('ui.js', [
 if (/Sim\.refund\(/.test(fs.readFileSync(path.join(here, 'ui.js'), 'utf8'))) { const f = path.join(here, 'ui.js'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/Sim\.refund\(t\)/g, 'Sim.refund(t, S)')); }
 
 // The page: the main game's, without its title battle and friends, and with the campaign's own files.
-let page = fs.readFileSync(path.join(up, 'index.html'), 'utf8'); const B = JSON.parse(fs.readFileSync(path.join(here, 'version.json'))).version;
+let page = source('index.html'); const B = JSON.parse(fs.readFileSync(path.join(here, 'version.json'))).version;
 const swap = (a, b) => { if (!(a instanceof RegExp ? a.test(page) : page.includes(a))) throw new Error('index.html: ' + a); page = page.replace(a, b); };
 swap(/data-build="[\d.]+"/, `data-build="${B}"`); swap(/<title>.*<\/title>/, '<title>Rimewall: The Last Fire</title>\n<meta name="robots" content="noindex">');
 swap(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" content="A solo tower defense campaign set in the snowy world of Rimewall. The player holds six holds one after another down a mountain pass, builds a maze of towers in each, and picks who gets the one free seat on the sled. Whatever slips past comes back at the last hold. Night palette with firelight. Also known as a maul, mazing TD or story mode.">');
 swap(/<script src="vendor[^\n]*\n/, ''); swap(/<script src="demo[^\n]*\n/, ''); swap('<h1>Rimewall</h1>', '<h1>The Last Fire</h1>');
 // Out of any screen: to the mission map, and to the main game's title screen.
 const ways = '<button data-way="map">Mission map</button><button data-way="title">Rimewall title screen</button>';
-swap('<div id="menu">', `<div id="camp"></div>\n<div id="scene" hidden></div>\n<div id="ways">${ways}</div>\n<button id="hero" hidden title="Click to pick (H), then click where to go. Or right click the map."></button>\n<div id="above" hidden></div>\n<div id="bark" role="status"></div>\n<div id="verse" role="status"></div>\n<div id="menu">`); swap(/(<link rel="stylesheet" href="style\.css[^\n]*)/, '$1\n<link rel="stylesheet" href="camp.css">');
-swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="hero.js"></script>\n<script src="scene.js"></script>\n<script src="above.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|holds\.js|story\.js|hero\.js|scene\.js|above\.js|camp\.js)"/g, `$1?v=${B}"`);
+swap('<div id="menu">', `<div id="camp"></div>\n<div id="scene" hidden></div>\n<div id="ways">${ways}</div>\n<button id="hero" hidden title="Click to pick (H), then click where to go. Or right click the map."></button>\n<div id="above" hidden></div>\n<button id="gift" hidden></button>\n<div id="talk" aria-live="polite"></div>\n<div id="menu">`); swap(/(<link rel="stylesheet" href="style\.css[^\n]*)/, '$1\n<link rel="stylesheet" href="camp.css">');
+swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="hero.js"></script>\n<script src="props.js"></script>\n<script src="cast.js"></script>\n<script src="scene.js"></script>\n<script src="above.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|gates\.js|holds\.js|story\.js|hero\.js|props\.js|cast\.js|scene\.js|above\.js|camp\.js)"/g, `$1?v=${B}"`);
 fs.writeFileSync(path.join(here, 'index.html'), page); console.log('Campaign copy made, build', B);

@@ -14,11 +14,11 @@ const Scene = (() => {
     return `<svg class="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="nt" x2="0" y2="1"><stop stop-color="${two ? '#0f0812' : '#040c15'}"/><stop offset="1" stop-color="${two ? '#553242' : '#24506a'}"/></linearGradient></defs><rect width="1600" height="900" fill="url(#nt)"/><circle cx="1240" cy="150" r="52" fill="#e4f0f5"/><circle cx="1262" cy="138" r="47" fill="${two ? '#170d18' : '#081623'}"/><path d="M0 470L190 250L330 390L560 170L770 400L980 220L1180 420L1390 240L1600 430V900H0z" fill="${two ? '#2d1f2f' : '#17384d'}"/><path d="M560 170L770 400L650 330L570 390L480 300zM190 250L330 390L240 350L150 380zM980 220L1180 420L1060 360L960 400zM1390 240L1600 430L1480 380L1360 410z" fill="${two ? '#8d7a86' : '#86a9bb'}" opacity=".55"/><path d="M0 560Q400 520 800 565T1600 550V900H0z" fill="${two ? '#54424a' : '#5d8699'}"/>${far}${woods}${house}<path d="M0 640Q420 600 800 650T1600 635V900H0z" fill="${two ? '#6d5a5f' : '#7fa5b6'}"/>${sled}${near}<g class="fall" fill="#eef8fc">${snow}</g></svg>`;
   }
   // lines: [who, words, dead] or ['ALT', [[label, lines, value], ...], who]. pick(value) hears what was chosen.
-  function play(lines, { hold, on = [], off = [], pick } = {}, done) {
+  function play(lines, { hold, on = [], off = [], pick, cold = 0 } = {}, done) {
     const box = $('scene'), hero = hold > 5 ? 'wren' : 'joren', rest = [...lines]; let other = '', dead = 0, me = -1; const seen = new Set();
     box.innerHTML = `${stage(hold, on, off)}<div class="who l"></div><div class="who r"></div><button class="skip">Skip</button><div class="say" role="status"><b></b><p></p><div class="alts"></div><i>Click or press space</i></div>`; box.hidden = false; box.className = '';
     const [l, r] = box.querySelectorAll('.who'), name = box.querySelector('.say b'), words = box.querySelector('.say p'), alts = box.querySelector('.alts');
-    const show = (id, d) => { if (id === hero) { if (me !== d) { l.innerHTML = face(id, Story.look(id, hold, d)); me = d; } } else if (id && (id !== other || d !== dead)) { r.innerHTML = face(id, Story.look(id, hold, d)); r.classList.remove('in'); void r.offsetWidth; r.classList.add('in'); other = id; dead = d; } l.classList.toggle('on', id === hero); r.classList.toggle('on', !!id && id !== hero); r.hidden = !other; };
+    const show = (id, d) => { if (id === hero) { if (me !== d) { l.innerHTML = face(id, Story.look(id, hold, d, cold)); me = d; } } else if (id && (id !== other || d !== dead)) { r.innerHTML = face(id, Story.look(id, hold, d)); r.classList.remove('in'); void r.offsetWidth; r.classList.add('in'); other = id; dead = d; } l.classList.toggle('on', id === hero); r.classList.toggle('on', !!id && id !== hero); r.hidden = !other; };
     const close = () => { if (!go) return; go = end = null; box.hidden = true; box.innerHTML = ''; done && done(); };
     go = () => {
       if (alts.children.length) return; const q = rest.shift(); if (!q) return close();
@@ -31,12 +31,6 @@ const Scene = (() => {
   }
   addEventListener('keydown', e => { if (!go) return; if (e.target.closest && e.target.closest('.alts,.skip') && (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab')) { e.stopImmediatePropagation(); return; } if (/^F\d+$/.test(e.key) || e.ctrlKey || e.metaKey) return; e.stopImmediatePropagation(); if (e.key === 'Tab') return; e.preventDefault(); if (e.repeat) return; if (e.key === 'Escape') end(); else if ([' ', 'Enter', 'ArrowRight'].includes(e.key)) go(); }, true);
 
-  // ---- during a hold: a face and one line beside the map, gone by itself ----
-  let t, busy = 0, wait = []; const hush = () => { clearTimeout(t); wait = []; busy = 0; $('bark').className = ''; };
-  function bark(id, words, hold, dead) {
-    if (busy) { if (wait.length < 2) wait.push([id, words, hold, dead]); return; } busy = 1; const e = $('bark');
-    e.innerHTML = `${face(id, Story.look(id, hold, dead))}<div><b>${CAST[id].n}</b><p></p></div>`; e.querySelector('p').textContent = words; e.className = 'on'; t = setTimeout(() => { e.className = ''; t = setTimeout(() => { busy = 0; const q = wait.shift(); if (q) bark(...q); }, 600); }, 3200 + words.length * 45);
-  }
   const quit = () => { if (!go) return; go = end = null; $('scene').hidden = true; $('scene').innerHTML = ''; };
-  return { play, quit, bark, hush, get on() { return !!go; } };
+  return { play, quit, get on() { return !!go; } };
 })();

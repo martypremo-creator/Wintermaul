@@ -7,70 +7,59 @@ const Holds = (() => {
   const one = { packs: 1, soft: .7, late: .15, prefer: [0], lives: 20 };
   const LIST = [
     { id: 'c1', ramp: [.32, 1.35], name: 'Red Hold', col: RED, tier: 2, W: 19, H: 13, exit: [9, 12], hp: 420, start: 130, slots: [{ n: 'Red', col: RED, x: 1, y: 1, w: 17, h: 11 }], spawns: [{ s: 0, x: 9, y: 0 }], doors: [],
+      spots: [{ id: 'cage', x: 19.4, y: 9, need: 3, from: 2, till: 4 }, { id: 'cage', x: 19.4, y: 3, need: 3, from: 5, till: 7 }],
       waves: [[0, 6, 1], [2, 5, 2], [1, 6, 3], [0, 12, 4], [4, 4, 5], [2, 8, 6], [1, 8, 7], [0, 20, 8, 1.3]],
-      tale: 'The watch at Red Hold has not rung its bell for three mornings. The stove is still warm, the bread is cut, and every pair of boots by the door has been turned to face uphill.',
-      job: 'Hold the top of the pass while the people pack the sled. Your towers are the maze: make the walk long.',
-      verse: [[5, 'Up on the ridge the bell begins to ring. The rope hangs still.']],
-      won: 'By morning the yard is trodden flat and the sled is loaded. The stove has gone out by itself, and there are more boots by the door than there were last night.' },
+      deed: 'Two hay carts lie tipped over by the right wall. Send Joren to one, and after 3 seconds two more people reach the sled.',
+      job: 'Hold the top of the pass while the people pack the sled. Your towers are the maze: make the walk long.' },
     { id: 'c2', ramp: [.45, 1.7], name: 'Blue Hold', col: BLUE, tier: 3, W: 19, H: 13, exit: [15, 12], hp: 420, start: 190, slots: [{ n: 'Blue', col: BLUE, x: 1, y: 1, w: 17, h: 11 }], spawns: [{ s: 0, x: 3, y: 0 }], doors: [],
+      spots: [{ id: 'bell', x: 19.6, y: 8, need: 1 }],
       waves: [[2, 7, 3], [3, 6, 4], [0, 14, 5], [1, 8, 6], [3, 8, 7], [4, 5, 8], [7, 3, 9], [2, 9, 10], [3, 12, 11, 1.2]],
-      tale: 'The wind drops at Blue Hold and the sky goes on moving. They have stopped the chapel clock with a rag and wound wool around the bell, because the things in the air come down to whatever ticks.',
-      job: 'Fliers come here, and they pass over every wall. Anti-air towers are open to you now.',
-      verse: [[7, 'Something heavy settles on the chapel roof, and the snow slides off in one long sheet.']],
-      won: 'The rafters are scored white from end to end with the marks of claws. Under them, on the inside of the door, the marks are lower down, and small.' },
-    { id: 'c3', tough: 1.08, ramp: [.5, 2.05], name: 'Purple Hold', col: PURPLE, tier: 4, W: 21, H: 15, exit: [16, 14], hp: 500, start: 260, slots: [{ n: 'Purple', col: PURPLE, x: 1, y: 1, w: 19, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 0, y: 9, from: 4, pack: .6 }], doors: [],
+      deed: 'Send Joren to the chapel bell and he rings it. Every flier lands for 5 seconds, where all of your towers can hit it.',
+      job: 'Fliers come here, and they pass over every wall. Anti-air towers are open to you now.' },
+    { id: 'c3', tough: 1.2, ramp: [.5, 2.05], name: 'Purple Hold', col: PURPLE, tier: 4, W: 21, H: 15, exit: [16, 14], hp: 500, start: 260, slots: [{ n: 'Purple', col: PURPLE, x: 1, y: 1, w: 19, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 0, y: 9, from: 4, pack: .6 }], doors: [],
+      spots: [{ id: 'bricks', x: -.25, y: 9 }],
       waves: [[2, 7, 5], [0, 14, 6], [4, 5, 7], [1, 7, 8], [6, 6, 9], [3, 8, 10], [2, 9, 11], [0, 18, 12], [4, 6, 13], [8, 1, 13, .6]],
-      tale: 'There is a second door in the cellar at Purple Hold. The mason bricked it up himself the winter the snow came early, and tonight there is frost on the wrong side of the mortar.',
-      job: 'One gate at the top. A second one opens in the left wall at level 4. A Stone golem comes last.',
-      verse: [[4, 'The bricks come out of the cellar wall one at a time, and are set down on the far side in a neat row.']],
-      won: 'The golem goes down on its knees in the yard and stays there, and the snow begins to cover it. The cold that comes up through the cellar smells of turned earth.' },
+      deed: 'Joren can lean on the bricked-up gate and keep it shut a while longer. And from here on somebody offers him help, at a price.',
+      job: 'One gate at the top. A second one opens in the left wall at level 4. A Stone golem comes last.' },
     { id: 'c4', ramp: [.5, 1.9], name: 'Yellow Hold', col: YELLOW, tier: 5, W: 37, H: 23, exit: [18, 22], hp: 760, start: 360, group: [[0, 1, 2]], camp: [[6, 2], null, null],
       slots: [{ n: 'Yellow', col: YELLOW, x: 10, y: 1, w: 17, h: 9 }, { n: 'Left yard', col: YELLOW, x: 1, y: 11, w: 17, h: 9 }, { n: 'Right yard', col: YELLOW, x: 19, y: 11, w: 17, h: 9 }], spawns: [{ s: 0, x: 18, y: 0 }],
       doors: [...row(10, 11, 13), ...row(10, 23, 25), ...row(20, 14, 16), ...row(20, 20, 22), ...row(21, 14, 22)], shut: [row(10, 23, 25), row(10, 11, 13)], paths: [[0, 0], [0, 1]],
+      spots: [{ id: 'sign', x: 18, y: 10, need: 1.5 }],
       waves: [[0, 16, 7], [2, 10, 8], [5, 8, 9], [1, 10, 10], [7, 4, 11], [4, 8, 12], [6, 8, 13], [5, 10, 14], [3, 14, 15], [2, 14, 16], [10, 1, 16, 1.1]],
-      tale: 'The road splits at Yellow Hold, and so do they. Half go left and half go right, and they sort themselves at the fork without a sound, the way a congregation finds its pews.',
-      job: 'All three yards are yours. The creeps split in two below the first one, so what you build at the top meets all of them.',
-      verse: [[6, 'Two lines of lanterns come down the road, keeping step.']],
-      won: 'In the morning the signpost at the fork has been turned. Both its arms point down the hill, to the town.' },
+      deed: 'Send Joren to the signpost at the fork and he turns it. Everyone takes the road it points to.',
+      job: 'All three yards are yours. The creeps split in two below the first one, so what you build at the top meets all of them.' },
     { id: 'c5', tough: 1.12, ramp: [.55, 2.25], name: 'Green Hold', col: GREEN, tier: 5, W: 19, H: 25, exit: [14, 24], hp: 640, gold: 1.15, start: 420, fall: [0, 6], prefer: [1],
       slots: [{ n: 'Hanne’s yard', col: BLUE, x: 1, y: 1, w: 17, h: 11 }, { n: 'Green', col: GREEN, x: 1, y: 13, w: 17, h: 11 }], spawns: [{ s: 0, x: 14, y: 0 }], doors: row(12, 2, 4),
+      spots: [{ id: 'lantern', x: 19.4, y: 7 }],
       waves: [[2, 8, 8], [0, 16, 9], [1, 9, 10], [4, 7, 11], [3, 9, 12], [5, 9, 13], [6, 8, 14], [2, 12, 15], [7, 5, 16], [1, 13, 17], [11, 1, 18, .8]],
-      tale: 'Hanne keeps the upper yard and you keep the lower. She has sent her mother down to you on the sled, wrapped in the good blanket, and she raises her lantern to you across the snow.',
-      job: 'You hold the lower yard. Hanne holds the one above it with towers of her own, and what gets past her comes to you.',
-      verse: [[6, 'Hanne’s lantern goes out. After a while it is lit again, and it is carried lower than she carried it. Her towers are gone. Her yard and her gold are yours.']],
-      won: 'Her lantern is still burning on the gatepost. The glass has iced over from the inside, and there is a hand in the ice.' },
-    { id: 'c6', tough: 1.32, ramp: [.18, 1.45], name: 'Gray Hold', col: GRAY, tier: 5, W: 25, H: 16, exit: [12, 15], hp: 760, start: 620, lives: 25, slots: [{ n: 'Gray', col: GRAY, x: 1, y: 1, w: 23, h: 14 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 20, y: 0 }], doors: [],
+      deed: 'Hanne’s yard falls at level 6. While Joren stands in it with her, she holds out, for up to three levels.',
+      job: 'You hold the lower yard. Hanne holds the one above it with towers of her own, and what gets past her comes to you.' },
+    { id: 'c6', tough: 1.45, ramp: [.18, 1.45], name: 'Gray Hold', col: GRAY, tier: 5, W: 25, H: 16, exit: [12, 15], hp: 760, start: 620, lives: 25, slots: [{ n: 'Gray', col: GRAY, x: 1, y: 1, w: 23, h: 14 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 20, y: 0 }], doors: [],
+      spots: [{ id: 'pyre', x: 4.6, y: 15.9, need: 3, st: 1 }],
       waves: [[2, 5, 11], [0, 9, 12], [1, 6, 13], [4, 4, 14], [3, 6, 15], [5, 6, 16], [2, 7, 17], [6, 5, 18], [7, 3, 19], [0, 14, 20], [4, 5, 21], [1, 8, 22], [5, 8, 23], [9, 1, 24, .85]],
-      tale: 'This is the last door before the town. Everything that got past you on the way down has been standing in the trees since dusk, and the ones you left behind are standing with it, in the order they were left.',
-      job: 'Two gates, one wall, and nobody behind you. What you let through comes back here, and so does everyone who stayed. The Winter King comes last.',
-      verse: [[14, 'He comes on foot. The snow takes no print of him, and the dogs in the town lie down.']],
-      won: 'The King goes down in the gateway and the snow closes over him. In the town a shutter opens, then another, and the smoke from the last fire goes straight up.' },
+      deed: 'The bonfire makes all towers up to 25% stronger, and it burns down. Joren can feed it.',
+      job: 'Two gates, one wall, and nobody behind you. What you let through comes back here, and so does everyone who stayed. The Winter King comes last.' },
     // Part two: Captain Wren, and the Warden who held Gray Hold.
-    { id: 'c7', tough: 1.06, ramp: [.35, 1.05], name: 'The Thorn Gates', col: '#4f9d6b', tier: 5, W: 21, H: 31, exit: [10, 30], hp: 760, start: 480, group: [[0, 1, 2]], look: 2, lose: [[2, 5], [1, 9]],
+    { id: 'c7', tough: 1.2, ramp: [.35, 1.05], name: 'The Thorn Gates', col: '#4f9d6b', tier: 5, W: 21, H: 31, exit: [10, 30], hp: 760, start: 480, group: [[0, 1, 2]], look: 2, lose: [[2, 5], [1, 9]],
       slots: [{ n: 'Last Gate', col: '#4f9d6b', x: 1, y: 21, w: 19, h: 9 }, { n: 'Second Gate', col: '#4f9d6b', x: 1, y: 11, w: 19, h: 9 }, { n: 'First Gate', col: '#4f9d6b', x: 1, y: 1, w: 19, h: 9 }], spawns: [{ s: 2, x: 10, y: 0 }], doors: [...row(10, 3, 5), ...row(20, 15, 17)],
+      spots: [{ id: 'winch', x: 21.2, y: 7, need: 3, room: 2 }, { id: 'winch', x: 21.2, y: 17, need: 3, room: 1 }],
       waves: [[2, 8, 8], [1, 9, 9], [0, 16, 10], [5, 8, 11], [4, 8, 12], [3, 9, 13], [6, 8, 14], [2, 12, 15], [1, 12, 16], [7, 5, 17], [4, 10, 18], [5, 12, 19], [10, 1, 20, .8]],
-      tale: 'A year on, the Warden of Gray Hold comes south with the King’s crown on his head and the snow walking behind him. Captain Wren has three gates, forty bows, and a wood where every bird has stopped in the same breath.',
-      job: 'Three gates, one behind the other. The First Gate falls at level 5 and the Second at level 9, whatever you do. Towers lost with a gate give back half their gold.',
-      verse: [[5, 'The First Gate opens inward, gently, like a door in a sickroom. Everything built there is gone.'], [9, 'The Second Gate burns blue and gives no heat. There is one gate left.']],
-      won: 'Wren is the last one standing on the wall when it grows light. He climbs up to her himself, draws off his glove, and closes her eyes with his thumb.' },
-    { id: 'c8', tough: 1.12, ramp: [.14, 1.4], name: 'The King’s Road', col: '#5b8fc9', tier: 5, W: 23, H: 15, exit: [18, 14], hp: 620, start: 520, tithe: [.25, 0], slots: [{ n: 'The road', col: '#5b8fc9', x: 1, y: 1, w: 21, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }], doors: [],
+      deed: 'Each lost gate has a winch. If Wren turns it before the gate falls, you get all the gold back instead of half.',
+      job: 'Three gates, one behind the other. The First Gate falls at level 5 and the Second at level 9, whatever you do. Towers lost with a gate give back half their gold.' },
+    { id: 'c8', ramp: [.14, 1.4], name: 'The King’s Road', col: '#5b8fc9', tier: 5, W: 23, H: 15, exit: [18, 14], hp: 620, start: 520, tithe: [.25, 0], slots: [{ n: 'The road', col: '#5b8fc9', x: 1, y: 1, w: 21, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }], doors: [],
+      spots: [{ id: 'stone', x: 23.7, y: 11, need: 3 }],
       waves: [[2, 8, 10], [1, 9, 11], [2, 12, 12], [4, 7, 13], [3, 9, 14], [1, 12, 15], [6, 8, 16], [2, 14, 17], [4, 10, 18], [7, 5, 19], [2, 18, 20], [11, 1, 20, .7]],
-      tale: 'On the third night Wren opens her eyes under the snow, because he has said her name. Her hands string the bow without her. Along the hedges the living are coming up the road with lanterns and handcarts, to take their dead home.',
-      job: 'You guard his road now. Whenever a level starts, the King takes a quarter of the gold you have not spent.',
-      verse: [[6, 'A man on the road calls out to her, and uses the name only her sister used.']],
-      won: 'They are laid along the ditch in a row with their faces covered. Her hand goes down the row, stops above one of them, and is moved on.' },
-    { id: 'c9', tough: 1.32, ramp: [.17, 1.35], name: 'The Quiet', col: '#8f7bd0', tier: 5, W: 23, H: 15, exit: [4, 14], hp: 640, start: 560, tithe: [.33, 6], slots: [{ n: 'The birches', col: '#8f7bd0', x: 1, y: 1, w: 21, h: 13 }], spawns: [{ s: 0, x: 18, y: 0 }, { s: 0, x: 0, y: 3, from: 6, pack: .6 }], doors: [],
+      deed: 'The King counts through the stone by the road. Send Wren to it and he takes nothing for the next two levels.',
+      job: 'You guard his road now. Whenever a level starts, the King takes a quarter of the gold you have not spent.' },
+    { id: 'c9', tough: 1.2, ramp: [.17, 1.35], name: 'The Quiet', col: '#8f7bd0', tier: 5, W: 23, H: 15, exit: [4, 14], hp: 640, start: 560, tithe: [.33, 6], slots: [{ n: 'The birches', col: '#8f7bd0', x: 1, y: 1, w: 21, h: 13 }], spawns: [{ s: 0, x: 18, y: 0 }, { s: 0, x: 0, y: 3, from: 6, pack: .6 }], doors: [],
+      spots: [{ id: 'archer', x: 9, y: 15.2, need: 4, from: 6 }, { id: 'archer', x: 15, y: 15.2, need: 4, from: 6 }, { id: 'archer', x: -1.6, y: 11, need: 4, from: 6 }],
       waves: [[5, 8, 11], [0, 16, 12], [2, 10, 13], [3, 9, 14], [4, 7, 15], [5, 8, 16], [1, 9, 17], [6, 7, 18], [7, 4, 19], [0, 20, 20], [4, 9, 21], [8, 1, 21, .8]],
-      tale: 'Somewhere in the north the crown has cracked, no wider than a hair. Between one order and the next there is a silence now, and in it Wren can hear her own boots on the snow.',
-      job: 'The King takes a third of your unspent gold at every level until level 6. Then all of it comes back to you, and a second gate opens in the left wall.',
-      verse: [[6, 'His voice stops in the middle of a word. All along the road, every one of them turns to look at her.']],
-      won: 'She cuts the bowstring he gave her and ties back her hair with it. Behind her in the dark forty bows are being strung, by hands that shake.' },
-    { id: 'c10', tough: 1.38, ramp: [.17, 1.25], name: 'The Warden’s Door', col: '#c9b37a', tier: 5, W: 25, H: 16, exit: [12, 15], hp: 800, start: 760, lives: 25, boss: 'The Warden', slots: [{ n: 'The gate', col: '#c9b37a', x: 1, y: 1, w: 23, h: 14 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 20, y: 0 }], doors: [],
+      deed: 'From level 6 three of her archers stand frozen beside the road. Wren can wake them, and they shoot for you.',
+      job: 'The King takes a third of your unspent gold at every level until level 6. Then all of it comes back to you, and a second gate opens in the left wall.' },
+    { id: 'c10', tough: 1.46, ramp: [.17, 1.25], name: 'The Warden’s Door', col: '#c9b37a', tier: 5, W: 25, H: 16, exit: [12, 15], hp: 800, start: 760, lives: 25, boss: 'The Warden', slots: [{ n: 'The gate', col: '#c9b37a', x: 1, y: 1, w: 23, h: 14 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 20, y: 0 }], doors: [],
       waves: [[2, 5, 13], [1, 6, 14], [5, 5, 15], [3, 6, 16], [4, 5, 17], [0, 12, 18], [6, 5, 19], [7, 3, 20], [2, 9, 21], [5, 8, 22], [10, 1, 22, .7], [1, 10, 23], [4, 8, 24], [9, 1, 25, .85]],
-      tale: 'Gray Hold still stands, and its door faces the other way now. The people from the sled have come out to meet her with blue light in their mouths, and behind them someone is coming slowly down the stair he once held alone.',
-      job: 'Two gates. Everyone he saved walks with him, one by one. The Warden comes last.',
-      verse: [[14, 'He stops in the gateway where he stood that night, and turns his back to her, as if there were still something behind him to keep out.']],
-      won: 'The crown rolls as far as the door and lies there on its side. Wren sets her heel on it, and all the way up the pass, one after another, the dark holds begin to show a light.' }];
+      deed: 'Send Wren close to the Warden and she says his name. He stops for 5 seconds. It works three times.',
+      job: 'Two gates. Everyone he saved walks with him, one by one. The Warden comes last.' }];
   // Where a computer builds in each hold: Hanne in her yard, and every hold when tools/balance.js plays it. Worked out by the main game's tools/plans.js.
   const MAZES = {
     c1: ["f6e6d6c6a69686665646261606g3f3e3c3b3a38373634333231301112131415161718191a1b1c1d1e1f1g8f8e8d8c8b8a89888786858483829184a1435547594b5d40af57a"],
@@ -83,7 +72,7 @@ const Holds = (() => {
     c8: ["4042444648494agcgbgag8g7g6g4g3g2h1i1j131211b2b3b5b6b7b8b9babbbcbf1e1d1c1b1a1918161da09192911727374767778d9d8d6d5d4c3e3f58999a9b9b3a394b8b7b6b5959697031323352515k3j3i3h5i5j5k7j7i7h9i9j91617jajb5365576993e7eb"],
     c9: ["091929394959698999a9b9cadaeagahaiak7j7i7g7f7e7c7b797877757473727174c2b3b5b1bg0g1h1i1j27a7b9c9bjbbbdc16141312j3j4214041424445666564636261338082838485a6a5a4a3j5b2b1i5h5g5f5e5d5c5c2d2e2f3g3h3c4d8f9h8j9fb00hcd0k091e325"] };
   MAZES.c10 = MAZES.c6;
-  LIST.forEach((h, i) => { h.n = i; const { n, tale, won, verse, fell, ...m } = h; Sim.MAPS[h.id] = { ...one, mazes: MAZES[h.id], d: h.job, shut: [[], []], paths: h.spawns.map((_, i) => [i, 0]), ...m }; });
+  LIST.forEach((h, i) => { h.n = i; const { n, ...m } = h; Sim.MAPS[h.id] = { ...one, mazes: MAZES[h.id], d: h.job, shut: [[], []], paths: h.spawns.map((_, i) => [i, 0]), ...m }; });
 
   // Two people ask for the one seat after each of the first five holds. do: what they give for the rest of the campaign.
   const PEOPLE = [
@@ -99,15 +88,19 @@ const Holds = (() => {
   // The hero grows by one level for every hold held, and learns one of two things there.
   const SKILLS = [
     [{ id: 'sweep', n: 'Wide swing', d: 'Every swing hits three creeps' }, { id: 'wall', n: 'Shield wall', d: 'Holds two more creeps, and each one longer' }],
-    [{ id: 'throw', n: 'Axe throw', d: 'Throws an axe at fliers and at creeps out of reach' }, { id: 'horn', n: 'War horn', d: 'Towers within 3 tiles of him deal 15% more damage' }],
+    [{ id: 'throw', n: 'Axe throw', d: 'Throws an axe at fliers and creeps up to 5 tiles away' }, { id: 'horn', n: 'War horn', d: 'Towers within 3 tiles of him deal 35% more damage' }],
     [{ id: 'slam', n: 'Ground slam', d: 'Stuns everything around him every 9 seconds' }, { id: 'wind', n: 'Second wind', d: 'Gets up after 5 seconds instead of 15, and heals twice as fast' }],
     [{ id: 'slayer', n: 'Giant killer', d: 'Triple damage to bosses' }, { id: 'brand', n: 'Burning axe', d: 'Everything he hits goes on burning' }],
     [{ id: 'oath', n: 'For those who stayed', d: 'Hits much harder' }, { id: 'ward', n: 'Not past me', d: 'The first three creeps to reach the door are thrown back to the gate' }], null,
     [{ id: 'split', n: 'Three arrows', d: 'Every shot hits three creeps' }, { id: 'pin', n: 'Pinning shot', d: 'Everything she hits is slowed by 30%' }],
-    [{ id: 'far', n: 'The long shot', d: 'Reaches 2 tiles further' }, { id: 'horn', n: 'Captain’s call', d: 'Towers within 3 tiles of her deal 15% more damage' }],
+    [{ id: 'far', n: 'The long shot', d: 'Reaches 2 tiles further' }, { id: 'horn', n: 'Captain’s call', d: 'Towers within 3 tiles of her deal 35% more damage' }],
     [{ id: 'volley', n: 'Volley', d: 'Arrows rain on a whole group every 8 seconds' }, { id: 'slayer', n: 'Between the eyes', d: 'Triple damage to bosses' }]];
   const level = (run, at) => 1 + Object.keys(run.won).filter(i => part(+i) === part(at) && +i < at).length, learned = (run, at) => Object.fromEntries((run.sk || []).map((s, i) => s != null && SKILLS[i] && i < at && part(i) === part(at) ? [SKILLS[i][s].id, 1] : null).filter(Boolean));
-  const hero = (run, at) => ({ w: at < 6 ? 'joren' : 'wren', lv: level(run, at), sk: learned(run, at), c: at === 7 ? 1 : 0 });
+  const hero = (run, at) => ({ w: at < 6 ? 'joren' : 'wren', lv: level(run, at), sk: learned(run, at), c: at === 7 ? 1 : at < 6 ? Math.min(1, dark(run, at) / 8) : 0, gift: at > 1 && at < 6 ? 1 : 0, left: at < 6 ? sled(run, at) : null });
+  // The people on Pell's sled. Eight set out; every hold adds those who were found and the one who got the seat; every use of
+  // the King's power takes one. Only the try that held the hold counts.
+  const START = 8, sum = (run, at, k) => Object.entries(run.won).reduce((a, [i, w]) => a + (+i < Math.min(6, at) ? w[k] || 0 : 0), 0), dark = (run, at) => sum(run, at, 'dark'), sled = (run, at) => Math.max(0, START + 2 * sum(run, at, 'found') + run.seat.filter((s, i) => s != null && i < Math.min(5, at)).length - dark(run, at));
+  const GONE = ['Pia', 'Old Anders', 'The Holm boy', 'Bettan', 'Signe', 'Rolf', 'Mother Agda', 'Little Mats', 'Jon the piper', 'Elsa Holm', 'The baker', 'Father Lorens', 'Greta', 'Nob', 'Aunt Sif', 'Kettil'];
   const HANNE = 'Hanne', first = p => p.id === 'karr' ? 'Widow Karr' : p.id === 'ede' ? 'Sister Ede' : p.n.split(',')[0];
 
   // run: { won: { holdIndex: { lives, got: {creep: n} } }, seat: [index picked after hold i] }
@@ -128,12 +121,14 @@ const Holds = (() => {
   const foot = (run, i) => { const h = LIST[i], from = UNDER[i], l = [...(from == null ? [] : run.maze?.[from] ? towers(run.maze[from]) : plain(from)), ...towers(run.ruin?.[i])]; return [...new Set(l.filter(([x, y]) => h.slots.some(s => x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h)).map(([x, y]) => y * h.W + x))]; };
   // At Gray Hold: on even levels what one earlier hold let through, on odd ones who was left there, and Hanne near the end.
   function extra(run) {
-    const l = []; for (let i = 0; i < 5; i++) { for (const [k, n] of passed(run, i)) l.push({ l: 2 + i * 2, k, n, hp: Sim.CREEPS[k].boss ? .3 : .45 }); if (run.seat[i] != null) l.push({ l: 3 + i * 2, k: 5, n: 1, hp: 2.2, who: first(PEOPLE[i][1 - run.seat[i]]) }); }
-    l.push({ l: 13, k: 5, n: 1, hp: 3, who: HANNE }); return l;
+    const l = []; for (let i = 0; i < 5; i++) { for (const [k, n] of passed(run, i)) l.push({ l: 2 + i * 2, k, n, hp: Sim.CREEPS[k].boss ? .3 : .45 }); if (run.seat[i] != null) l.push({ l: 3 + i * 2, k: 5, n: 1, hp: 2.2, who: first(PEOPLE[i][1 - run.seat[i]]), id: PEOPLE[i][1 - run.seat[i]].id }); }
+    l.push({ l: 13, k: 5, n: 1, hp: 3, who: HANNE, id: 'hanne' }); for (let n = 0; n < Math.min(GONE.length, dark(run, 5)); n++) l.push({ l: 2 + n % 11, k: 2, n: 1, hp: 1.1, who: GONE[n], id: 'gone' + n }); return l;
   }
+  // Whoever was left at one hold comes in with the creeps at the next.
+  const after = (run, i) => { const s = run.seat[i - 1], p = PEOPLE[i - 1]; return i > 0 && i < 5 && s != null ? [{ l: 4, k: 2, n: 1, hp: 1.8, who: first(p[1 - s]), id: p[1 - s].id }] : []; };
   // At the Warden's door the people from the sled walk in, one every other level.
-  const saved = run => PEOPLE.slice(0, 5).map((p, i) => first(p[run.seat[i] ?? 0])), escort = run => saved(run).map((who, i) => ({ l: 3 + i * 2, k: 5, n: 1, hp: 2.4, who }));
-  const setup = (run, i, fac, diff, seed) => { const b = bonus(run, i); return { map: LIST[i].id, slot: Sim.MAPS[LIST[i].id].prefer[0], fac, diff, seed: seed || Math.floor(Math.random() * 1e9), rules: { push: 0, strike: 0, grave: 1, trick: 1, air: 0 }, camp: { bo: b, extra: i === 5 ? extra(run) : i === 9 ? escort(run) : [], foot: foot(run, i), wear: wear(run, i), hero: hero(run, i) } }; };
-  return { LIST, PEOPLE, setup, passed, first, saved, bonus, part, SKILLS, hero, HANNE, layout, towers, share, wear, plain, foot, UNDER };
+  const saved = run => PEOPLE.slice(0, 5).map((p, i) => first(p[run.seat[i] ?? 0])), escort = run => saved(run).map((who, i) => ({ l: 3 + i * 2, k: 5, n: 1, hp: 2.4, who, id: PEOPLE[i][run.seat[i] ?? 0].id }));
+  const setup = (run, i, fac, diff, seed) => { const b = bonus(run, i); return { map: LIST[i].id, slot: Sim.MAPS[LIST[i].id].prefer[0], fac, diff, seed: seed || Math.floor(Math.random() * 1e9), rules: { push: 0, strike: 0, grave: 1, trick: 1, air: 0 }, camp: { bo: b, extra: i === 5 ? extra(run) : i === 9 ? escort(run) : after(run, i), foot: foot(run, i), wear: wear(run, i), hero: hero(run, i), ...(i === 9 ? { old: learned(run, 5) } : {}) } }; };
+  return { LIST, PEOPLE, setup, passed, first, saved, bonus, part, SKILLS, hero, HANNE, START, GONE, dark, sled, layout, towers, share, wear, plain, foot, UNDER };
 })();
 if (typeof module !== 'undefined') module.exports = Holds;
