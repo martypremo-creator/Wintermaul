@@ -6,14 +6,14 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; { const OFF = { shell: 1 }, fresh = opt.rv !== 2; opt.rv = 2; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, OFF[k] && (fresh || !opt.rules || opt.rules[k] == null) ? 0 : opt.rules && opt.rules[k] === 0 ? 0 : 1])); } // house rules: on unless switched off. Those in OFF start switched off, also for whoever had them on only because everything used to be on (Marty on the shells: a forced miss on the top row is annoying)
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 42; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 43; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'On Nine players the computers now differ: every match two are weaker, one is stronger, and each builds its own maze with its own habits. Gray gets two small gates of its own from level 4, and levels 23 to 29 are tougher on Fair. Both are house rules.';
+  const NEWS = 'Click an enemy, the waiting wave or a level in the bottom bar to read its page. Controls as in Warcraft 3: a click builds one tower, a drag builds a row, Shift keeps building, a right click or Escape goes back one step. The old way is in Options under Keep building. Random picks your color.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
-  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31, 28: 32, 29: 39, 30: 41.1 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
+  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31, 28: 32, 29: 39, 30: 41.1, 31: 42 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
   $('fresh').innerHTML = KEPT ? `<b>Version ${ver(BUILD)}</b>An older version, kept so that a match in progress can be finished. <a href="../../">Open the current version</a>` : `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -365,6 +365,7 @@ ui: {
     }
     for (const p of puffs) { const q = P(p.x, p.y); g.globalAlpha = Math.min(1, p.l * 2); Art.disc(g, p.col, q[0], q[1], c * .07); } g.globalAlpha = 1;
     light(); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker, zoom: zk, key: clip ? -1 : matchNo }); gateTalk(); showPings(); } if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
+    if (foe && foe.id && playing) { const k = S.creeps.find(k => k.id === foe.id); if (k) { const q = P(k.x, k.y - (CREEPS[k.k].air ? .5 : 0)), r = c * Math.max(.5, Art.SIZE[k.k] * .5); g.save(); g.strokeStyle = '#ffe08a'; g.lineWidth = Math.max(2, c * .07); g.setLineDash([c * .28, c * .2]); g.lineDashOffset = -clock * c; g.beginPath(); g.ellipse(q[0], q[1] + r * .35, r, r * .55, 0, 0, 7); g.stroke(); g.restore(); } }
     if (gh) {
       const p = me(), T = FACTIONS[p.fac].towers[pick], wk = routeKey + S.creeps.length + Math.floor(clock * 5); if (wk !== whyKey) { whyKey = wk; whyVal = Sim.why(S, me(), ...hover); }
       const e = whyVal, q = P(...hover); g.fillStyle = e ? '#d2323a77' : p.gold < T.cost ? '#d2a23277' : '#3f8a5077'; g.fillRect(q[0] - c / 2, q[1] - c / 2, c, c); if (!e) ring(hover[0], hover[1], T.r, '#16302f66', '#16302f12');
@@ -450,7 +451,7 @@ ui: {
     const p = me(), F = FACTIONS[p.fac];
     $('build').querySelector('.row').innerHTML = F.towers.map((t, i) => `<button class="it" data-b="${i}" style="--e:${elCol(p.fac, i)}"><kbd>${i + 1}</kbd>${t.pays ? '' : `<span class="el">${gem(t.el)}</span>`}<span class="vs"></span><canvas></canvas><span class="at ${reach(t)[0]}">${reach(t)[1]}</span><span class="nm">${t.role}<small>${t.n}</small></span>${cost(t.cost)}</button>`).join('');
     $('build').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, p.fac, i, 2)));
-    $('wave').querySelector('.row').innerHTML = '<button id="callW"><span id="callN"></span><b id="callT"></b><span id="callB">Start now <span class="c" id="callG"></span></span><span id="callR"></span></button>' + [0, 1, 2, 3, 4].map(() => '<div class="wv"><canvas></canvas><span class="nm"></span><span class="ch"></span></div>').join('');
+    $('wave').querySelector('.row').innerHTML = '<button id="callW"><span id="callN"></span><b id="callT"></b><span id="callB">Start now <kbd>N</kbd> <span class="c" id="callG"></span></span><span id="callR"></span></button>' + [0, 1, 2, 3, 4].map(() => '<div class="wv"><canvas></canvas><span class="nm"></span><span class="ch"></span></div>').join('');
     $('callW').onclick = () => { if (playing && !act({ a: 'call' })) { beep(300, .2, 'sawtooth', .03, 180); hud(); } }; waves();
     $('rows').innerHTML = S.P.map((q, i) => `<button class="p" data-l="${i}" style="--s:${SLOTS[i].col}" title="${SLOTS[i].d} The number after the name is how many creeps are there."><b></b><em></em></button>`).join(''); dps = [];
     $('mini').onpointerdown = e => { const r = $('mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * (W + SIDE * 2) - SIDE, y = (e.clientY - r.top) / r.height * H; if (aim || e.altKey) { e.preventDefault(); ping(x - .5, y - .5); return; } if (c <= fit * 1.02) cam.z = near(); cam.x = x; cam.y = y; camera(); };
@@ -506,7 +507,7 @@ function welcome() {
     const v = view >= 0 && Sim.owner(S, view) !== seat ? view : -1, sale = v >= 0 && Sim.buyable(S, seat, v), tk = playing ? 'v' + v + sale : 'demo';
     if ($('tag').dataset.k !== tk) { $('tag').dataset.k = tk; $('tag').hidden = playing && v < 0; $('tag').innerHTML = !playing ? 'Computer team' : v < 0 ? '' : `${nm(v)}, ${FACTIONS[S.P[v].fac].name} ${Sim.common(S, v) ? '' : '<button id="give">Give 50 gold</button>'}${sale ? '<button id="buy"></button>' : ''}`; if ($('buy')) $('buy').onclick = () => { const e = act({ a: 'buy', to: v }); toast(e || `${SLOTS[v].n}’s area, towers and income are yours`, e ? 1 : 0); routeKey = ''; hud(); }; if ($('give')) $('give').onclick = () => { const n = Math.min(50, Math.floor(me().gold)), e = act({ a: 'give', to: v }); toast(e || `Gave ${nm(v)} ${n} gold`, e ? 1 : 0); hud(); }; }
     if ($('buy') && sale) { const n = Sim.price(S, v); $('buy').textContent = n ? `Take over for ${money(n)} gold` : 'Take over, free'; $('buy').disabled = p.gold < n; }
-    opening(); townPanel(); offer(); if (fac_ !== p.fac) { fac_ = p.fac; panels(); } info(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => k.k === 9) ? 3 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
+    opening(); townPanel(); offer(); if (fac_ !== p.fac) { fac_ = p.fac; panels(); } info(); foeCard(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => k.k === 9) ? 3 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
   }
   // ---- tower details: a tip that follows the pointer, and a small card beside the tower you clicked ----
   const towerAt = h => { const id = S.grid[h[1] * W + h[0]]; return id > 0 ? id : 0; };
@@ -618,6 +619,39 @@ function welcome() {
   const nameless = () => lobbied() && !clean(opt.name);
   $('say').addEventListener('blur', () => $('chat').classList.remove('open')); $('say').addEventListener('focus', () => $('chat').classList.add('open'));
 
+  // ---- an enemy's page: click a creep, the wave waiting at a gate or a level in the bottom bar. Facts only. ----
+  // foe: { id } follows one creep for as long as it lives; { k, l } is its kind as it comes in level l.
+  const LORE = ['They come first because nobody could stop them from coming.', 'You hear the pack long before you see it, and you see it only briefly.', 'Men who chose the Winter King over an empty larder.', 'A wall is something that happens to other creatures.', 'Each one wears the iron of a village that said no.', 'What the cold keeps of those who froze on the road.', 'They sing the dead back onto their feet, and the song carries.', 'Too proud to land, too hungry to turn back.', 'The mountain got up and went for a walk.', 'He has never lost a siege. He has never needed to hurry.', 'Three graves of grudge, held together by habit.', 'Cut it, and the frost closes the wound before the blade is out.'];
+  let foe = null, foeKey = '';
+  const foeAt = (tx, ty) => { let best = null, bd = 1e9; for (const k of S.creeps) { const d = Math.hypot(k.x - tx, k.y - (CREEPS[k.k].air ? .5 : 0) - ty); if (d < Math.max(.75, Art.SIZE[k.k] * .6) && d < bd) { bd = d; best = k; } } return best; };
+  // The wave that waits outside a gate: the same ground gates.js keeps clear for it.
+  const waitAt = (tx, ty) => { if (S.level >= Sim.len(S)) return null; const w = Sim.levelInfo(S, S.level + 1); return Sim.SPAWNS.some((s, i) => { if (!w.from[i]) return false; const [dx, dy] = Gates.out(Sim, s); return !dx && !dy ? false : dy ? (ty - s.y) * dy > .4 && (ty - s.y) * dy < 4.5 && Math.abs(tx - s.x) < 6 : Math.abs(ty - s.y) < 3 && (tx - s.x) * dx > .4 && (tx - s.x) * dx < 5; }) ? { k: w.k, l: S.level + 1 } : null; };
+  function foeCard() {
+    const b = $('foe'), live = foe && foe.id ? S.creeps.find(k => k.id === foe.id) : null; if (foe && foe.id && !live) foe = { k: foe.k, l: foe.l, gone: 1 }; // it fell or got through: its page stays, as the kind it was
+    if (!foe || !playing) { if (!b.hidden) { b.hidden = true; foeKey = ''; } foe = null; return; }
+    const k = live ? live.k : foe.k, s = CREEPS[k], l = live ? live.l : foe.l, w = Sim.levelInfo(S, Math.max(1, l)), tr = S.rules.trick && s.boss ? Sim.trick(k).d : '', key = [k, l, live ? live.id : foe.gone ? 'gone' : 'kind'].join();
+    if (key !== foeKey) {
+      foeKey = key; b.hidden = false;
+      const kind = s.boss ? 'Boss' : s.air ? 'Flier' : s.c > 7 ? 'Swarm' : 'Creep', trait = [s.heal ? 'Heals the others of its kind near it. More of them do not heal faster.' : '', s.free ? 'Cannot be slowed or frozen for long.' : '', s.air ? 'Flies over every wall, from one opening to the next.' : '', tr ? tr + '.' : '', !s.heal && !s.free && !s.air && !s.boss ? s.d + '.' : ''].filter(Boolean).join(' ');
+      b.innerHTML = `<button id="foeX" aria-label="Close">×</button><div class="hd"><canvas></canvas><div><h3>${s.n}</h3><em>${kind}, level ${l}, ${s.air ? 'in the air' : 'on the ground'}</em></div></div><hr>
+        <p><b>Health</b> <span id="foeH"></span></p><div class="bar"><i id="foeB"></i></div>
+        <p><b>Speed</b> <span id="foeS"></span></p>
+        <p><b>${live ? 'Came with' : 'Comes as'}</b> ${w.n} in the level${(u => u.length > 1 ? `: ${u[0]} at a big gate, ${u[u.length - 1]} at a small one` : w.from.filter(n => n).length > 1 ? `, ${u[0]} a gate` : '')([...new Set(w.from.filter(n => n))].sort((a, b) => b - a))}</p><hr>
+        <p><b>Weak to</b> ${s.weak.length ? names(s.weak) + `, +${Math.round((Sim.WEAK - 1) * 100)}% damage` : 'nothing'}</p>
+        <p><b>Resists</b> ${s.res.length ? names(s.res) + ', half damage' : 'nothing'}</p><hr>
+        <p><b>Trait</b> ${trait}</p>
+        <p><b>If it gets through</b> −${s.life || 1} ${(s.life || 1) === 1 ? 'life' : 'lives'}</p>
+        <p><b>Pays</b> <span class="c" id="foeG"></span> gold when it falls</p>
+        <p id="foeN"></p><hr><p class="lore">${LORE[k] || ''}</p>`;
+      Art.icon(b.querySelector('canvas'), q => { q.translate(0, -.08); Art.creep(q, k, 0); }, 1.45 / Art.SIZE[k] * (k ? 1 : 1.25)); $('foeX').onclick = () => { foe = null; foeCard(); };
+    }
+    const hp = live ? Math.max(0, live.hp) : w.hp, mx = live ? live.mx : w.hp, sp = s.sp * (live ? (live.fast || 1) * (live.sl > 0 && !s.free ? 1 - live.sf : 1) : 1);
+    const set = (id, v) => { const e = $(id); if (e.dataset.v !== v) { e.dataset.v = v; e.innerHTML = v; } };
+    set('foeH', live ? `${num(hp)} of ${num(mx)}` : foe.gone ? `gone. ${num(mx)} each` : `${num(mx)} each`); $('foeB').style.width = (mx ? hp / mx * 100 : 0) + '%';
+    set('foeS', `${+sp.toFixed(1)} tiles a second${live && sp < s.sp - .01 ? `, slowed from ${s.sp}` : ''}`); set('foeG', String(Math.round(live ? live.b : w.gold)));
+    set('foeN', live ? [live.ug ? 'In a shell of ice: nothing hurts it before Gray' : '', live.sl > 0 && !s.free ? `Slowed by ${Math.round(live.sf * 100)}%` : '', live.pt > 0 ? 'Poisoned' : '', live.sh > 0 ? `Cursed: takes ${Math.round((live.sa || .25) * 100)}% more damage` : '', live.ck ? 'Cracked by a team strike' : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('') : '');
+  }
+
   let infoKey = ''; function info() {
     tip(); const t = sel && playing && S.towers.find(t => t.id === sel), b = $('info'); if (!t) { b.hidden = true; infoKey = ''; sel = 0; eye = false; return; }
     const own = ours(t), T = Sim.typ(S, t), up = Sim.upCost(S, t), key = [t.id, t.lv, t.md, Sim.boost(S, t), up, sureOf(t) ? 1 : 0].join();
@@ -625,7 +659,7 @@ function welcome() {
       infoKey = key; b.hidden = false; const ask = sureOf(t), pick = own && t.lv === Sim.MAXLV - 1 && T.fin;
       // The buttons come first and the card keeps its corner, so nothing below can push them out from under the pointer.
       // Selling is confirmed on the other side of the row, where Aim was, so no number of clicks on one spot can sell a tower.
-      b.innerHTML = `<h3>${T.n}${T.vn ? `<em>${T.vn}</em>` : ''}</h3>${T.vn ? `<p class="vd">${T.vd}</p>` : ''}<div class="pips" title="Level ${t.lv} of ${Sim.MAXLV}">${Array.from({ length: Sim.MAXLV }, (_, i) => `<i class="${i < t.lv ? 'on' : ''}"></i>`).join('')}<span>Level ${t.lv}${pick ? '. Last upgrade: pick one' : ''}</span></div>${t.o === seat ? '' : `<p>${nm(t.o)}’s tower</p>`}` + (own ? `<div class="btns${pick ? ' two' : ''}"><button id="iU"></button>${pick ? '<button id="iV"></button>' : ''}${ask ? `<button id="iY">Yes, sell</button><button id="iN">Keep it</button>` : `<button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS" title="Asks before it sells (X)">Sell for ${money(Sim.refund(t))}</button>`}</div>` : '') +
+      b.innerHTML = `<h3>${T.n}${T.vn ? `<em>${T.vn}</em>` : ''}</h3>${T.vn ? `<p class="vd">${T.vd}</p>` : ''}<div class="pips" title="Level ${t.lv} of ${Sim.MAXLV}">${Array.from({ length: Sim.MAXLV }, (_, i) => `<i class="${i < t.lv ? 'on' : ''}"></i>`).join('')}<span>Level ${t.lv}${pick ? '. Last upgrade: pick one' : ''}</span></div>${t.o === seat ? '' : `<p>${nm(t.o)}’s tower</p>`}` + (own ? `<div class="btns${pick ? ' two' : ''}"><button id="iU"></button>${pick ? '<button id="iV"></button>' : ''}${ask ? `<button id="iY">Yes, sell</button><button id="iN">Keep it</button>` : `<button id="iM" title="Which creep it shoots">Aim: ${['first', 'strongest', 'nearest'][t.md]}</button><button id="iS" title="Asks before it sells (X)">Sell for ${money(Sim.refund(t))} <kbd>X</kbd></button>`}</div>` : '') +
         `<div class="more">${own && up && !pick ? '<div class="ba"><canvas></canvas><span>→</span><canvas></canvas></div>' : ''}${stats(T, t.lv, Sim.boost(S, t), own && up)}${traits(T)}<p class="tr">Dealt <span id="dealt"></span> damage</p></div>`;
       b.querySelectorAll('.ba canvas').forEach((e, i) => Art.icon(e, q => { q.translate(0, .12); Art.tower(q, S.P[t.o].fac, t.k, t.lv + i, tint(t.o)); }, .74)); eye = false;
       if (own) {
@@ -636,7 +670,7 @@ function welcome() {
     }
     if (own) { const short = up - Math.floor(me().gold), cost = short > 0 ? `<span class="c">${money(up)}</span>, ${money(short)} short` : `<span class="c">${money(up)}</span>`, two = t.lv === Sim.MAXLV - 1 && T.fin;
       // The last upgrade is a choice of two: each button says what the tower becomes.
-      [$('iU'), two && $('iV')].forEach((e, i) => { if (!e) return; const h = !up ? '<b>Fully upgraded</b>' : two ? `<canvas class="fl"></canvas><b>${T.fin[i].n}</b><span class="vd">${T.fin[i].d}</span><span>${cost}</span>` : `<b>Upgrade to level ${t.lv + 1}</b><span>${cost}</span>`; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const cv = e.querySelector('.fl'); if (cv) { const z = cv.width = cv.height = 168, q = cv.getContext('2d'); q.translate(z / 2, z * .7); q.scale(48, 48); Art.final(q, S.P[t.o].fac, t.k, i, tint(t.o), 1.3, 48); } } /* the picture of what the tower becomes: a fact, not advice */ e.className = !up ? 'max' : short > 0 ? 'poor' : ''; }); }
+      [$('iU'), two && $('iV')].forEach((e, i) => { if (!e) return; const h = !up ? '<b>Fully upgraded</b>' : two ? `<canvas class="fl"></canvas><b>${T.fin[i].n}</b><span class="vd">${T.fin[i].d}</span><span>${cost}</span>` : `<b>Upgrade to level ${t.lv + 1} <kbd>U</kbd></b><span>${cost}</span>`; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; const cv = e.querySelector('.fl'); if (cv) { const z = cv.width = cv.height = 168, q = cv.getContext('2d'); q.translate(z / 2, z * .7); q.scale(48, 48); Art.final(q, S.P[t.o].fac, t.k, i, tint(t.o), 1.3, 48); } } /* the picture of what the tower becomes: a fact, not advice */ e.className = !up ? 'max' : short > 0 ? 'poor' : ''; }); }
     $('dealt').textContent = money(t.dealt); anchor();
   }
   // Keep the card beside its tower while the camera moves. On phones it sits at the bottom instead.
@@ -669,7 +703,7 @@ function welcome() {
   function coach() {
     const mine = playing ? S.towers.filter(t => t.o === seat) : [], n = mine.length; let m = '';
     if (playing && !S.over && opt.seen < 2) {
-      if (n < 4) m = `Your area has ${SLOTS[seat].n.toLowerCase()} marks at its corners${common_() ? `, and you both build in ${common_().n} at the bottom` : ''}. Pick a tower, then click or drag to build a wall with a gap at one end. WASD or right-drag moves the camera.`;
+      if (n < 4) m = `Your area has ${SLOTS[seat].n.toLowerCase()} marks at its corners${common_() ? `, and you both build in ${common_().n} at the bottom` : ''}. Press 1 to 5 for a tower, then click to build one or drag to build a row, with a gap at one end. Hold Shift to keep building. A right click or Escape cancels. WASD or right-drag moves the camera.`;
       else if (n < 14) m = 'Add a second wall two tiles from the first, with its gap at the other end, so creeps zigzag.';
       else if (S.level < 5 && !mine.some(t => t.k === 3)) m = 'Level 4 is all fliers, and they ignore walls. Anti-air towers hit them hardest.';
       else if (S.level < 8 && !mine.some(t => t.lv > 1)) m = 'Point at a tower to see its numbers. Press U or click it to upgrade. Every level changes how it looks.';
@@ -682,18 +716,23 @@ function welcome() {
   const pix = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
   const at = e => { const [x, y] = pix(e); return [Math.round((x - ox) / c), Math.round((y - oy) / c)]; };
   const inside = h => h[0] >= 0 && h[1] >= 0 && h[0] < W && h[1] < H, ptr = new Map(); let over = null, pan = null, pinch = 0; // over: the tile under the mouse, on the map or beside it
-  function place(h, quiet) { if (S.over) return; const e = act({ a: 'build', k: pick, x: h[0], y: h[1] }); if (e) { if (!quiet) toast(e); } else beep(230, .09, 'square', .04, 170); hud(); }
+  // A refused build says why right at the cursor, where the eyes are. In a drag only running out of gold is said, once.
+  let nearT, built = 0, dry = false; function refuse(m) { if (!mouse) { toast(m); return; } if (m === 'Not enough gold') { const p = $('purse'); p.classList.remove('short'); void p.offsetWidth; p.classList.add('short'); } const e = $('near'); e.textContent = m; e.style.transform = `translate(${Math.max(6, Math.min(innerWidth - 220, mouse.x + 16))}px,${Math.max(6, mouse.y - 34)}px)`; e.classList.add('on'); clearTimeout(nearT); nearT = setTimeout(() => e.classList.remove('on'), 1300); beep(150, .12, 'square', .03); }
+  function place(h, quiet) { if (S.over) return false; const e = act({ a: 'build', k: pick, x: h[0], y: h[1] }); if (e) { if (!quiet) refuse(e); else if (e === 'Not enough gold' && !dry) { dry = true; refuse(e); } } else { built++; beep(230, .09, 'square', .04, 170); } hud(); return !e; }
+  // One step back, the same for Escape and for a right click: the ping, the picked tower, the question before a sale, the base, the chosen tower, the look at another area.
+  function back() { if (aim) aiming(false); else if (pick >= 0) pick = -1; else if (sure) sure = null; else if (townOn) townOn = false; else if (sel) sel = 0; else if (foe) foe = null; else if (view !== -1) view = -1; else return; infoKey = ''; hud(); }
   cv.addEventListener('pointerdown', e => {
     if (playing && !e.button && (aim || e.altKey)) { const [x, y] = pix(e); e.preventDefault(); ping((x - ox) / c, (y - oy) / c); return; }
     if (!playing || e.button > 2) return; try { cv.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, pix(e));
     if (ptr.size === 2) { drag = null; hover = null; pan = null; const [a, b] = [...ptr.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
     // Right or middle button: move the camera, whatever is picked. A right click that never moved puts the tower down.
     if (e.button > 0) { drag = null; hover = null; pan = { p: pix(e), moved: 0, right: e.button === 2 }; cv.style.cursor = 'grabbing'; return; }
-    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];
-    if (id) { sel = id; pick = -1; pan = { p: pix(e), moved: 1 }; hud(); return; }
+    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]]; built = 0; dry = false;
+    // With a tower picked a click builds and does nothing else: on a tower or a base it says why not, and the tower stays picked.
+    if (pick >= 0) { drag = h; hover = h; if (e.pointerType === 'mouse') place(h); else pan = { p: pix(e), tap: h }; return; }
+    if (id) { sel = id; pan = { p: pix(e), moved: 1 }; hud(); return; }
     { const b = e.button ? -1 : baseAt(h); if (b >= 0) { if (b === seat) showTown(true); else toast(Sim.common(S, b) ? `The shared base: ${Sim.wood(S, b)} gold a level, split between you` : `${nm(b)}’s base: ${Sim.BASE[S.P[b].base].n}, ${Sim.wood(S, b)} gold a level from wood`, 0); return; } }
-    if (pick < 0) { pan = { p: pix(e), moved: 0 }; return; }
-    if (e.pointerType === 'mouse') { drag = h; hover = h; place(h); } else { drag = h; hover = h; pan = { p: pix(e), tap: h }; }
+    pan = { p: pix(e), moved: 0 };
   });
   cv.addEventListener('pointermove', e => {
     const q = pix(e), h = at(e); over = e.pointerType === 'mouse' ? h : null;
@@ -702,12 +741,16 @@ function welcome() {
     if (pan) { cam.x -= (q[0] - pan.p[0]) / c; cam.y -= (q[1] - pan.p[1]) / c; if (Math.hypot(q[0] - pan.p[0], q[1] - pan.p[1]) > 3) pan.moved = 1; pan.p = q; camera(); return; }
     if (e.pointerType === 'mouse') hover = inside(h) ? h : null;
   });
-  const up = e => { if (e.type === 'pointerup' && pan && pan.tap && ptr.size === 1) place(pan.tap); else if (pan && !pan.moved) { const id = pan.right && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) pick = -1; hud(); } ptr.delete(e.pointerId); drag = pan = null; cv.style.cursor = ''; pinch = 0; if (e.pointerType !== 'mouse') hover = null; };
+  // As in Warcraft 3 the tower is put down once it is built, unless Shift is held (or "Keep building" is on in the options). A finger has no Shift and keeps it.
+  const up = e => { if (e.type === 'pointerup' && pan && pan.tap && ptr.size === 1) place(pan.tap); else if (pan && !pan.moved) { if (pan.right) back(); else { const [x, y] = pix(e), tx = (x - ox) / c, ty = (y - oy) / c, k = e.type === 'pointerup' && playing ? foeAt(tx, ty) : null, wt = k || e.type !== 'pointerup' || !playing ? null : waitAt(tx, ty); if (k) foe = { id: k.id, k: k.k, l: k.l }; else if (wt) foe = wt; else if (sel) sel = 0; else foe = null; hud(); } } // a click on a creep or on the waiting wave opens its page; a click on bare ground closes the tower's card first, then the page
+    if (e.type === 'pointerup' && drag && built && pick >= 0 && e.pointerType === 'mouse' && !e.shiftKey && !opt.sticky) { pick = -1; hud(); } ptr.delete(e.pointerId); drag = pan = null; cv.style.cursor = ''; pinch = 0; if (e.pointerType !== 'mouse') hover = null; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { if (!drag) hover = null; });
   cv.addEventListener('wheel', e => { e.preventDefault(); if (playing) zoomAt(Math.exp(-e.deltaY * .0015), ...pix(e)); }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   const choose = i => { if (!playing) return; pick = pick === i ? -1 : i; sel = 0; hud(); };
   $('build').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) choose(+b.dataset.b); });
+  $('wave').addEventListener('click', e => { const b = e.target.closest('.wv[data-w]'); if (b && playing) { const l = +b.dataset.w; foe = { k: Sim.levelInfo(S, l).k, l }; hud(); } });
+  $('info').addEventListener('contextmenu', e => { e.preventDefault(); back(); });
   $('rows').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b && playing) look(+b.dataset.l); });
   function look(i) { view = i; goTo(i, !wide() || c > fit * 1.02); hud(); }
   $('bMap').onclick = () => { if (c > fit * 1.02 || off()) whole(); else goTo(seat, true); };
@@ -737,7 +780,7 @@ function welcome() {
   addEventListener('click', e => { if (opt.music && Music.state.ctx !== 'running') music(); });
   const toggles = () => { $('bPath').setAttribute('aria-pressed', opt.path); $('bTeam').setAttribute('aria-pressed', opt.team); $('team').hidden = $('meter').hidden = !opt.team; if (opt.team) putMeter(); };
   const motion = () => $('bCalm').setAttribute('aria-pressed', !calm); $('bCalm').onclick = () => { calm = opt.calm = !calm; motion(); keep(); }; motion();
-  $('bPath').onclick = () => { opt.path = !opt.path; toggles(); keep(); }; $('bTeam').onclick = () => { opt.team = !opt.team; toggles(); keep(); hud(); };
+  $('bPath').onclick = () => { opt.path = !opt.path; toggles(); keep(); }; $('bKeep').setAttribute('aria-pressed', !!opt.sticky); $('bKeep').onclick = () => { opt.sticky = !opt.sticky; $('bKeep').setAttribute('aria-pressed', !!opt.sticky); keep(); }; $('bTeam').onclick = () => { opt.team = !opt.team; toggles(); keep(); hud(); };
   // A match takes the whole screen, unless that is switched off beside the Start button. Escape stays with the game where the browser allows it.
   async function big() { if (opt.fs === false || !document.fullscreenEnabled || document.fullscreenElement) return; try { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); } catch { } }
   let leftFs = false; document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { leftFs = false; return; } setTimeout(() => { if (document.hasFocus() && !document.hidden && !document.fullscreenElement) leftFs = true; }, 600); }); // a new tab also ends it, and that is not on purpose
@@ -755,7 +798,7 @@ function welcome() {
     if (clip) { e.preventDefault(); endClip(); return; }
     if (e.key === 'Escape' && !$('end').hidden) { showMap(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || !playing) return; const k = e.key.toUpperCase(); if (S.over && !MOVE[k] && k !== 'Z') return;
-    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'Q') aiming(!aim); else if (k === 'G') showTown(!townOn); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { pick = -1; sel = 0; view = -1; aiming(false); townOn = false; hud(); }
+    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'Q') aiming(!aim); else if (k === 'G') showTown(!townOn); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') back();
     else if (MOVE[k]) held.add(k); else if (k === 'P') $('bPath').click(); else if (k === 'T') $('bTeam').click(); else return;
     e.preventDefault();
   });
@@ -783,6 +826,8 @@ function welcome() {
   }
   $('facs').innerHTML = FACTIONS.map((f, i) => `<button data-f="${i}" title="${f.blurb}"><canvas></canvas><b>${f.name}<em></em></b><span>${f.towers.slice(1).map(t => t.role).join(', ')}</span></button>`).join('');
   $('facs').querySelectorAll('canvas').forEach((e, i) => Art.icon(e, q => Art.tower(q, i, 4, 3)));
+  // A position at random: one of the free ones, never a friend's, and not the one held now. It is picked at once, so everyone sees it before the start.
+  $('bDice').onclick = () => { const free = [...document.querySelectorAll('#slots [data-p]')].filter(e => !e.disabled && !e.dataset.who && +e.dataset.p !== opt.slot).map(e => +e.dataset.p); if (!free.length) return; const was = opt.slot; opt.slot = free[Math.floor(Math.random() * free.length)]; Net.claim(was); opts(); };
   $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (Net.role === 'guest' && b.closest('.ro')) return; if (d.m) { if (b.closest('#side3')) gated = byHand = true; else chose = true; pickMap(d.m === 'thirds' && b.closest('#maps') && lobbied() && !byHand ? 'thirdsPlus' : d.m); return; } if (d.h) { opt.share = +d.h; opts(); return; } if (d.r) { if (Net.role === 'guest') return; opt.rules[d.r] = opt.rules[d.r] ? 0 : 1; ruleAt = d.r; opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.l) { if (Net.role === 'guest') return; (opt.len ||= {})[lenKey()] = +d.l; keep(); opts(); if (Net.role === 'host') Net.lobby(); return; } if (d.f) opt.fac = +d.f; if (d.p) { const was = opt.slot; opt.slot = +d.p; Net.claim(was); } if (d.d) opt.diff = d.d; if (d.f || d.d || d.p) opts(); });
   function begin(s, play, as) { matchNo++; wants = {}; asked = null; if (clip) { Object.assign(cam, clip.cam); clip = null; $('cap').hidden = true; $('stage').classList.remove('clip'); } best = null; snaps = []; marks = []; falls = []; said = new Set(); cracks = []; roars = []; cracked = 0; if (play) { attract = false; $('menu').classList.remove('title'); document.body.classList.remove('attract'); } no_ = 0; offerKey = ''; goldWas = 0; pings = []; townOn = false; useMap(s.map, s.gate); if (play && s.t < 1) { log = pregame(); $('lines').textContent = ''; } S = s; told = s.level; outT = -9; foremen(); playing = play; weather(99); seat = as ?? s.me; playing = play; view = -1; lives = S.lives; cam.z = 0; cam.x = (W - 1) / 2; cam.y = (H - 1) / 2; pick = play ? 0 : -1; sel = 0; acc = 0; wv = -1; routeKey = ''; pause(false); $('menu').classList.toggle('off', play); $('end').hidden = true; seen = false; endT = 0; rockets = []; $('stage').classList.remove('lost'); $('bScore').hidden = true; held.clear(); panels(); toggles(); seatChat(); $('chat').hidden = !play && !together() && !lobbied(); $('bInvite').hidden = !play || Net.role === 'guest' || !Net.able(); layout(); if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true); hud(); if (play) welcome(); }
   // A match does not begin while a friend is still choosing. The host can press Play to go ahead anyway.
@@ -1008,5 +1053,5 @@ function welcome() {
   const boot = d => { menu(); if (d && d.save) { store.set('save' + Sim.V, d.save); $('bResume').hidden = false; $('bResume').click(); } ro.observe($('stage')); document.fonts?.ready.then(() => { bgc = 0; layout(); }); requestAnimationFrame(t => frame(t)); const j = /^#join-([a-z0-9]{6,12})$/.exec(location.hash); if (j) { opt.seen = Math.min(opt.seen, 1); Net.join(j[1]); } else if (Net.able() && Net.known) Net.host(); invite(); }; // whoever has invited a friend before has their link open again at once
   const hot = window.claude?.hot; hot?.snapshot?.(() => playing && !S.over && !clip ? { save: Sim.save(S) } : {});
   hot?.ready ? hot.ready(boot) : boot(hot?.data);
-  window.__game = { get S() { return S; }, get best() { return best; }, get clip() { return !!clip; }, act, step(n) { for (let i = 0; i < n; i++) Sim.step(S, DT); hud(); }, look, P: (x, y) => { const p = P(x, y), r = cv.getBoundingClientRect(); return [r.left + p[0] / dpr, r.top + p[1] / dpr]; } };
+  window.__game = { get S() { return S; }, get best() { return best; }, get clip() { return !!clip; }, get ui() { return { foe, pick, sel, aim: !!aim, town: townOn, sure: !!sure, view }; }, act, step(n) { for (let i = 0; i < n; i++) Sim.step(S, DT); hud(); }, look, P: (x, y) => { const p = P(x, y), r = cv.getBoundingClientRect(); return [r.left + p[0] / dpr, r.top + p[1] / dpr]; } };
 }

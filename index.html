@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-build="42">
+<html lang="en" data-build="43">
 <head>
 <meta charset="utf-8">
 <title>Rimewall maze defense</title>
 <meta name="claude:search" content="An original cooperative tower defense game inspired by the maul maps of Warcraft 3, played with computer teammates. The player picks a two-player, side-by-side or nine-player snowy map and a color, builds a maze of towers and holds forty levels of creeps with the team. Dark spruce frame with lingonberry red accents. Also known as maul, mazing TD or co-op TD.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
 <header>
@@ -26,6 +26,7 @@
   </nav>
   <div id="opts" hidden>
     <button id="bPath" title="Always show the creeps' path (P)" aria-pressed="false">Show the path</button>
+    <button id="bKeep" title="After you build a tower it stays picked for the next one. Off: hold Shift for that, as in Warcraft 3" aria-pressed="false">Keep building</button>
     <button id="bCalm" title="Swaying towers, snow, townsfolk and other small movement" aria-pressed="true">Small animations</button>
     <button id="bFull">Full screen</button>
     <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
@@ -49,9 +50,11 @@
     <button id="halt" hidden></button>
     <div id="cap" hidden></div>
     <div id="toast" role="status"></div>
+    <div id="near" role="status"></div>
     <div id="coach"></div>
     <div id="offer" hidden></div>
     <div id="info" hidden></div>
+    <div id="foe" hidden></div>
   </section>
   <section id="dock">
     <div id="side"><div id="purse"><h2>Your gold</h2><span class="gold" id="gold">0</span><span id="inc" title="Gold you get when the next level starts"></span></div><button id="bTown" title="Your base (G)"></button><div id="town" hidden></div></div>
@@ -67,7 +70,7 @@
     <p id="fresh"></p>
     <p class="lede">The Winter King is coming for the last warm town in the north. Hold the pass, level after level: wall the snow with towers, make his creeps walk the long way round, and let as few as possible through.</p>
     <div class="cols">
-      <div><div id="mapBox"><h3>Map</h3><div id="maps" class="opts"></div><p id="mapNote"></p><div id="side3" hidden><h3>Gates</h3><div class="opts"></div><p></p></div><div id="split" hidden><h3>Split the map in</h3><div class="opts"></div></div><div id="third" hidden><h3>A column nobody picked</h3><div class="opts"></div><p></p></div></div><h3>Your position</h3><div id="slots"></div><p id="slotNote"></p>
+      <div><div id="mapBox"><h3>Map</h3><div id="maps" class="opts"></div><p id="mapNote"></p><div id="side3" hidden><h3>Gates</h3><div class="opts"></div><p></p></div><div id="split" hidden><h3>Split the map in</h3><div class="opts"></div></div><div id="third" hidden><h3>A column nobody picked</h3><div class="opts"></div><p></p></div></div><h3>Your position <button id="bDice" title="Takes one of the free positions at random. Everyone sees which one before the match starts.">Random</button></h3><div id="slots"></div><p id="slotNote"></p>
         <div id="diffBox"><h3>Difficulty</h3><div id="diffs" class="opts"></div><h3>Length</h3><div id="lens" class="opts"></div></div><div id="ruleBox"><h3>House rules</h3><div id="rules" class="opts"></div><p id="ruleNote"></p></div></div>
       <div><h3>Your name</h3><input id="myName" maxlength="14" placeholder="Shown in your color" autocomplete="off" aria-label="Your name"><h3>Builder</h3><div id="facs"></div></div>
     </div>
@@ -84,15 +87,15 @@
 <div id="end" hidden></div>
 <div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
-<script src="sim.js?v=42"></script>
-<script src="gates.js?v=42"></script>
-<script src="art.js?v=42"></script>
-<script src="crew.js?v=42"></script>
+<script src="sim.js?v=43"></script>
+<script src="gates.js?v=43"></script>
+<script src="art.js?v=43"></script>
+<script src="crew.js?v=43"></script>
 <script src="vendor/peerjs.min.js"></script>
-<script src="demo.js?v=42"></script>
-<script src="net.js?v=42"></script>
-<script src="music.js?v=42"></script>
-<script src="rank.js?v=42"></script>
-<script src="ui.js?v=42"></script>
+<script src="demo.js?v=43"></script>
+<script src="net.js?v=43"></script>
+<script src="music.js?v=43"></script>
+<script src="rank.js?v=43"></script>
+<script src="ui.js?v=43"></script>
 </body>
 </html>

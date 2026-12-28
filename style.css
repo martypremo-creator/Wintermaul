@@ -269,3 +269,17 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 /* the way back to the title screen from the setup, and the buttons of the score always in view */
 #menu .card{position:relative}#bTitle{position:absolute;top:18px;right:clamp(16px,3vw,30px);z-index:1}#bTitle[hidden]{display:none}
 #end{place-items:start center}#end .card{padding-bottom:0;margin:auto 0}#end .go{position:sticky;bottom:-16px;margin-top:8px;padding:10px 0 16px;background:var(--spruce)}#end .go #eM{order:-1}#end .go #eA{order:-2}
+#bDice{font-size:13px;padding:3px 10px;margin-left:8px;vertical-align:2px}
+/* why a build was refused, at the cursor */
+#near{position:fixed;left:0;top:0;z-index:6;pointer-events:none;max-width:210px;padding:4px 10px;border-radius:8px;background:#d2323a;color:#fff;font-weight:700;font-size:14px;box-shadow:0 3px 0 #0005;opacity:0;transition:opacity .15s}#near.on{opacity:1}
+#info kbd,#callW kbd{display:inline-block;background:#0a1f1e;color:#fff;border:1px solid #4c7f78;border-radius:5px;padding:0 5px;font:700 12px "Alegreya Sans",sans-serif;vertical-align:1px}
+/* an enemy's page, after the monster pages of tabletop books: parchment, a red rule, plain facts */
+#foe{position:absolute;right:10px;top:10px;z-index:2;width:262px;padding:10px 14px 9px;background:linear-gradient(180deg,#f7eed8,#eadbb8);color:#2a1d12;border-radius:4px;box-shadow:0 0 0 2px #7a1f16,0 6px 0 #0005;font-size:15px;line-height:1.25}
+#foe[hidden]{display:none}#foe .hd{display:flex;gap:10px;align-items:center}#foe canvas{width:62px;height:62px;flex:none;background:#fffaf0;border:1px solid #c9b48a;border-radius:4px}
+#foe h3{margin:0;font:700 23px/1 "Grenze Gotisch","Alegreya",serif;color:#7a1f16;letter-spacing:.01em}#foe em{font-size:14px;color:#4a3826}
+#foe hr{border:0;height:3px;margin:7px 0 6px;background:linear-gradient(90deg,#7a1f16,#7a1f1600)}#foe p{margin:0 0 3px}#foe p b{color:#7a1f16}
+#foe .bar{height:7px;margin:1px 0 5px;background:#cdb98f;border-radius:4px;overflow:hidden}#foe .bar i{display:block;height:100%;background:#a3271c}
+#foe #foeN span{display:inline-block;margin:3px 5px 0 0;padding:0 7px;border-radius:9px;background:#7a1f16;color:#fff3dc;font-size:13px;font-weight:700}
+#foe .lore{font-style:italic;color:#4a3826;margin:0}#foe .gem{vertical-align:-2px}#foe p b[style]{filter:brightness(.62) saturate(1.4)}
+#foe .c:before{vertical-align:0}#foeX{position:absolute;right:4px;top:2px;padding:0 7px;background:none;border:0;color:#7a1f16;font-size:22px;line-height:1;box-shadow:none}
+.wv[data-w]{cursor:pointer}

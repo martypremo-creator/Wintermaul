@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 31, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 32, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -489,9 +489,10 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   function natures(S) {
     if (!S.rules.odd || !M.odd) return null;
     let r = Math.abs(Math.floor(S.o.seed) * 48271 + 11) % 2147483647 || 7; const die = n => { r = r * 48271 % 2147483647; return r % n; }, u = () => die(1000) / 1000;
-    const seats = SLOTS.map((_, i) => i).filter(i => i !== M.odd.keep), used = new Set(), pick = () => { let i; do i = seats[die(seats.length)]; while (used.has(i)); used.add(i); return i; };
+    const seats = SLOTS.map((_, i) => i).filter(i => i !== M.odd.keep), able = seats.filter(i => !S.P[i].human), used = new Set(), pick = () => { let i; do i = able[die(able.length)]; while (used.has(i)); used.add(i); return i; }; // the weak and the strong are computers: a draw on a person's seat would be wasted
     const N = SLOTS.map(() => null), alt = ALT[M.plan || M.base || mapId] || [];
     for (const i of seats) N[i] = { m: 1, h: '', fav: [1, 2, 4][die(3)], aa: .75 + u() * .6, tall: .7 + u() * .7, th: .45 + u() * .3, base: .6 + u() * .9, fin: die(3), plan: die(1 + (alt[i] || []).length), cut: .8 + u() * .2 };
+    if (able.length < 3) return N;
     for (let q = 0; q < 2; q++) { const n = N[pick()]; n.m = .7; n.h = ['air', 'late', 'short'][die(3)]; if (n.h === 'short') n.cut = .5; }
     N[pick()].m = 1.3; return N;
   }
