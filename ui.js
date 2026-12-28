@@ -6,14 +6,14 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; { const OFF = { shell: 1 }, fresh = opt.rv !== 2; opt.rv = 2; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, OFF[k] && (fresh || !opt.rules || opt.rules[k] == null) ? 0 : opt.rules && opt.rules[k] === 0 ? 0 : 1])); } // house rules: on unless switched off. Those in OFF start switched off, also for whoever had them on only because everything used to be on (Marty on the shells: a forced miss on the top row is annoying)
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 43.1; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 44; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Click an enemy to read its page. Shift keeps building, right click goes back. The setup is on one screen.';
+  const NEWS = 'Bone shamans can heal a creep for half its health, no more. Fair is a little softer in levels 23 to 29. Click an enemy to read its page.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
-  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31, 28: 32, 29: 39, 30: 41.1, 31: 42 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
+  const OLD = { 22: 26, 23: 27, 24: 27.1, 25: 29, 26: 30.2, 27: 31, 28: 32, 29: 39, 30: 41.1, 31: 42, 32: 43.1 }, KEPT = /\/old\/[\d.]+\/(index\.html)?$/.test(location.pathname), goOld = b => { if (KEPT || !Object.values(OLD).includes(b)) return false; location.replace(`old/${b}/${location.hash}`); return true; };
   $('fresh').innerHTML = KEPT ? `<b>Version ${ver(BUILD)}</b>An older version, kept so that a match in progress can be finished. <a href="../../">Open the current version</a>` : `<b>Version ${ver(BUILD)}</b>New: ${NEWS}`;
   let seat = 7, room = null, lives = 0, S, playing = false, paused = false, speed = 1, view = 0, pick = -1, sel = 0, hover = null, ghost = null, acc = 0, last = 0, clock = 0, drag = null;
   const me = () => S.P[seat], money = n => Math.floor(n).toLocaleString('en-US'), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -538,7 +538,7 @@ function welcome() {
       else if (b) h = `<h3>Send the next level now</h3><p>You get bonus gold for the time you skip. If creeps are still alive, the new ones arrive ${Sim.RUSH * 100}% tougher, and more each time you stack another level.</p>`;
       else if (mouse.el === cv && hover && !drag && !overCard()) {
         const id = pick >= 0 && performance.now() - mouse.since < 700 ? 0 : towerAt(hover), t = id && id !== sel && S.towers.find(t => t.id === id);
-        if (t) h = towerTip(t); else if (pick < 0) { const k = S.creeps.find(k => Math.hypot(k.x - mouse.tx, k.y - (CREEPS[k.k].air ? .5 : 0) - mouse.ty) < .6); if (k) { const s = CREEPS[k.k]; h = `<h3>${s.n}</h3><p>${s.d}</p>${matchup(s)}<p class="tr">${num(Math.max(0, k.hp))} of ${num(k.mx)} health${k.sl > 0 && !s.free ? '<br>Slowed' : ''}${k.sh > 0 ? '<br>Cursed: takes 25% more damage' : ''}${k.pt > 0 ? '<br>Poisoned' : ''}</p>`; } }
+        if (t) h = towerTip(t); else if (pick < 0) { const k = S.creeps.find(k => Math.hypot(k.x - mouse.tx, k.y - (CREEPS[k.k].air ? .5 : 0) - mouse.ty) < .6); if (k) { const s = CREEPS[k.k]; h = `<h3>${s.n}</h3><p>${s.d}</p>${matchup(s)}<p class="tr">${num(Math.max(0, k.hp))} of ${num(k.mx)} health${k.sl > 0 && !s.free ? '<br>Slowed' : ''}${k.sh > 0 ? '<br>Cursed: takes 25% more damage' : ''}${k.pt > 0 ? '<br>Poisoned' : ''}${k.hl >= Sim.HEALS ? '<br>Cannot be healed any more' : ''}</p>`; } }
       }
     }
     if (h !== tipKey) { tipKey = h; e.innerHTML = h; e.hidden = !h; }
@@ -636,7 +636,7 @@ function welcome() {
     const k = live ? live.k : foe.k, s = CREEPS[k], l = live ? live.l : foe.l, w = Sim.levelInfo(S, Math.max(1, l)), tr = S.rules.trick && s.boss ? Sim.trick(k).d : '', key = [k, l, live ? live.id : foe.gone ? 'gone' : 'kind'].join();
     if (key !== foeKey) {
       foeKey = key; b.hidden = false;
-      const kind = s.boss ? 'Boss' : s.air ? 'Flier' : s.c > 7 ? 'Swarm' : 'Creep', trait = [s.heal ? 'Heals the others of its kind near it. More of them do not heal faster.' : '', s.free ? 'Cannot be slowed or frozen for long.' : '', s.air ? 'Flies over every wall, from one opening to the next.' : '', tr ? tr + '.' : '', !s.heal && !s.free && !s.air && !s.boss ? s.d + '.' : ''].filter(Boolean).join(' ');
+      const kind = s.boss ? 'Boss' : s.air ? 'Flier' : s.c > 7 ? 'Swarm' : 'Creep', trait = [s.heal ? 'Heals the creeps near it. More of them do not heal faster, and a creep can be healed for half its health in all, no more.' : '', s.free ? 'Cannot be slowed or frozen for long.' : '', s.air ? 'Flies over every wall, from one opening to the next.' : '', tr ? tr + '.' : '', !s.heal && !s.free && !s.air && !s.boss ? s.d + '.' : ''].filter(Boolean).join(' ');
       b.innerHTML = `<button id="foeX" aria-label="Close">×</button><div class="hd"><canvas></canvas><div><h3>${s.n}</h3><em>${kind}, level ${l}, ${s.air ? 'in the air' : 'on the ground'}</em></div></div><hr>
         <p><b>Health</b> <span id="foeH"></span></p><div class="bar"><i id="foeB"></i></div>
         <p><b>Speed</b> <span id="foeS"></span></p>
@@ -653,7 +653,7 @@ function welcome() {
     const set = (id, v) => { const e = $(id); if (e.dataset.v !== v) { e.dataset.v = v; e.innerHTML = v; } };
     set('foeH', live ? `${num(hp)} of ${num(mx)}` : foe.gone ? `gone. ${num(mx)} each` : `${num(mx)} each`); $('foeB').style.width = (mx ? hp / mx * 100 : 0) + '%';
     set('foeS', `${+sp.toFixed(1)} tiles a second${live && sp < s.sp - .01 ? `, slowed from ${s.sp}` : ''}`); set('foeG', String(Math.round(live ? live.b : w.gold)));
-    set('foeN', live ? [live.ug ? 'In a shell of ice: nothing hurts it before Gray' : '', live.sl > 0 && !s.free ? `Slowed by ${Math.round(live.sf * 100)}%` : '', live.pt > 0 ? 'Poisoned' : '', live.sh > 0 ? `Cursed: takes ${Math.round((live.sa || .25) * 100)}% more damage` : '', live.ck ? 'Cracked by a team strike' : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('') : '');
+    set('foeN', live ? [live.ug ? 'In a shell of ice: nothing hurts it before Gray' : '', live.sl > 0 && !s.free ? `Slowed by ${Math.round(live.sf * 100)}%` : '', live.pt > 0 ? 'Poisoned' : '', live.sh > 0 ? `Cursed: takes ${Math.round((live.sa || .25) * 100)}% more damage` : '', live.ck ? 'Cracked by a team strike' : '', live.hl >= Sim.HEALS ? 'Cannot be healed any more' : live.hl > 0 ? `Healed for ${Math.round(live.hl * 100)}% of its health so far, ${Sim.HEALS * 100}% at most` : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('') : '');
   }
 
   let infoKey = ''; function info() {
