@@ -793,7 +793,7 @@ function welcome() {
     if (attract) { cam.z = fit * 2.1; drift(0); }
     if (was && Net.role === 'host') Net.lobby(); invite(); Camp.show();
   }
-  Camp.kept = () => !!store.get('save' + Sim.V); Camp.drop = () => store.set('save' + Sim.V, null); Camp.resume = () => $('bResume').click(); Camp.menu = () => menu(); Camp.map = () => showMap();
+  Camp.kept = () => !!store.get('save' + Sim.V); Camp.drop = () => store.set('save' + Sim.V, null); Camp.resume = () => $('bResume').click(); Camp.menu = () => menu(); Camp.map = () => showMap(); Camp.asks = () => wishes();
   Camp.play = o => { store.set('save' + Sim.V, null); big(); seat = o.slot; begin(Sim.create(o), true); };
   function autosave() { if (playing && !S.over && Net.role !== 'guest') store.set('save' + Sim.V, Sim.save(S)); }
   $('bStart').onclick = () => { if (Net.role !== 'guest') for (const v of Object.keys(OLD)) store.set('save' + v, null); if (Net.role !== 'guest' || Net.linked) big(); if (Net.role === 'guest') { if (!Net.linked) { location.reload(); return; } Net.hello(opt.slot, opt.fac, opt.name); room = Object.assign(room || {}, { asked: 1 }); invite(); return; } store.set('save' + Sim.V, null); seat = opt.slot; hold = waived = false; attract = false; document.body.classList.remove('attract'); begin(Sim.create({ map: opt.map, slot: opt.slot, diff: opt.diff, fac: opt.fac, rules: opt.rules, levels: levels(), guests: Net.role === 'host' ? Net.guests() : [], share: !!opt.share, seed: Math.floor(Math.random() * 1e9) }), true); Net.started(); };
