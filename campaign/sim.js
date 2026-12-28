@@ -327,8 +327,42 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); share(S);
     S.bo = o.camp?.bo || {}; S.o.camp = o.camp; S.got = {}; if (M.lives) S.lives = M.lives + (S.bo.lives || 0);
     { const p = S.P[S.me]; p.gold += S.bo.gold || 0; p.base = S.bo.base || 0; refresh(S); }
+    if (o.camp?.hero) { const q = o.camp.hero, [x, y] = stand(S, EXIT[0], EXIT[1] - 3), W_ = q.w === 'wren'; S.hero = { w: q.w, lv: q.lv, sk: q.sk || {}, c: q.c || 0, x, y, px: x, py: y, tx: x, ty: y, hp: 1, dn: 0, rest: q.sk?.wind ? 5 : 15, cd: 0, cd2: 0, kills: 0, dealt: 0, T: 0, r: W_ ? 4.5 + (q.sk?.far ? 2 : 0) : 1.6, ward: q.sk?.ward ? 3 : 0 }; }
     return S;
   }
+  // ---- the hero (S.o.camp.hero: { w: who, lv: level, sk: { skill: 1 }, c: how cold }) ----
+  // Joren and Wren hurt creeps by a share of full health, so they matter as much in the last level as in the first.
+  // They walk straight over walls, stand on open ground, and hold up ground creeps that come close.
+  const stand = (S, x, y) => { let b = null, bd = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (ROCK[j * W + i] || S.grid[j * W + i]) continue; const d = Math.hypot(i - x, j - y); if (d < bd) { bd = d; b = [i, j]; } } return b || [x, y]; };
+  function strike(S, c, part) { const h = S.hero, s = CREEPS[c.k], d = c.mx * part * (s.boss ? h.sk.slayer ? .6 : .2 : 1), real = Math.min(d, Math.max(0, c.hp)); if (c.hp <= 0) return; c.hp -= d; c.by = S.me; h.dealt += real; S.P[S.me].dealt += real; if (c.hp <= 0) h.kills++; if (h.sk.brand && !s.boss) { c.po = Math.max(c.pt > 0 ? c.po : 0, c.mx * .02); c.pt = 3; } if (h.sk.pin && !s.free) { c.sf = Math.max(c.sl > 0 ? c.sf : 0, s.boss ? .15 : .3); c.sl = 1.5; } }
+  function lead(S, dt) {
+    const h = S.hero; if (!h) return; h.T += dt; h.px = h.x; h.py = h.y; const wren = h.w === 'wren', sk = h.sk;
+    if (h.dn > 0) { h.dn -= dt; if (h.dn <= 0) { h.dn = 0; h.hp = 1; fx(S, { f: 'rise', x: h.x, y: h.y, r: 1.5, l: .6, m: .6 }, 1); } return; }
+    if (S.grid[h.ty * W + h.tx]) [h.tx, h.ty] = stand(S, h.tx, h.ty); // somebody built where they stood
+    const dx = h.tx - h.x, dy = h.ty - h.y, l = Math.hypot(dx, dy), v = 4.2 * dt; h.go = l > .01 ? 1 : 0; h.up = h.go && S.grid[Math.round(h.y) * W + Math.round(h.x)] ? 1 : 0;
+    if (h.go) { if (l <= v) { h.x = h.tx; h.y = h.ty; } else { h.x += dx / l * v; h.y += dy / l * v; } h.at = null; return; }
+    const by = S.creeps.filter(c => c.hp > 0 && !c.ug && Math.hypot(c.x - h.x, c.y - h.y) <= 7).map(c => [Math.hypot(c.x - h.x, c.y - h.y), c]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id), foot = by.filter(q => !CREEPS[q[1].k].air);
+    // Held: a creep stands and fights for a while, then shoves past. A boss is held half as long.
+    const most = (wren ? 1 : h.lv < 4 ? 1 : 2) + (sk.wall ? 2 : 0), long = (wren ? 1 : h.lv < 4 ? 1.5 : 3) + (sk.wall ? 1 : 0); let n = 0, pain = 0;
+    for (const [d, c] of foot) { if (d > 1.05 || n >= most) break; const s = CREEPS[c.k]; if ((c.hd || 0) >= long * (s.boss || s.free ? .5 : 1)) continue; c.hd = (c.hd || 0) + dt; c.hh = S.n; n++; pain += s.boss ? .16 : .05; }
+    h.hp = pain ? h.hp - pain / (1 + .12 * (h.lv - 1)) * dt : Math.min(1, h.hp + (sk.wind ? .12 : .05) * dt);
+    if (h.hp <= 0) { h.hp = 0; h.dn = h.rest; h.at = null; fx(S, { f: 'down', x: h.x, y: h.y, l: 1, m: 1 }, 1); return; }
+    h.cd -= dt; h.cd2 -= dt; const rate = (wren ? .1 : .1) + .02 * (h.lv - 1) + (sk.oath ? .04 : 0);
+    if (h.cd <= 0) {
+      const list = (wren ? by : foot).filter(q => q[0] <= h.r).map(q => q[1]); if (wren) list.sort((a, b) => a.rem - b.rem || a.id - b.id);
+      if (list.length) { h.cd = .8; h.sw = h.T; h.at = [list[0].x, list[0].y]; const many = sk.sweep || sk.split ? 3 : 1; list.slice(0, many).forEach((c, i) => { if (wren) fx(S, { f: 'dart', x: h.x, y: h.y, a: c.x, b: c.y, l: .22, m: .22 }); strike(S, c, rate * .8 * (i ? .35 : 1)); }); if (!wren) fx(S, { f: 'hew', x: (h.x + list[0].x) / 2, y: (h.y + list[0].y) / 2, l: .25, m: .25 }); }
+      else h.cd = .1;
+    }
+    if (h.cd2 <= 0) {
+      const far = sk.throw && (by.find(q => CREEPS[q[1].k].air && q[0] <= 5) || by.find(q => q[0] > h.r && q[0] <= 5));
+      if (far) { h.cd2 = 2; h.sw = h.T; h.at = [far[1].x, far[1].y]; fx(S, { f: 'dart', axe: 1, x: h.x, y: h.y, a: far[1].x, b: far[1].y, l: .3, m: .3 }); strike(S, far[1], .22); }
+      else if (sk.slam && foot.filter(q => q[0] <= 2.2).length > 1) { h.cd2 = 9; h.sw = h.T; for (const [d, c] of foot) if (d <= 2.2) { c.fz = Math.max(c.fz, CREEPS[c.k].boss || CREEPS[c.k].free ? .7 : 1.6); strike(S, c, .05); } fx(S, { f: 'slam', x: h.x, y: h.y, r: 2.4, l: .5, m: .5 }, 1); }
+      else if (sk.volley && by.some(q => q[0] <= h.r)) { const c = by.find(q => q[0] <= h.r)[1]; h.cd2 = 8; h.sw = h.T; for (const q of S.creeps) if (q.hp > 0 && Math.hypot(q.x - c.x, q.y - c.y) <= 2.5) strike(S, q, .07); fx(S, { f: 'volley', x: c.x, y: c.y, r: 2.5, l: .6, m: .6 }, 1); }
+    }
+  }
+  const horn = (S, t) => S.hero && S.hero.sk.horn && !S.hero.dn && Math.hypot(S.hero.x - t.x, S.hero.y - t.y) <= 3 ? 1.15 : 1;
+  // The ward on the door: the first few that would get through are back at the gate they came in by.
+  function warded(S, c) { const h = S.hero; if (!h || !h.ward || CREEPS[c.k].boss) return false; h.ward--; const s = SPAWNS[(M.paths[c.ln] || [0])[0]]; fx(S, { f: 'ward', x: c.x, y: c.y, l: 1, m: 1 }, 1); Object.assign(c, { out: 0, x: s.x, y: s.y, px: s.x, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, wp: 0, rem: 999, hd: 0, at: s.n ? SLOTS.length : s.s }); return true; }
   // Towers open up hold by hold. M.tier: how many of a builder's five may be built here.
   const allow = (fac, k) => !M.tier || (FACTIONS[fac].id === 'brass' ? [0, 2, 3, 1, 4] : [0, 1, 3, 2, 4]).indexOf(k) < M.tier;
   function refresh(S) {
@@ -374,7 +408,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   function levelInfo(S, l) {
     if (M.waves) {
       const [k, many, E, m = 1] = M.waves[Math.min(l, M.waves.length) - 1], c = CREEPS[k], from = SPAWNS.map((s, i) => l < (s.from || 1) ? 0 : c.boss ? i ? 0 : 1 : Math.max(1, Math.round(many * (s.pack || 1)))), n = from.reduce((a, b) => a + b, 0);
-      return { k, from, n, hp: pool(S, E) * c.hp * m * (M.ramp ? M.ramp[0] + (M.ramp[1] - M.ramp[0]) * (l - 1) / (M.waves.length - 1) : 1) / n, gold: Math.max(1, Math.round((95 + 34 * E) * (M.gold || 1) / n)), more: (S.o.camp?.extra || []).filter(q => q.l === l) };
+      return { k, from, n, hp: pool(S, E) * c.hp * m * (S.hero && M.tough || 1) * (M.ramp ? M.ramp[0] + (M.ramp[1] - M.ramp[0]) * (l - 1) / (M.waves.length - 1) : 1) / n, gold: Math.max(1, Math.round((95 + 34 * E) * (M.gold || 1) / n)), more: (S.o.camp?.extra || []).filter(q => q.l === l) };
     }
     const P = pace(S), L = l * P, k = SEQ[len(S)][Math.min(l, len(S)) - 1], c = CREEPS[k];
     const from = SPAWNS.map(s => l < Math.ceil((s.from || 1) / P) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
@@ -451,7 +485,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
   function fire(S, t, T) {
     if (T.pays) return false;
-    const r = T.r + (t.lv - 1) * REACH, d = power(T, t.lv) * (1 + boost(S, t)), list = [];
+    const r = T.r + (t.lv - 1) * REACH, d = power(T, t.lv) * (1 + boost(S, t)) * horn(S, t), list = [];
     for (const c of S.creeps) {
       const dx = c.x - t.x, dy = c.y - t.y; if (dx > r || dx < -r || dy > r || dy < -r || c.hp <= 0 || c.ug) continue;
       const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && s.air)) continue;
@@ -529,7 +563,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       fx(S, { f: 'held', x: EXIT[0], y: EXIT[1], lv: l, n, c: S.clean, p: S.push, l: 2.5, m: 2.5 }, 1); return false; });
     for (const p of S.P) for (let j = cutters(S, p.id); j--;) if (!trip(S, p.id, j)) { const n = BASE[p.base].load; p.wood += n; pay(S, p.id, n); fx(S, { f: 'wood', x: BASES[p.id][0] + 1, y: BASES[p.id][1], o: owner(S, p.id), g: n, l: 1.1, m: 1.1 }); }
     for (const p of S.P) if (p.ai) { p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = .8 + rnd(S) * .8; think(S, p); } }
-    const byId = new Map(), born = []; let grave = 0;
+    const byId = new Map(), born = []; let grave = 0; lead(S, dt);
     for (const c of S.creeps) {
       const s = CREEPS[c.k]; byId.set(c.id, c); c.px = c.x; c.py = c.y;
       if (c.pt > 0) { c.pt -= dt; const d = c.po * dt * (c.sh > 0 ? 1 + (c.sa || .25) : 1); S.P[c.by].dealt += Math.min(d, Math.max(0, c.hp)); c.hp -= d; }
@@ -541,7 +575,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
         if (T.calls && c.hp > 0 && (c.cl || 0) < T.calls && c.hp < c.mx * (1 - ((c.cl || 0) + 1) / (T.calls + 1))) { // the Winter King calls his guard at three quarters, half and a quarter of his health
           c.cl = (c.cl || 0) + 1; const g = levelInfo(S, len(S) - 2); for (let i = 0; i < 5; i++) born.push({ ...c, id: S.nid++, k: g.k, hp: g.hp * .45, mx: g.hp * .45, b: 0, part: 1, w: 0, cl: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .3 + i * .22, fi: 0, lf: 1 }); fx(S, { f: 'guard', x: c.x, y: c.y, l: 1.2, m: 1.2 }, 1); }
       }
-      if (c.fz > 0) { c.fz -= dt; continue; }
+      if (c.fz > 0) { c.fz -= dt; continue; } if (c.hh === S.n) continue;
       let step = s.sp * (c.fast || 1) * (1 - (S.bo?.slow || 0)) * (c.sl > 0 && !s.free ? 1 - c.sf : 1) * dt;
       if (s.air) { const lane = LANES[c.ln]; let to = lane[c.wp], dx = to[0] - c.x, dy = to[1] - c.y, l = Math.hypot(dx, dy); c.rem = l; for (let i = c.wp; i < lane.length - 1; i++) c.rem += Math.hypot(lane[i + 1][0] - lane[i][0], lane[i + 1][1] - lane[i][1]); if (l <= step + (c.wp < lane.length - 1 ? .35 : 0)) { if (c.wp === lane.length - 1) c.out = 1; else c.wp++; } else { c.x += dx / l * step; c.y += dy / l * step; } }
       else {
@@ -580,7 +614,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
         for (const p of S.P) pay(S, p.id, b / 2 / S.P.length);
         fx(S, { f: 'die', x: c.x, y: c.y, o: k.id, g: Math.max(1, Math.round(b / 2 / Math.max(1, team.length) + b / 2 / S.P.length + twice)), l: .7, m: .7, air: CREEPS[c.k].air ? 1 : 0, k: c.k, vx: c.x - c.px, vy: c.y - c.py }); downed(S, c); return false;
       }
-      if (c.out) { if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf || CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; const r = S.lost[c.l] ||= { k: c.k, n: 0, lives: 0 }; r.n++; r.lives += n; S.last = c.k; if (S.P[c.at]) S.P[c.at].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); downed(S, c); return false; }
+      if (c.out) { if (warded(S, c)) return true; if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf || CREEPS[c.k].life || 1; S.lives = Math.max(0, S.lives - n); S.leaks++; const r = S.lost[c.l] ||= { k: c.k, n: 0, lives: 0 }; r.n++; r.lives += n; S.last = c.k; if (S.P[c.at]) S.P[c.at].passed++; fx(S, { f: 'leak', x: EXIT[0], y: EXIT[1], g: n, l: 1, m: 1 }); downed(S, c); return false; }
       return true;
     });
     if (born.length) S.creeps.push(...born); if (grave) refresh(S);
@@ -606,6 +640,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (c.a === 'clean') { if (!p.may || S.t > p.may[1]) return 'Too late for that'; clear(S, p, S.P.map(q => q.id).filter(j => owner(S, j) === i), p.may[0], c.f); p.may = null; return ''; }
     if (c.a === 'buy') return int(c.to, S.P.length) ? buy(S, p, c.to) : 'No such area';
     if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
+    if (c.a === 'hero') { const h = S.hero; if (!h) return 'Nobody to send'; if (!int(c.x, W) || !int(c.y, H)) return 'Not a tile'; if (h.dn) return 'Still getting up'; [h.tx, h.ty] = stand(S, c.x, c.y); return ''; }
     if (c.a === 'town') return c.to === p.base ? improve(S, p) : 'Already upgraded'; // names the level it upgrades from, so a double click buys one
     if (c.a === 'call') { if (S.level >= len(S)) return 'That was the last level'; const live = S.creeps.length || S.queue.length, n = locked(S); if (live && n) return `Beat level ${n} first: one early call at a time`; if (S.level) S.early.push([S.level + 1, i, Math.ceil(Math.max(0, S.next))]); call(S); if (live) S.hot = S.level; return ''; } // who called what early, and the seconds skipped
     if (c.a === 'give') { const q = int(c.to, S.P.length) && !common(S, c.to) && owner(S, c.to) !== i && purse(S, c.to); return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
