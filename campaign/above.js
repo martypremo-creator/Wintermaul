@@ -1,7 +1,7 @@
 // The player's own old holds, as they were left: stacked down the pass on the mission map, and live beside the map
 // during a hold, where they shoot at each level on its way down and their last shots land in the player's own yard.
 const Above = (() => {
-  const EL = { sharp: '#f2f7fa', fire: '#ff9a3c', frost: '#8fe0ff', storm: '#ffe066', poison: '#a6e85a', shadow: '#c9a0ff' }, STEP = 3.2, LAG = .32, FLAT = .68, $ = i => document.getElementById(i), kept = new Map();
+  const EL = { sharp: '#f2f7fa', fire: '#ff9a3c', frost: '#8fe0ff', storm: '#ffe066', poison: '#a6e85a', shadow: '#c9a0ff' }, STEP = 3.2, LAG = .32, ROOM = 2.4, FLAT = .68, $ = i => document.getElementById(i), kept = new Map();
   let S = null, holds = [], run = null, was = 0, raf = 0, drawn = 0, box = null, bolts = [], large = -1;
   const keep = (key, make) => { let v = kept.get(key); if (!v) { if (kept.size > 1200) kept.clear(); v = make(); kept.set(key, v); } return v; };
   const tower = (f, k, l, u, col) => keep(['t', f, k, l, u, col].join(), () => { const c = document.createElement('canvas'), z = Math.ceil(u * 2.7); c.width = c.height = z; const g = c.getContext('2d'); g.translate(z / 2, z * .7); g.scale(u, u); Art.tower(g, f, k, l, col); return u > 11 ? Art.relief(c, u > 20 ? 2 : 1) : c; });
@@ -35,18 +35,24 @@ const Above = (() => {
   }
 
   // ---- beside the map ----
+  // They stand in a column of their own: the field gives up that strip of the window, so nothing ever lies on top of it.
+  const shown = () => { try { return localStorage.getItem('rimewall.lastfire.above') !== '0'; } catch { return true; } };
+  function show(on) { try { localStorage.setItem('rimewall.lastfire.above', on ? '1' : '0'); } catch { } large = -1; if (S) size(); }
+  function room(px) { $('stage').style.marginRight = px ? px + 'px' : ''; }
   function size() {
-    const n = holds.length, d = Math.min(devicePixelRatio || 1, 2), st = $('stage').getBoundingClientRect(), fit = Math.min(st.width / (Sim.W + 7), st.height / (Sim.H + 2.4)), side = (st.width - Sim.W * fit) / 2 - 20; box.innerHTML = ''; box.style.top = st.top + 8 + 'px';
+    const on = shown() && innerWidth > 860, n = holds.length, d = Math.min(devicePixelRatio || 1, 2), st = $('stage').getBoundingClientRect(), all = $('stage').parentElement.clientWidth, fit = st.height / (Sim.H + ROOM), free = all - (Sim.W + 7) * fit - 24;
+    $('bAbove').hidden = on || innerWidth <= 860; box.hidden = !on; box.innerHTML = '<p>Your old holds<button data-hide title="Give the field the whole window">Hide</button></p>'; box.querySelector('[data-hide]').onclick = () => show(false); let wide_ = 0;
     for (const o of holds) {
-      const h = o.h, big = large === o.i, u = big ? Math.min(innerWidth * .62 / wide(h), st.height * .86 / tall(h)) : Math.max(3, Math.min(Math.max(150, Math.min(370, side)) / wide(h), ((st.height - 16) / n - 22) / tall(h))), e = document.createElement('button'); e.title = big ? 'Click to close' : `${h.name}: click to look at it large`; e.className = big ? 'big' : ''; e.innerHTML = `<b style="--c:${h.col}">${h.name}<span></span></b><canvas></canvas>`; e.onclick = () => { large = big ? -1 : o.i; size(); }; box.append(e);
-      o.say = e.querySelector('span'); o.cv = e.querySelector('canvas'); o.u = Math.max(3, Math.round(u * d)); o.base = plate(o, o.u); o.cv.width = o.base.width; o.cv.height = o.base.height; o.cv.style.width = o.cv.width / d + 'px'; o.el = e; o.told = '';
+      const h = o.h, big = large === o.i, side = Math.max(150, Math.min(all * .28, 390, free)), u = big ? Math.min((all * .46 - 24) / wide(h), (st.height - 80) / tall(h)) : Math.max(3, Math.min(side / wide(h), ((st.height - 40) / n - 24) / tall(h))), e = document.createElement('button'); e.title = big ? 'Click to make it small again' : `${h.name}: click to look at it large`; e.innerHTML = `<b style="--c:${h.col}">${h.name}<span></span></b><canvas></canvas>`; e.onclick = () => { large = big ? -1 : o.i; size(); }; if (large < 0 || big) box.append(e);
+      o.say = e.querySelector('span'); o.cv = e.querySelector('canvas'); o.u = Math.max(3, Math.floor(u * d)); o.base = plate(o, o.u); o.cv.width = o.base.width; o.cv.height = o.base.height; o.cv.style.width = o.cv.width / d + 'px'; o.el = e; o.told = ''; if (e.isConnected) wide_ = Math.max(wide_, o.cv.width / d);
     }
+    const w = on ? Math.ceil(Math.max(170, wide_ + 24)) : 0; box.style.width = w + 'px'; box.style.top = st.top + 'px'; box.style.height = st.height + 'px'; room(w);
   }
   function start(s, run_) {
     stop(); const w = s.o.camp?.wear || []; if (!w.length) return; S = s; was = S.t; run = null; box = $('above'); large = -1; holds = w.map(({ i }) => old(i, run_, s.P[s.me].fac));
-    box.hidden = false; size(); raf = requestAnimationFrame(tick);
+    $('bAbove').onclick = () => show(true); size(); raf = requestAnimationFrame(tick);
   }
-  function stop() { cancelAnimationFrame(raf); raf = 0; S = null; bolts = []; if (box) { box.hidden = true; box.innerHTML = ''; } }
+  function stop() { cancelAnimationFrame(raf); raf = 0; S = null; bolts = []; large = -1; $('bAbove').hidden = true; room(0); if (box) { box.hidden = true; box.innerHTML = ''; } }
   function tick(now) {
     if (!S) return; raf = requestAnimationFrame(tick); if (now - drawn < 30) return; drawn = now; if (S.over) return stop();
     // A level sets off early enough to reach the player's gate as the countdown ends. Called early, it runs the rest of the way.
@@ -62,7 +68,7 @@ const Above = (() => {
   function over(g, P, c, clock) {
     if (!bolts.length || !S) return; const r = $('cv').getBoundingClientRect(), d = $('cv').width / r.width; bolts = bolts.filter(b => clock - b.t < 1);
     for (const b of bolts) {
-      const a = (clock - b.t) / .42; if (a < 0) continue; const q = b.o.cv.getBoundingClientRect(), x0 = (q.left - r.left + q.width * .3) * d, y0 = (q.top - r.top + q.height * .5) * d, [x1, y1] = P(b.x, b.y), at = k => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * c * 1.6];
+      const a = (clock - b.t) / .42; if (a < 0) continue; let q = b.o.cv.getBoundingClientRect(); if (!q.width) q = { left: r.right, width: 0, top: r.top + r.height * .3, height: 0 }; const x0 = (q.left - r.left + q.width * .3) * d, y0 = (q.top - r.top + q.height * .5) * d, [x1, y1] = P(b.x, b.y), at = k => [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * c * 1.6];
       if (a < 1) { const [x, y] = at(a), [u, v] = at(Math.max(0, a - .16)); g.globalAlpha = .45; Art.line(g, b.el, c * .3, u, v, x, y); g.globalAlpha = 1; Art.line(g, '#fff', c * .1, u, v, x, y); Art.disc(g, b.el, x, y, c * .16); }
       else { const k = (clock - b.t - .42) / .58; g.globalAlpha = 1 - k; g.strokeStyle = b.el; g.lineWidth = c * .1; g.beginPath(); g.arc(x1, y1, c * (.2 + k * .5), 0, 7); g.stroke(); g.globalAlpha = 1; }
     }
