@@ -4,7 +4,7 @@ The solo campaign, not linked from the main game. It runs on its own copy of the
 
 - `holds.js`: the ten holds of both parts, their waves, maps, words, and the people on the sled. Balance changes go here.
 - `camp.js`, `camp.css`: the pass, the sled, the pages between holds, saved progress.
-- `story.js`: the people, their faces and every line they say. `scene.js` plays the scenes and the short lines during a hold.
-- A finished hold keeps its towers in the saved progress (`Holds.layout`). `worn` weakens what returns at Gray Hold by the length of that maze, `foot` lays old footings (25% off) after a loss, on The King’s Road (Purple Hold) and at The Warden’s Door (Gray Hold).
+- `story.js`: the people, their faces and every line they say. `scene.js` plays the scenes and the short lines during a hold. `above.js` shows the earlier holds live beside the map.
+- A finished hold keeps its towers in the saved progress (`Holds.layout`). `share` turns the gold in them into up to 3% off the health of everything in each later hold of the same part (half for a hold that fell). `foot` lays old footings (25% off) after a loss, on The King’s Road (Purple Hold) and at The Warden’s Door (Gray Hold). `WEAR=0` in front of `balance.js` plays almost without it.
 - Everything else is made from the main game's files: `node campaign/tools/build.js`. Do not edit those copies; add the change to `build.js`, which stops with a message if a new release moved the text it changes.
 - `node campaign/tools/balance.js [hold 1-10|all] [easy|normal|hard] [seeds] [leaks per hold]` plays holds without graphics.

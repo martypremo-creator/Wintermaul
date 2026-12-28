@@ -45,7 +45,9 @@ make('sim.js', [
   ['  const upCost = (S, t) => t.lv >= MAXLV ? 0 : Math.round(typ(S, t).cost * UP[t.lv]);', '  const priceAt = (S, n, x, y) => S.o.camp?.foot?.includes(y * W + x) ? Math.round(n * .75) : n;\n  const upCost = (S, t) => t.lv >= MAXLV ? 0 : priceAt(S, Math.round(typ(S, t).cost * UP[t.lv]), t.x, t.y);'],
   ['if (cnt[i] < Math.floor(want[i])) { k = i; break; }', 'if (allow(p.fac, i) && cnt[i] < Math.floor(want[i])) { k = i; break; }'],
   // The creeps you let through earlier, and the people you left, walk in with a level.
-  ['  function spawn(S, q) {', `  function follow(S) {
+  ['  function spawn(S, q) {', `  // The holds above still shoot at whatever comes down the pass (S.o.camp.wear: { i: which hold, p: its share of a creep's health, c: its color }).
+  function wear(S, c) { for (const w of S.o.camp?.wear || []) { const d = c.mx * w.p; c.hp -= d; (S.wore ||= {})[w.i] = (S.wore[w.i] || 0) + d; fx(S, { f: 'wear', x: c.x, y: c.y, c: w.c, l: .1, m: .1 }); } }
+  function follow(S) {
     const gates = SPAWNS.map((s, i) => i).filter(i => S.level >= (SPAWNS[i].from || 1)), E = M.waves[S.level - 1][2]; let j = 0;
     for (const q of S.o.camp?.extra || []) if (q.l === S.level) { const c = CREEPS[q.k], hp = pool(S, E) * c.hp * q.hp / (c.boss ? 1 : c.c); for (let n = 0; n < q.n; n++, j++) { const i = gates[j % gates.length]; S.queue.push({ l: S.level, f: sides(i)[j % sides(i).length], t: S.t + 2 + j * .8, i, k: q.k, hp, g: Math.round((95 + 34 * E) / 30), gh: 1, who: q.who }); } }
     // A gate of your own falls (M.lose: [area, level]): its towers give back half their gold, and nothing can be built there again.
@@ -57,7 +59,7 @@ make('sim.js', [
   }
   function spawn(S, q) {`],
   ['  function spawn(S, q) {\n    const s = SPAWNS[q.i]', '  function spawn(S, q) {\n    const s = SPAWNS[q.i]'],
-  ["b: q.g, wp: 0, w: rnd(S) * 2 });", "b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) });"],
+  ["b: q.g, wp: 0, w: rnd(S) * 2 });", "b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) }); wear(S, S.creeps.at(-1));"],
   ['ug: shelled && plain && j === n - 1 ? 1 : 0 }); });\n', 'ug: 0 }); }); if (M.waves) follow(S);\n'],
   // M.camp: where the base stands, on a map whose yards leave no room at the usual place.
   ['BASES = SLOTS.map((s, i) => M.group', 'BASES = M.camp || SLOTS.map((s, i) => M.group'],
@@ -76,7 +78,7 @@ make('ui.js', [
   [/const OLD = \{[^}]*\}/.exec(fs.readFileSync(path.join(up, 'ui.js'), 'utf8'))[0], 'const OLD = {}'],
   // Setting off, coming back, and how it ended belong to camp.js.
   ["if (was && Net.role === 'host') Net.lobby(); invite();\n  }", "if (was && Net.role === 'host') Net.lobby(); invite(); Camp.show();\n  }\n  Camp.kept = () => !!store.get('save' + Sim.V); Camp.drop = () => store.set('save' + Sim.V, null); Camp.resume = () => $('bResume').click(); Camp.menu = () => menu(); Camp.map = () => showMap();\n  Camp.play = o => { store.set('save' + Sim.V, null); big(); seat = o.slot; begin(Sim.create(o), true); };"],
-  ["function begin(s, play, as) { said", "function begin(s, play, as) { if (play) Camp.hide(); said"],
+  ["function begin(s, play, as) { said", "function begin(s, play, as) { if (play) { Camp.hide(); Camp.begin(s); } else Above.stop(); said"],
   ["const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();", "store.set('save' + Sim.V, null); opt.seen++; keep(); note(S.over.win ? 'The hold stood' : 'The hold fell'); setTimeout(stash); $('end').innerHTML = Camp.done(S, report(), mmss(S.t)); $('end').hidden = false; Camp.bind($('end')); return; const won = S.over.win, e = $('end');"],
   ["<strong>The wall held</strong>", "<strong>The hold stands</strong>"], ["<strong>The wall fell</strong>", "<strong>The hold fell</strong>"],
   // Every hold is one night: dusk, dark, a storm, and dawn at the end. At Gray Hold the last sky is the King's.
@@ -106,7 +108,7 @@ make('ui.js', [
   // The returned are pale, and the people among them still have their names.
   ["g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit)", "if (o.gh) g.globalAlpha = .62; g.drawImage(im, -im.width / 2, -im.height * .6); g.globalAlpha = 1; } g.restore(); if (o.who) label(o.who, q[0], q[1] - c * 1.15, '#0f3a5c', .46); if (hit)"],
   ["if (off(q)) continue; Art.disc(g, '#2f4f5a40'", "if (off(q)) continue; if (o.gh) { const r = c * (.62 + (calm ? 0 : Math.sin(clock * 3 + o.id) * .06)) * (o.sz || 1); Art.disc(g, '#5fc7ff38', q[0], q[1], r); Art.disc(g, '#c9efff66', q[0], q[1], r * .6); } Art.disc(g, '#2f4f5a40'"],
-  ["  const EVENT = {", "  const EVENT = {\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
+  ["  const EVENT = {", "  const EVENT = {\n    wear(f) { burst(f.x, f.y, f.c, 4); },\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
   ["else if (S.P[o].human) sign(s,", "else if (S.fallen?.includes(i)) sign(s, `Fallen: ${s.n}`, '#46606a'); else if (S.P[o].human) sign(s,"],
   ["if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true);", "if (play && !wide()) goTo(S.level ? seat : MAPS[S.map].look ?? seat, true);"],
   // The last boss of part two is somebody the player has met.
@@ -123,6 +125,6 @@ const swap = (a, b) => { if (!(a instanceof RegExp ? a.test(page) : page.include
 swap(/data-build="[\d.]+"/, `data-build="${B}"`); swap(/<title>.*<\/title>/, '<title>Rimewall: The Last Fire</title>\n<meta name="robots" content="noindex">');
 swap(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" content="A solo tower defense campaign set in the snowy world of Rimewall. The player holds six holds one after another down a mountain pass, builds a maze of towers in each, and picks who gets the one free seat on the sled. Whatever slips past comes back at the last hold. Night palette with firelight. Also known as a maul, mazing TD or story mode.">');
 swap(/<script src="vendor[^\n]*\n/, ''); swap(/<script src="demo[^\n]*\n/, ''); swap('<h1>Rimewall</h1>', '<h1>The Last Fire</h1>'); swap('>Main menu</button>', '>Leave the hold</button>');
-swap('<div id="menu">', '<div id="camp"></div>\n<div id="scene" hidden></div>\n<div id="bark" role="status"></div>\n<div id="verse" role="status"></div>\n<div id="menu">'); swap(/(<link rel="stylesheet" href="style\.css[^\n]*)/, '$1\n<link rel="stylesheet" href="camp.css">');
-swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="scene.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|holds\.js|story\.js|scene\.js|camp\.js)"/g, `$1?v=${B}"`);
+swap('<div id="menu">', '<div id="camp"></div>\n<div id="scene" hidden></div>\n<div id="above" hidden></div>\n<div id="bark" role="status"></div>\n<div id="verse" role="status"></div>\n<div id="menu">'); swap(/(<link rel="stylesheet" href="style\.css[^\n]*)/, '$1\n<link rel="stylesheet" href="camp.css">');
+swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="scene.js"></script>\n<script src="above.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|holds\.js|story\.js|scene\.js|above\.js|camp\.js)"/g, `$1?v=${B}"`);
 fs.writeFileSync(path.join(here, 'index.html'), page); console.log('Campaign copy made, build', B);
