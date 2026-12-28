@@ -660,7 +660,7 @@ function welcome() {
   let sure = null; const sureOf = t => sure && sure[0] === t.id && performance.now() - sure[1] < 4000;
   function sell_() { const t = S.towers.find(t => t.id === sel); if (!t || !ours(t)) return;
     if (!sureOf(t)) { sure = [t.id, performance.now()]; info(); setTimeout(() => { if (sel === t.id) info(); }, 4100); return; }
-    if (performance.now() - sure[1] < 250) return; burst(t.x, t.y, '#a98a6e', 12); act({ a: 'sell', id: t.id }); sel = 0; sure = null; routeKey = ''; beep(400, .12, 'triangle', .05, 220); hud(); }
+    if (performance.now() - sure[1] < 250) return; burst(t.x, t.y, '#a98a6e', 12); act({ a: 'sell', id: t.id }); sel = 0; if (back >= 0 && pick < 0) pick = back; sure = null; routeKey = ''; beep(400, .12, 'triangle', .05, 220); hud(); }
   // ---- your base: one building, one upgrade button ----
   let raised = 0, townKey = '', townOn = false; const showTown = v => { townOn = v; townKey = ''; if (v) sel = 0; hud(); };
   // What the next step gives, against what its owner has now.
@@ -692,7 +692,8 @@ function welcome() {
   const pix = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
   const at = e => { const [x, y] = pix(e); return [Math.round((x - ox) / c), Math.round((y - oy) / c)]; };
   const inside = h => h[0] >= 0 && h[1] >= 0 && h[0] < W && h[1] < H, ptr = new Map(); let over = null, pan = null, pinch = 0; // over: the tile under the mouse, on the map or beside it
-  function place(h, quiet) { if (S.over) return; const e = act({ a: 'build', k: pick, x: h[0], y: h[1] }); if (e) { if (!quiet) toast(e); } else beep(230, .09, 'square', .04, 170); hud(); }
+  function place(h, quiet) { if (S.over) return; const e = act({ a: 'build', k: pick, x: h[0], y: h[1] }); if (e) { if (!quiet || /^Only/.test(e)) toast(e); } else beep(230, .09, 'square', .04, 170); hud(); }
+  let back = -1;
   cv.addEventListener('pointerdown', e => {
     if (playing && !e.button && (aim || e.altKey)) { const [x, y] = pix(e); e.preventDefault(); ping((x - ox) / c, (y - oy) / c); return; }
     if (!playing || e.button > 2) return; try { cv.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, pix(e));
@@ -700,8 +701,8 @@ function welcome() {
     // Right or middle button: move the camera, whatever is picked. A right click that never moved puts the tower down.
     if (e.button > 0) { drag = null; hover = null; pan = { p: pix(e), moved: 0, right: e.button === 2 }; cv.style.cursor = 'grabbing'; return; }
     const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];
-    { const [x, y] = pix(e); if (Hero.on) { sendHero(h); return; } const sp = Cast.spotAt((x - ox) / c, (y - oy) / c); if (sp) { sel = 0; pick = -1; sendHero(sp); return; } if (Hero.near(S, (x - ox) / c, (y - oy) / c)) { Hero.on = true; sel = 0; hover = null; hud(); return; } }
-    if (id) { sel = id; pick = -1; pan = { p: pix(e), moved: 1 }; hud(); return; }
+    { const [x, y] = pix(e); if (Hero.on) { sendHero(h); return; } const sp = Cast.spotAt((x - ox) / c, (y - oy) / c); const dig = pick >= 0 && inside(h) && mineAt(...h); if (sp && !dig && !id) { sel = 0; sendHero(sp); return; } if (!dig && !id && Hero.near(S, (x - ox) / c, (y - oy) / c)) { Hero.on = true; sel = 0; hover = null; hud(); return; } }
+    if (id) { sel = id; if (pick >= 0) back = pick; pick = -1; pan = { p: pix(e), moved: 1 }; hud(); return; }
     { const b = e.button ? -1 : baseAt(h); if (b >= 0) { if (b === seat) showTown(true); else toast(Sim.common(S, b) ? `The shared base: ${Sim.wood(S, b)} gold a level, split between you` : `${nm(b)}’s base: ${Sim.BASE[S.P[b].base].n}, ${Sim.wood(S, b)} gold a level from wood`, 0); return; } }
     if (pick < 0) { pan = { p: pix(e), moved: 0 }; return; }
     if (e.pointerType === 'mouse') { drag = h; hover = h; place(h); } else { drag = h; hover = h; pan = { p: pix(e), tap: h }; }
@@ -714,11 +715,11 @@ function welcome() {
     if (e.pointerType === 'mouse') hover = inside(h) ? h : null;
   });
   const sendHero = h => { const r = Hero.send(Math.max(0, Math.min(W - 1, h[0])), Math.max(0, Math.min(H - 1, h[1])), act); if (r) toast(r); hud(); };
-  const up = e => { if (e.type === 'pointerup' && pan && pan.tap && ptr.size === 1) place(pan.tap); else if (pan && !pan.moved) { const id = pan.right && !S.hero && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) { pick = -1; if (S.hero) { const [x, y] = pix(e); sendHero(Cast.spotAt((x - ox) / c, (y - oy) / c) || at(e)); } } hud(); } ptr.delete(e.pointerId); drag = pan = null; cv.style.cursor = ''; pinch = 0; if (e.pointerType !== 'mouse') hover = null; };
+  const up = e => { if (e.type === 'pointerup' && pan && pan.tap && ptr.size === 1) place(pan.tap); else if (pan && !pan.moved) { const id = pan.right && !S.hero && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) { if (!S.hero) pick = -1; else { const [x, y] = pix(e); sendHero(Cast.spotAt((x - ox) / c, (y - oy) / c) || at(e)); } } hud(); } ptr.delete(e.pointerId); drag = pan = null; cv.style.cursor = ''; pinch = 0; if (e.pointerType !== 'mouse') hover = null; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { if (!drag) hover = null; });
   cv.addEventListener('wheel', e => { e.preventDefault(); if (playing) zoomAt(Math.exp(-e.deltaY * .0015), ...pix(e)); }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  const choose = i => { if (!playing || !Sim.open(me().fac, i)) return; pick = pick === i ? -1 : i; sel = 0; hud(); };
+  const choose = i => { if (!playing || !Sim.open(me().fac, i)) return; Hero.on = false; back = -1; pick = pick === i ? -1 : i; sel = 0; hud(); };
   $('build').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) choose(+b.dataset.b); });
   $('rows').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b && playing) look(+b.dataset.l); });
   function look(i) { view = i; goTo(i, !wide() || c > fit * 1.02); hud(); }
@@ -767,7 +768,7 @@ function welcome() {
     if (clip) { e.preventDefault(); endClip(); return; }
     if (e.key === 'Escape' && !$('end').hidden) { showMap(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || !playing) return; const k = e.key.toUpperCase(); if (S.over && !MOVE[k] && k !== 'Z') return;
-    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'Q') aiming(!aim); else if (k === 'H') { if (S.hero) Hero.on = !Hero.on; } else if (k === 'C') { if (!e.repeat) Camp.ask(); } else if (k === 'G') showTown(!townOn); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { Hero.on = false; pick = -1; sel = 0; view = -1; aiming(false); townOn = false; hud(); }
+    if (k >= '1' && k <= '5') choose(+k - 1); else if (k === ' ') { $('bPause').click(); } else if (k === 'F') $('bSpeed').click(); else if (k === 'Z') $('bMap').click(); else if (k === 'M') $('bSound').click(); else if (k === 'U') up_(); else if (k === 'X' || k === 'DELETE' || k === 'BACKSPACE') { if (!e.repeat) sell_(); } else if (k === 'B') $('bMusic').click(); else if (k === 'Q') aiming(!aim); else if (k === 'H') { if (S.hero) Hero.on = !Hero.on; } else if (k === 'C') { if (!e.repeat) Camp.ask(); } else if (k === 'G') showTown(!townOn); else if (k === 'J') $('bNext').click(); else if (k === 'N') $('callW').click(); else if (k === 'ESCAPE') { Hero.on = false; back = pick = -1; sel = 0; view = -1; aiming(false); townOn = false; hud(); }
     else if (MOVE[k]) held.add(k); else if (k === 'P') $('bPath').click(); else if (k === 'T') $('bTeam').click(); else return;
     e.preventDefault();
   });
