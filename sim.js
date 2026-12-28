@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 30, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
+  const V = 31, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5;
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -113,6 +113,11 @@ const Sim = (() => {
     nine: {
       name: 'Nine players', d: 'The classic. Nine areas, three gates at the top, three rows deep, and Gray as the last line. You hold one area, and computers hold every area nobody picks.',
       W: 63, H: 37, exit: [31, 36], levels: 30, climb: [7.5, 29.4, 32], shell: 7, hp: 1000, soft: .7, late: .15, packs: 1, start: 100, pay: { 7: 1 }, prefer: [1, 0, 2, 4, 3, 5, 7, 6, 8],
+      // House rule 'gate': two small gates in Gray's side walls, [x, y], open from level grow[0] and send a share of a top gate's ground creeps
+      // that rises from grow[1] to grow[2] by level 30. House rule 'odd': the computers differ, all but the one in area keep.
+      gray: { s: 7, at: [[22, 26], [40, 26]], grow: [4, .1, .35] }, odd: { keep: 7 },
+      // On 30 levels the plain creeps and fliers of levels tail[0] to tail[1] are tougher, by tail[2] rising to tail[3]: a good top row held them without a scratch.
+      tail: { normal: [23, 29, 1.15, 1.3] },
       slots: [
         grid9('Red', 0, 0, '#e0342f', 'Front line, left. Its own gate, first contact.'),
         grid9('Blue', 1, 0, '#2f62d9', 'Front line, middle. Its own gate, first contact.'),
@@ -131,21 +136,24 @@ const Sim = (() => {
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, side, nine } = MAPS; delete MAPS.duo; delete MAPS.side; delete MAPS.nine;
-  MAPS.nine = nine; MAPS.thirds = { ...nine, levels: 40, climb: null, shell: null, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.nine = nine; MAPS.thirds = { ...nine, levels: 40, climb: null, shell: null, gray: null, odd: null, tail: null, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   // The same, shared out in rows. The bottom one sees the fewest creeps, so it is paid more.
   MAPS.rows = { ...MAPS.thirds, of: 'thirds', name: 'Three zones each, in rows', d: 'The classic map with three areas for each player. You hold a whole row, from side to side. Creeps reach the top row first and the bottom row last. A computer holds any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
   MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds', 'rows']) {
     const m = MAPS[id], side = [{ s: 3, x: 0, y: 18, from: 5, pack: .7 }, { s: 5, x: 62, y: 18, from: 5, pack: .7 }], own = id === 'rows', low = [6, 8].map(s => ({ s, x: s === 6 ? 0 : 62, y: 30, from: own ? 2 : 7, pack: own ? .7 : .4 })); // in rows one player holds the bottom, so its gates are bigger and open early
-    m.plus = id + 'Plus'; m.plus2 = id + 'All'; MAPS[m.plus] = { ...m, base: id, hp: Math.round(m.hp * 1.3), spawns: [...m.spawns, ...side], paths: [...m.paths, [3, 0], [4, 1]] };
-    MAPS[m.plus2] = { ...m, ...(own ? { pay: { 0: .3, 1: .3, 2: .3, 7: .6 } } : {}), base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
+    m.plus = id + 'Plus'; m.plus2 = id + 'All'; MAPS[m.plus] = { ...m, gray: null, odd: null, base: id, hp: Math.round(m.hp * 1.3), spawns: [...m.spawns, ...side], paths: [...m.paths, [3, 0], [4, 1]] };
+    MAPS[m.plus2] = { ...m, gray: null, odd: null, ...(own ? { pay: { 0: .3, 1: .3, 2: .3, 7: .6 } } : {}), base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
   }
   let M, W, H, EXIT, SLOTS, ROOMS, SPAWNS, DOORS, ROCK, BASES, PLANS, LANES, mapId;
   const room = (x, y) => ROOMS.findIndex(s => x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h);
   // Switch the engine to a map. Everything below reads these.
-  function use(id) {
-    if (!Object.hasOwn(MAPS, id)) id = 'nine'; if (id === mapId) return; mapId = id; M = MAPS[id];
+  // gate: the same map with Gray's own gates (house rule 'gate'), kept beside the plain one.
+  function use(id, gate) {
+    if (!Object.hasOwn(MAPS, id)) id = 'nine'; const B = MAPS[id], G = B.gray;
+    const m = gate && G ? B.gated ||= { ...B, lanes: null, plans: null, alts: null, gated: null, spawns: [...B.spawns, ...G.at.map(([x, y]) => ({ s: G.s, x, y, ground: 1, from: G.grow[0], grow: G.grow }))], paths: [...B.paths, ...G.at.map((_, i) => [B.spawns.length + i, 0])] } : B;
+    if (m === M) return; mapId = id; M = m;
     W = M.W; H = M.H; EXIT = M.exit; SLOTS = M.slots; ROOMS = M.shared ? [...SLOTS, M.shared] : SLOTS; SPAWNS = M.spawns; DOORS = M.doors; ROCK = new Array(W * H).fill(1);
     for (const s of ROOMS) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
     for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
@@ -187,6 +195,8 @@ const Sim = (() => {
     trick: { n: 'Boss tricks', d: 'Every boss has a trick. The Stone golem roars and stops the towers beside it for a moment, the Bone colossus breaks into three when it falls, the Rime troll heals unless it is poisoned, and the Winter King calls his guard three times.' },
     air: { n: 'Heavy fliers', d: 'On the maps for two, fliers have twice the health.' },
     mate: { n: 'Stronger partner', d: 'Alone on Two sides, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours.' },
+    gate: { n: 'Gates for Gray', d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Gray’s side walls at level 4. They send a tenth of what a top gate sends at first and a third by level 30, on top of the normal waves. No fliers and no bosses come from them.' },
+    odd: { n: 'Uneven computers', d: 'On Nine players the computers are drawn anew for every match: two earn less and have a bad habit, one earns more, and each one builds its own maze and has its own favorite tower and its own way with gold. Never Gray. Nothing on the map marks them.' },
     shell: { n: 'Shelled stragglers', d: 'On Nine players with 30 levels, the last creep from each gate is small and wears a shell of ice. Nothing can hurt it until it reaches Gray, where the shell breaks.' } };
   const SQUAD = 12, LONG = 50, PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
   // What a boss does on a level with boss tricks: [parts it breaks into, calls for its guard]. Its health is cut to make up for it.
@@ -282,6 +292,17 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     found[i] = best.id; return best.tiles;
   }
   const found = [];
+  // Other mazes for the same areas, made by tools/alts.js, in the form of PLAN. A computer with a nature may build one of them.
+  const ALT = { nine: [
+    ["81708393b3a37362c3d5d7d451d6d8dad991a1b1c1d1e1f2f3f4f5f6f7f8f9433254657631309a8979695849392918171615141312118595a5b63435363757779897b7b8b9f1d319b5","01112131415161718191a1b1c1d1e1f1g3f3e3d3c3b3a393837363534333231305152535455565758595a5b5c5d5e5f5g7f7e7d7c7b7a797877767574737271709192939495969798999a9b9c9d9e9f9"],
+    ["8190736383935343a2373435b136383a397161514131211213141516171819c3d2b4a596d1d0897a99a9b8c9d9e9f8f7f6f5f4f3f2f185756556d4d5d6d7b79778775758591133f955","01112131415161718191a1b1c1d1e1f1g3f3e3d3c3b3a393837363534333231305152535455565758595a5b5c5d5e5f5g7f7e7d7c7b7a797877767574737271709192939495969798999a9b9c9d9e9f9"],
+    ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596d1d07a8999a9b8c9d9e9f8f7f6f5f4f3f2f185756556d4d5d6d7b79778775758591133f955","01112131415161718191a1b1c1d1e1f1g3f3e3d3c3b3a393837363534333231305152535455565758595a5b5c5d5e5f5g7f7e7d7c7b7a797877767574737271709192939495969798999a9b9c9d9e9f9"],
+    ["9a8a7969584939291817161514131211303132333435363757565554535251708172737475767791a1b1c1d1e1f29899a7969594a3f3f4e5f6f7f8e9d9c9b9b7c7d7d5c5b5b3c3d3f1f919","g7f7e7d7c7b7a797877767574737271709192939495969798999a9b9c9d9e9f901112131415161718191a1b1c1d1e1f1g3f3e3d3c3b3a393837363534333231305152535455565758595a5b5c5d5e5f5","g6f6e6d6c6b6a696867666564636261609192939495969798999a9b9c9d9e9f904142434445464748494a4b4c4d4e4f4g1f1e1d1c1b1a1918171615141312111","g6f6e6d6c6b6a696867666564636261608182838485868788898a8b8c8d8e8f803132333435363738393a3b3c3d3e3f3g1f1e1d1c1b1a1918171615141312111"],
+    ["5131204161718191a1b1c1d2g3f4e5d5c4b3a3938373635343332312e104152535455565758595a6b7c7d7f6f7f8e9d9c9b9a998877767574737161718293949596979f919a5b6f3"],
+    ["7a8a99a9b8c9d9e9f8f7f6f5f4f3f2f1d0d1d2d3d4d5d6d7b7b6b5b4b3b2b190819293949596977161514131211278796776757463131425161718293949595747373545555343331119f9","07172737475767778797a7b7c7d7e7f7g9f9e9d9c9b9a9998979695949392919g1f1e1d1c1b1a191817161514131211103132333435363738393a3b3c3d3e3f3g5f5e5d5c5b5a5958575655545352515","06162636465666768696a6b6c6d6e6f6g9f9e9d9c9b9a9998979695949392919g4f4e4d4c4b4a494847464544434241401112131415161718191a1b1c1d1e1f1","06162636465666768696a6b6c6d6e6f6g8f8e8d8c8b8a8988878685848382818g3f3e3d3c3b3a393837363534333231301112131415161718191a1b1c1d1e1f1"],
+    ["90919293949596979899bab9b8b7b6b5b4b3b2b1d0d1d2d3d4d5d6d7d8d9faf9f8f7f6f5f4f3f2f1101112131415161718193a393837363534333231505152535455565758597a797877767574737271"],
+    [],
+    ["707172737475767778791a191817161514131211303132333435363738395a5958575655545352519a999897969594939291b0b1b2b3b4b5b6b7b8b9dad9d8d7d6d5d4d3d2d1f0f1f2f3f4f5f6f7f8f9"]] };
 
   // A computer's area can be bought. Its gold, towers and income then belong to the buyer, its "lord".
   const owner = (S, i) => S.P[i].lord ?? i, purse = (S, i) => S.P[owner(S, i)];
@@ -313,9 +334,10 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // On a grouped map, a person also runs the other computer areas of their column.
   function rule(S, i) { const mine = M.group && M.group.find(g => g.includes(i)); if (mine) for (const j of mine) { const q = S.P[j]; if (j !== i && q.ai && q.lord == null) { S.P[i].gold += q.gold; q.gold = 0; q.ai = null; q.lord = i; held(q); } } }
 
+  const gated = (id, L, rules) => !!(Object.hasOwn(MAPS, id) && MAPS[id].gray && (L === 30 || L !== 40 && MAPS[id].levels === 30) && !(rules && !rules.gate));
   function create(o) {
-    use(o.map);
-    const S = { v: V, map: mapId, L: o.levels === 30 || o.levels === 40 ? o.levels : M.levels || 40, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, leaks: 0, rush: 0, lost: {}, last: 0, push: 0, pend: [], clean: 0, graves: [],
+    use(o.map, gated(o.map, o.levels, o.rules));
+    const S = { v: V, map: mapId, L: o.levels === 30 || o.levels === 40 ? o.levels : M.levels || 40, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, gate: M.gated === null ? 1 : 0, leaks: 0, rush: 0, lost: {}, last: 0, push: 0, pend: [], clean: 0, graves: [],
       rules: Object.fromEntries(Object.keys(RULES).map(k => [k, o.rules && !o.rules[k] ? 0 : 1])),
       // What it takes to play this match again: how it was set up, and every order that worked as [step, player, order].
       o: { map: mapId, diff: o.diff, seed: o.seed || 1, slot: o.slot, fac: o.fac, guests: o.guests, demo: o.demo, share: o.share ? 1 : 0, rules: o.rules, levels: o.levels }, rec: [] };
@@ -325,7 +347,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       const mate = (o.guests || []).find(m => m.slot === i), human = (i === slot || !!mate) && !o.demo;
       S.P.push({ id: i, human, fac: mate ? mate.fac : i === slot && o.fac != null ? o.fac : spare[n++ % 4], gold: M.start, kills: 0, saves: 0, dealt: 0, passed: 0, worth: 0, was: human ? 1 : 0, left: 0, lord: null, may: null, base: 0, wood: 0, ai: !human ? { cd: HEAD + rnd(S) * 5 } : null });
     });
-    S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); share(S); return S;
+    S.cast = natures(S); S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); share(S); return S;
   }
   function refresh(S) {
     S.D = flows(S.grid);
@@ -368,13 +390,14 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + (M.climb && len(S) === 30 ? M.climb[0] * Math.max(0, Math.min(L, M.climb[2]) - M.climb[1]) / 18 : M.late * Math.max(0, Math.min(L, 30) - 12) / 18)) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
   function levelInfo(S, l) {
     const P = pace(S), L = l * P, k = SEQ[len(S)][Math.min(l, len(S)) - 1], c = CREEPS[k];
-    const from = SPAWNS.map(s => l < Math.ceil((s.from || 1) / P) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
-    const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * c.hp / n;
+    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round(c.c * 1.5 * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (30 - s.grow[0]))))) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
+    // What a growing gate sends comes on top: the creeps of the other gates are as tough as without it.
+    const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * c.hp / from.reduce((a, b, i) => a + (SPAWNS[i].grow ? 0 : b), 0);
     return { k, from, n, hp, gold: Math.max(1, Math.round((95 + 34 * L) * P / n)) };
   }
   // Whoever stands behind the others gets fewer kills, so every level pays them extra.
   // A side gate pays its keeper too, for the extra work.
-  const gatePay = (i, L) => SPAWNS.reduce((a, s) => a + (s.s === i && s.from && Math.ceil(L) >= s.from ? (s.pack || 1) * (12 + 4 * L) : 0), 0);
+  const gatePay = (i, L) => SPAWNS.reduce((a, s) => a + (s.s === i && s.from && !s.grow && Math.ceil(L) >= s.from ? (s.pack || 1) * (12 + 4 * L) : 0), 0);
   const extra = (i, L) => Math.round((M.pay?.[i] || 0) * (14 + 5 * L) + gatePay(i, L));
   const sides = i => M.paths.filter(p => p[0] === i).map(p => p[1]);
   // What level n pays player i when it starts, what a second of an early call is worth, and the time between levels.
@@ -389,7 +412,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const P = pace(S), shelled = S.rules.shell && M.shell != null && len(S) === 30 && S.level >= 1; S.level++; S.next = gap(S);
     for (const p of S.P) pay(S, p.id, stipend(S, p.id, S.level) + Math.round(early * hurry(S, S.level)));
     for (const t of S.towers) { const T = typ(S, t); if (T.pays) { const n = T.pays[t.lv]; pay(S, t.o, n); fx(S, { f: 'wood', x: t.x, y: t.y, o: owner(S, t.o), g: n, l: 1.1, m: 1.1 }); } }
-    const w = levelInfo(S, S.level), R = S.rules, hp = w.hp * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
+    const w = levelInfo(S, S.level), R = S.rules, tl = M.tail && len(S) === 30 && !CREEPS[w.k].boss && M.tail[S.diff], hp = w.hp * (tl && S.level >= tl[0] && S.level <= tl[1] ? tl[2] + (tl[3] - tl[2]) * (S.level - tl[0]) / (tl[1] - tl[0]) : 1) * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
     S.pend.push(S.level);
     if (CREEPS[w.k].air) (S.sky ||= {})[S.level] = w.n; // fliers of this level still in the air or to come
     const plain = !CREEPS[w.k].air && !CREEPS[w.k].boss; // the last one out of each gate keeps its shell until Gray
@@ -457,38 +480,61 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     return true;
   }
 
+  // ---- uneven computers (house rule 'odd') ----
+  // Every computer but Gray's gets a nature of its own, drawn from the match's seed so that it is the same for every player and in a replay.
+  // m: share of its income it keeps. h: a bad habit ('air': hardly any anti-air, 'late': saves up far too long, 'short': half a maze).
+  // fav: the specialist it likes. aa: how keen it is on anti-air. tall: above 1 it upgrades before its maze is done, below 1 it walls first.
+  // th: how it weighs the price of an upgrade (low: a few costly ones, high: many cheap ones). base: how soon it upgrades its base.
+  // fin: 0 takes either final upgrade, 1 and 2 always the same one. plan: which of its mazes it builds (0: the map's own). cut: how much of it.
+  function natures(S) {
+    if (!S.rules.odd || !M.odd) return null;
+    let r = Math.abs(Math.floor(S.o.seed) * 48271 + 11) % 2147483647 || 7; const die = n => { r = r * 48271 % 2147483647; return r % n; }, u = () => die(1000) / 1000;
+    const seats = SLOTS.map((_, i) => i).filter(i => i !== M.odd.keep), used = new Set(), pick = () => { let i; do i = seats[die(seats.length)]; while (used.has(i)); used.add(i); return i; };
+    const N = SLOTS.map(() => null), alt = ALT[M.plan || M.base || mapId] || [];
+    for (const i of seats) N[i] = { m: 1, h: '', fav: [1, 2, 4][die(3)], aa: .75 + u() * .6, tall: .7 + u() * .7, th: .45 + u() * .3, base: .6 + u() * .9, fin: die(3), plan: die(1 + (alt[i] || []).length), cut: .8 + u() * .2 };
+    for (let q = 0; q < 2; q++) { const n = N[pick()]; n.m = .7; n.h = ['air', 'late', 'short'][die(3)]; if (n.h === 'short') n.cut = .5; }
+    N[pick()].m = 1.3; return N;
+  }
+  // The maze a computer with a nature builds: one of the area's other mazes, or half of it.
+  function mazeOf(i, n) {
+    const key = i + ',' + n.plan + ',' + n.cut, kept = M.alts ||= {}; if (kept[key]) return kept[key];
+    const a = n.plan && (ALT[M.plan || M.base || mapId] || [])[i]?.[n.plan - 1], s = SLOTS[i], all = a ? a.match(/../g).map(q => [s.x + parseInt(q[0], 36), s.y + parseInt(q[1], 36)]) : PLANS[i];
+    return kept[key] = all.slice(0, Math.floor(all.length * n.cut));
+  }
+
   function think(S, p) {
     const mine = S.towers.filter(t => t.o === p.id), n = mine.length, tw = FACTIONS[p.fac].towers, cnt = [0, 0, 0, 0, 0]; for (const t of mine) cnt[t.k]++;
-    const s = SLOTS[p.id], L = S.level, plan = PLANS[p.id]; let near = null;
+    const s = SLOTS[p.id], L = S.level, N = S.cast && S.cast[p.id], plan = N ? mazeOf(p.id, N) : PLANS[p.id], lazy = N && N.h === 'air' && L < len(S), pick = t => N && N.fin ? N.fin - 1 : t.id % 2; let near = null;
     // How well a tower does against the next four levels, so computers prepare for what is coming.
     const fits = T => { let v = 0; for (let l = L + 1; l <= Math.min(len(S), L + 4); l++) { const c = levelInfo(S, l).k; v += CREEPS[c].air ? T.air ? versus(T, c) * (T.am || 1) : 0 : versus(T, c); } return .4 + v / 4; };
     // How much of the creeps' walk through this area a tower stands beside. Strong towers and upgrades go where that is highest.
     const seen = t => { near ||= (routes(S.grid) || []).flat().filter(([x, y]) => { const r = room(x, y); return r === p.id || r === SLOTS.length && !!M.halves?.[p.id]; }); let n = 0; for (const [x, y] of near) if (Math.abs(x - t.x) < 3 && Math.abs(y - t.y) < 3) n++; return n; };
     const sky = t => Math.min(...M.paths.map(([n], i) => { let [ax, ay] = [SPAWNS[n].x, SPAWNS[n].y], d = 99; for (const [bx, by] of LANES[i]) { const l = (bx - ax) ** 2 + (by - ay) ** 2, u = Math.max(0, Math.min(1, ((t.x - ax) * (bx - ax) + (t.y - ay) * (by - ay)) / l)); d = Math.min(d, Math.hypot(t.x - ax - u * (bx - ax), t.y - ay - u * (by - ay))); [ax, ay] = [bx, by]; } return SPAWNS[n].ground ? 99 : Math.round(d); }));
-    const raid = [L + 1, L + 2].some(l => l <= len(S) && CREEPS[levelInfo(S, l).k].air); // fliers are coming: anti-air first
+    const raid = !lazy && [L + 1, L + 2].some(l => l <= len(S) && CREEPS[levelInfo(S, l).k].air); // fliers are coming: anti-air first
     if (raid) { // every anti-air tower under a flight line is brought up to what the level asks for, before anything else is upgraded
       const need = Math.min(MAXLV, 1 + Math.floor(L / 8)), aa = S.towers.filter(t => t.o === p.id && typ(S, t).am && t.lv < need && sky(t) <= 4).sort((a, b) => a.lv - b.lv || a.id - b.id)[0];
-      if (aa) { if (p.gold >= upCost(S, aa)) upgrade(S, p, aa, aa.id % 2); return; }
+      if (aa) { if (p.gold >= upCost(S, aa)) upgrade(S, p, aa, pick(aa)); return; }
     }
     // The base: upgraded once the gold it brings home and the damage it adds are worth the price.
     const bc = L > 4 && L < len(S) && n >= 14 && cnt[3] > L / 7 && baseCost(S, p.id);
-    if (bc && (wood(S, p.id, p.base + 1) - wood(S, p.id)) * (len(S) - L) * .6 + p.worth * .8 * ((1 + BASE[p.base + 1].dmg) / (1 + BASE[p.base].dmg) - 1) > bc && p.worth > bc * 2) {
+    if (bc && ((wood(S, p.id, p.base + 1) - wood(S, p.id)) * (len(S) - L) * .6 + p.worth * .8 * ((1 + BASE[p.base + 1].dmg) / (1 + BASE[p.base].dmg) - 1)) * (N ? N.base : 1) > bc && p.worth > bc * 2) {
       if (p.gold >= bc) improve(S, p); else if (L % 2) return; // saves up on odd levels, spends on towers on even ones
     }
     // One thing at a time, at the pace of a person clicking: a tower, a swap or an upgrade.
     const open = plan.filter(([x, y]) => !S.grid[y * W + x]), up = plan.length - open.length;
     // Swap a cheap tower in a busy spot for a specialist. Flier defense comes first, the rest once a second wall is on its way.
-    const q = Math.max(0, up - 8), want = [0, Math.min(q / 8, tw[1].most || 99), q / 6, up / 11 + (L > 1 ? 1 : 0), L > 7 ? q / 7 : 0];
+    const q = Math.max(0, up - 8), like = k => N ? k === N.fav ? 1.6 : .8 : 1, want = [0, Math.min(q / 8 * like(1), tw[1].most || 99), q / 6 * like(2), lazy ? up / 45 : (up / 11 + (L > 1 ? 1 : 0)) * (N ? N.aa : 1), L > 7 ? q / 7 * like(4) : 0];
     let k = 0; if (up >= 8) for (const i of [3, ...[4, 2, 1].sort((a, b) => fits(tw[b]) - fits(tw[a]))]) if (cnt[i] < Math.floor(want[i])) { k = i; break; }
     if (k) {
       if (p.gold < tw[k].cost) return;
       const c = S.towers.filter(t => t.o === p.id && t.k === 0 && t.lv < 3).map(t => [k === 3 ? -sky(t) : seen(t), t]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map(a => a[1]); // anti-air goes under the fliers' lines
       if (c.length) { const t = c[Math.floor(rnd(S) * Math.min(3, c.length))]; sell(S, t); if (build(S, p, k, t.x, t.y)) build(S, p, 0, t.x, t.y); return; }
     }
-    if (open.length && (up < 18 || p.worth / up > 18 + (up - 18) * .8)) { if (p.gold < 10) return; if (open.slice(0, 6).some(([x, y]) => !build(S, p, 0, x, y))) return; }
+    if (open.length && (up < 18 || p.worth / up > (18 + (up - 18) * .8) * (N ? N.tall : 1))) { if (p.gold < 10) return; if (open.slice(0, 6).some(([x, y]) => !build(S, p, 0, x, y))) return; }
+    if (N && N.h === 'late' && L < len(S) && p.gold < 60 + L * 45) return;
     let best = null, bv = 0;
-    for (const t of S.towers) { if (t.o !== p.id) continue; const c = upCost(S, t); if (!c) continue; const d = typ(S, t).am ? sky(t) : 99, u = Math.max(seen(t), d <= 3 ? 9 : d <= 5 ? 5 : 0); if (!u && !typ(S, t).am || typ(S, t).pays) continue; const v = (.2 + u * .06) * fits(typ(S, t)) * (t.k ? 1.5 : 1) * (raid && typ(S, t).am ? 4 : 1) / Math.pow(c, .6); if (v > bv) { bv = v; best = t; } }
-    if (best) upgrade(S, p, best, best.id % 2);
+    for (const t of S.towers) { if (t.o !== p.id) continue; const c = upCost(S, t); if (!c) continue; const d = typ(S, t).am ? sky(t) : 99, u = Math.max(seen(t), d <= 3 ? 9 : d <= 5 ? 5 : 0); if (!u && !typ(S, t).am || typ(S, t).pays) continue; const v = (.2 + u * .06) * fits(typ(S, t)) * (t.k ? 1.5 : 1) * (raid && typ(S, t).am ? 4 : 1) / Math.pow(c, N ? N.th : .6); if (v > bv) { bv = v; best = t; } }
+    if (best) upgrade(S, p, best, pick(best));
   }
 
   function step(S, dt) {
@@ -509,8 +555,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     for (const p of S.P) for (let j = cutters(S, p.id); j--;) if (!trip(S, p.id, j)) { const n = BASE[p.base].load; p.wood += n; pay(S, p.id, n); fx(S, { f: 'wood', x: BASES[p.id][0] + 1, y: BASES[p.id][1], o: owner(S, p.id), g: n, l: 1.1, m: 1.1 }); }
     // A computer that stands in for a person on a map made for people earns more (house rule 'mate'): whatever came in since it was
     // last looked at is topped up. A computer builds far worse than a person, and with a person's income it left its own side all but empty.
+    // An uneven computer (house rule 'odd') keeps more or less of what comes in, the same way.
     const aid = M.aid && S.rules.mate ? M.aid : 0;
-    for (const p of S.P) if (p.ai) { if (aid && !p.human) { if (p.gold > p.ai.g) p.gold += (p.gold - p.ai.g) * (aid - 1); p.ai.g = p.gold; } p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = .8 + rnd(S) * .8; think(S, p); if (aid && !p.human) p.ai.g = p.gold; } }
+    for (const p of S.P) if (p.ai) { const m = p.human ? 0 : aid || S.cast && S.cast[p.id] && S.cast[p.id].m !== 1 && S.cast[p.id].m; if (m) { if (p.gold > p.ai.g) p.gold += (p.gold - p.ai.g) * (m - 1); p.ai.g = p.gold; } p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = .8 + rnd(S) * .8; think(S, p); if (m) p.ai.g = p.gold; } }
     const byId = new Map(), born = []; let grave = 0;
     for (const c of S.creeps) {
       const s = CREEPS[c.k]; byId.set(c.id, c); c.px = c.x; c.py = c.y;
@@ -596,9 +643,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     return 'Unknown order';
   }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
-  function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map); S.fx = []; refresh(S); return S; }
+  function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map, S.gate); S.fx = []; refresh(S); return S; }
   use('trio');
   return { V, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
-    get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
+    get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, get PATHS() { return M.paths; }, get gray() { return M.gated === null; }, layoutFor, natures, ALT, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
