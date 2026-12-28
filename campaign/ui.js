@@ -204,7 +204,7 @@ ui: {
   // What the house rules do on the field. Each is explained in one plain line the first time it happens in a match.
   let said = new Set(), heldT; const first = (k, m) => { if (said.has(k)) return; said.add(k); note(m); toast(m, 0, 6000); };
   const EVENT = {
-    wear(f) { burst(f.x, f.y, f.c, 4); },
+    wear(f) { if (calm) burst(f.x, f.y, f.c, 4); else Above.shot(f, clock); },
     gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },
     fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); },
     tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },
@@ -351,7 +351,7 @@ ui: {
       g.globalAlpha = 1;
     }
     for (const p of puffs) { const q = P(p.x, p.y); g.globalAlpha = Math.min(1, p.l * 2); Art.disc(g, p.col, q[0], q[1], c * .07); } g.globalAlpha = 1;
-    light(); if (playing) { gateTalk(); showPings(); } if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
+    light(); Above.over(g, P, c, clock); if (playing) { gateTalk(); showPings(); } if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
     if (gh) {
       const p = me(), T = FACTIONS[p.fac].towers[pick], wk = routeKey + S.creeps.length + Math.floor(clock * 5); if (wk !== whyKey) { whyKey = wk; whyVal = Sim.why(S, me(), ...hover); }
       const e = whyVal, q = P(...hover); g.fillStyle = e ? '#d2323a77' : p.gold < Sim.priceAt(S, T.cost, ...hover) ? '#d2a23277' : '#3f8a5077'; g.fillRect(q[0] - c / 2, q[1] - c / 2, c, c); if (!e) ring(hover[0], hover[1], T.r + (S.bo?.r || 0), '#16302f66', '#16302f12');

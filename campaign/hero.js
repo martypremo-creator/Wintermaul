@@ -58,7 +58,7 @@ const Hero = (() => {
 
   // ---- on the field ----
   let on = false, mark = null, last = null, face = 1, hits = [], hint = 0; try { hint = +localStorage.getItem('rimewall.lastfire.sent') || 0; } catch { }
-  const cold = h => h.c || 0, size = h => 1.6 + Math.min(h.lv, 6) * .08;
+  const cold = h => h.c || 0, size = h => 1.4 + Math.min(h.lv, 6) * .05;
   function draw(g, h, q, c, clock, calm) {
     const go = h.go && !h.dn; if (go && Math.abs(h.x - h.px) > .001) face = h.x > h.px ? 1 : -1; else if (h.at) face = h.at[0] >= h.x ? 1 : -1;
     const since = h.sw == null ? 9 : (h.T - h.sw), hit = !go && since < .62, z = c * size(h), hop = h.up ? Math.abs(Math.sin(clock * 9)) * .16 + .35 : 0;
