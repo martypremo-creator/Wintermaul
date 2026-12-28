@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 33, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 34, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -196,7 +196,7 @@ const Sim = (() => {
     air: { n: 'Heavy fliers', d: 'On the maps for two, fliers have twice the health.' },
     mate: { n: 'Stronger partner', d: 'Alone on Last Stand, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours.' },
     gate: { n: 'Gates for Gray', d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Gray’s side walls at level 4. They send a tenth of what a top gate sends at first and a third by level 30, on top of the normal waves. No fliers and no bosses come from them.' },
-    odd: { n: 'Uneven computers', d: 'On Nine players the computers are drawn anew for every match: two earn less and have a bad habit, one earns more, and each one builds its own maze and has its own favorite tower and its own way with gold. Never Gray. Nothing on the map marks them.' },
+    odd: { n: 'Uneven computers', d: 'On Nine players the computers are drawn anew for every match: three earn clearly less and two clearly more than the rest, and each one builds its own maze and has its own favorite tower and its own way with gold. Never Gray. Nothing on the map marks them.' },
     shell: { n: 'Shelled stragglers', d: 'On Nine players with 30 levels, the last creep from each gate is small and wears a shell of ice. Nothing can hurt it until it reaches Gray, where the shell breaks.' } };
   const SQUAD = 12, LONG = 50, PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
   // What a boss does on a level with boss tricks: [parts it breaks into, calls for its guard]. Its health is cut to make up for it.
@@ -488,13 +488,14 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // fin: 0 takes either final upgrade, 1 and 2 always the same one. plan: which of its mazes it builds (0: the map's own). cut: how much of it.
   function natures(S) {
     if (!S.rules.odd || !M.odd) return null;
-    let r = Math.abs(Math.floor(S.o.seed) * 48271 + 11) % 2147483647 || 7; const die = n => { r = r * 48271 % 2147483647; return r % n; }, u = () => die(1000) / 1000;
+    let r = Math.abs(Math.floor(S.o.seed) * 48271 + 11) % 2147483647 || 7; const die = n => { r = r * 48271 % 2147483647; return Math.floor(r / 2147483647 * n); }, u = () => die(1000) / 1000; for (let i = 0; i < 4; i++) die(2); // a few turns first, so that seeds close to each other part ways
     const seats = SLOTS.map((_, i) => i).filter(i => i !== M.odd.keep), able = seats.filter(i => !S.P[i].human), used = new Set(), pick = () => { let i; do i = able[die(able.length)]; while (used.has(i)); used.add(i); return i; }; // the weak and the strong are computers: a draw on a person's seat would be wasted
     const N = SLOTS.map(() => null), alt = ALT[M.plan || M.base || mapId] || [];
-    for (const i of seats) N[i] = { m: 1, h: '', fav: [1, 2, 4][die(3)], aa: .75 + u() * .6, tall: .7 + u() * .7, th: .45 + u() * .3, base: .6 + u() * .9, fin: die(3), plan: die(1 + (alt[i] || []).length), cut: .8 + u() * .2 };
-    if (able.length < 3) return N;
-    for (let q = 0; q < 2; q++) { const n = N[pick()]; n.m = .7; n.h = ['air', 'late', 'short'][die(3)]; if (n.h === 'short') n.cut = .5; }
-    N[pick()].m = 1.3; return N;
+    for (const i of seats) N[i] = { m: 1, h: '', fav: [1, 2, 4][die(3)], aa: .75 + u() * .6, tall: .7 + u() * .7, th: .45 + u() * .3, base: .6 + u() * .9, fin: die(3), plan: die(1 + (alt[i] || []).length), cut: .85 + u() * .15 };
+    // What shows in a match is who earns how much, and the shape of the maze; the other habits barely move a kill. So five seats
+    // earn clearly less or more than the rest, and nobody builds half a maze or forgets the fliers any more.
+    for (const m of able.length >= 5 ? [.55, .55, .75, 1.3, 1.5] : able.length >= 3 ? [.55, .75, 1.5] : []) N[pick()].m = m;
+    return N;
   }
   // The maze a computer with a nature builds: one of the area's other mazes, or half of it.
   function mazeOf(i, n) {
