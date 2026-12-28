@@ -6,10 +6,10 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 37.3; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 38; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Your achievements: click the Achievements button on this screen or on the end screen. New looks for towers, enemies and the two last upgrades of every tower.';
+  const NEWS = 'Every builder now sets its towers in its own stakes, ice, bones, roots or brass, from level 1. Enemies die in their own way: fliers spin down, shades come apart, golems crumble. Achievements open from the button beside your rank.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -175,6 +175,7 @@ ui: {
   // ---- small life: tracks in the snow, falling creeps, swirling gates, townsfolk, ravens. Drawing only, the rules never see it. ----
   // A tower has just fired when its reload time jumps up. The rules stop that clock between levels, so it is timed here.
   const shotAt = new Map(); function recoil(o) { let s = shotAt.get(o.id); if (!s) shotAt.set(o.id, s = { cd: o.cd, t: -9 }); if (o.cd > s.cd + .2 && S.creeps.length) s.t = clock; s.cd = o.cd; return Math.max(0, 1 - Math.max(0, clock - s.t) / .25); }
+  const DEATH = ['#a9b4c0', '#c2d0da', '#a2413a', '#6f97c2', '#8b959c', '#6a5b8c', '#f4eedc', '#4fb3ba', '#8a989e', '#bfeaff', '#efe8d3', '#5fae9a']; // what flies off each kind when it dies
   let hurtT = 0, drawn = 0, seenHp = new Map(), prints = [], bodies = [], printT = 0, shake = 0;
   function tracks() {
     if (calm) return; if (Math.abs(clock - printT) > .22) { printT = clock; for (const k of S.creeps) if (!CREEPS[k.k].air && prints.length < 700) prints.push([k.x + Math.sin(k.id * 7 + clock * 8) * .1, k.y + .24, clock, CREEPS[k.k].boss ? 2 : 1]); while (prints.length && clock - prints[0][2] > 5) prints.shift(); }
@@ -182,9 +183,28 @@ ui: {
   }
   // A creep that is gone but was not at the exit has been killed: it topples and sinks into the snow.
   function fallen() {
-    for (const [id, v] of seenHp) if (v.n !== drawn) { seenHp.delete(id); if (v.x != null && Math.hypot(v.x - Sim.EXIT[0], v.y - Sim.EXIT[1]) > 1.2 && bodies.length < 60) { bodies.push({ ...v, t: clock }); if (CREEPS[v.k].boss) { burst(v.x, v.y, '#fff', 26); burst(v.x, v.y, '#f3cf73', 40); shake = 1.2; flares.push({ x: v.x, y: v.y, t: clock, col: '#ffd86b', big: 1 }); thud(.3, 1.3, 58); setTimeout(() => thud(.16, .9, 90), 180); if (playing && !calm) { const e = $('stage'); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } downBoss(v.k); } } }
+    for (const [id, v] of seenHp) if (v.n !== drawn) { seenHp.delete(id); if (v.x != null && Math.hypot(v.x - Sim.EXIT[0], v.y - Sim.EXIT[1]) > 1.2 && bodies.length < 60) { bodies.push({ ...v, id, t: clock }); if (CREEPS[v.k].boss) { burst(v.x, v.y, '#fff', 26); burst(v.x, v.y, '#f3cf73', 40); shake = 1.2; flares.push({ x: v.x, y: v.y, t: clock, col: '#ffd86b', big: 1 }); thud(.3, 1.3, 58); setTimeout(() => thud(.16, .9, 90), 180); if (playing && !calm) { const e = $('stage'); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } downBoss(v.k); } } }
     bodies = bodies.filter(b => clock - b.t < .7 && clock >= b.t); if (calm) return;
-    for (const b of bodies) { const a = (clock - b.t) / .7, q = P(b.x, b.y); g.save(); g.globalAlpha = 1 - a * a; g.translate(q[0], q[1] + c * .1 * a); g.scale(c * .82, c * .82); g.rotate(Math.min(1, a * 2.2) * 1.5); g.scale(1, 1 - a * .4); Art.creep(g, b.k, 0); g.restore(); }
+    // Every kind dies its own way: fliers spin down out of the sky, shades come apart upward, shamans and golems crumble where
+    // they stand, brutes go over slowly, the rest tumble. Each throws a few pieces in its own colour, and a ring marks the hit.
+    for (const b of bodies) {
+      const a = (clock - b.t) / .7, q = P(b.x, b.y), k = b.k, f = CREEPS[k], z = Art.SIZE[k], im = walker(k, 0), col = DEATH[k] || '#cfd8dc', sd = (b.id || 1) * 1.7;
+      g.save(); g.translate(q[0], q[1]);
+      if (a < .25) { g.globalAlpha = 1 - a / .25; g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, c * .05); g.beginPath(); g.ellipse(0, c * .1, c * (.15 + a * 1.6) * z, c * (.15 + a * 1.6) * z * .5, 0, 0, 7); g.stroke(); }
+      g.save(); g.globalAlpha = 1 - a * a;
+      if (f.air) { g.translate(0, -c * .55 * (1 - a * a)); g.rotate(a * 5 * (b.id % 2 ? 1 : -1)); g.scale(1 - a * .3, 1 - a * .3); }
+      else if (k === 5) { g.globalAlpha = 1 - a; g.translate(0, -c * .5 * a); g.scale(1 - a * .5, 1 + a * .7); }
+      else if (k === 6 || k === 8 || k === 10) { g.translate(0, c * .22 * a * z); g.scale(1 + a * .2, 1 - a * .8); }
+      else if (k === 4 || k === 11) { g.translate(0, c * .1 * a); g.rotate(Math.min(1, a * 1.5) * Math.min(1, a * 1.5) * 1.45); }
+      else { g.translate(0, c * .1 * a); g.rotate(Math.min(1, a * 2.2) * 1.5); g.scale(1, 1 - a * .4); }
+      g.drawImage(im, -im.width / 2, -im.height * .6); g.restore();
+      const n = f.boss ? 9 : k === 8 || k === 4 ? 7 : 5;
+      for (let i = 0; i < n; i++) { const w = sd + i * 2.4, r = a * (.45 + (i % 3) * .16) * z, x = Math.cos(w) * r * c, y = (k === 5 ? -a * (.5 + i * .12) : Math.sin(w) * r * .4 - Math.sin(a * Math.PI) * (.4 + (i % 2) * .2)) * c, s = c * (.05 + (i % 3) * .018) * Math.min(1.6, z) * (1 - a * .5);
+        g.globalAlpha = (1 - a) * (k === 5 ? .6 : 1); g.save(); g.translate(x, y - c * .1); g.rotate(w + a * 6); if (k === 5) Art.disc(g, col, 0, 0, s * 1.6); else { Art.poly(g, '#16302f', -s * 1.3, s, 0, -s * 1.5, s * 1.3, s * .9); Art.poly(g, i % 2 ? col : '#fff', -s, s * .7, 0, -s * 1.1, s, s * .6); } g.restore(); }
+      if (k === 6) { g.globalAlpha = 1 - a; Art.disc(g, '#5fe0a0', 0, -c * (.3 + a * .9), c * .09); Art.disc(g, '#eafff4', 0, -c * (.3 + a * .9), c * .04); }
+      if (k === 4 || k === 8 || k === 11) { g.globalAlpha = (1 - a) * .5; for (const e of [-1, 1]) Art.disc(g, '#e8f0f2', e * c * (.2 + a * .7) * z, c * .22, c * (.1 + a * .12) * z); }
+      g.globalAlpha = 1; g.restore();
+    }
   }
   // The last boss of a level is down: say so, with what it cost.
   function downBoss(k) {
@@ -295,7 +315,7 @@ ui: {
         g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.save(); g.translate(q[0], q[1] + c * .1); // the weapon sways, breathes, and jerks back when it fires
         if (!calm) { g.rotate(Math.sin(clock * 1.7 + i) * .05 + kick * .16 * (i % 2 ? 1 : -1)); g.scale(1 + kick * .16, 1 + Math.sin(clock * 2.6 + i * 1.9) * .035 - kick * .2); }
         g.drawImage(hat, -hat.width / 2, -hat.height * .7 - c * .1); g.restore();
-        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; Art.disc(g, elCol(F, o.k), 0, -.42, .2 * kick + .08); Art.disc(g, '#fff', 0, -.42, .1 * kick); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (o.gv) { Art.poly(g, '#5b4312', .34, .2, .42, .08, .5, .2, .42, .32); Art.poly(g, '#ffd86b', .36, .2, .42, .11, .48, .2, .42, .29); } if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + i, fcol(F, o.k), 0, ftop(o.k), Art.tone(fin)); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
+        g.save(); g.translate(q[0], q[1]); g.scale(c, c); if (!calm && c > 13) Art.idle(g, F, o.k, o.lv, clock, i); if (kick > .3) { g.globalAlpha = kick * .8; const fc = fin ? Art.tone(fin) : elCol(F, o.k), fy = -.42 - o.lv * .03, fr = (.16 + o.lv * .025) * kick; for (let j = 0; j < 4; j++) { const w = j * Math.PI / 4 + i; Art.line(g, fc, .05, Math.cos(w) * fr * 2.2, fy + Math.sin(w) * fr * 2.2, -Math.cos(w) * fr * 2.2, fy - Math.sin(w) * fr * 2.2); } Art.disc(g, fc, 0, fy, fr + .08); Art.disc(g, '#fff', 0, fy, fr * .55); g.globalAlpha = 1; } if (Art.lively(o.k, o.lv)) Art.aura(g, F, o.k, o.lv, clock + i); if (o.gv) { Art.poly(g, '#5b4312', .34, .2, .42, .08, .5, .2, .42, .32); Art.poly(g, '#ffd86b', .36, .2, .42, .11, .48, .2, .42, .29); } if (crown) Art.crown(g, F, o.k, calm ? 0 : clock + i); if (fin) Art.finale(g, fk, fin.multi || 0, calm ? 0 : clock + i, fcol(F, o.k), 0, ftop(o.k), Art.tone(fin)); if (r && r.up && r.p > 0) Crew.tune(g, F, r.p, tint(o.o), clock + i); g.restore(); if (ps !== 1) g.restore(); if (air && ours(o)) { const T = Sim.typ(S, o); if (!T.air || T.am) wings(o, T, q); }
       } else {
         const f = CREEPS[o.k], z = Art.SIZE[o.k], lift = f.air ? .55 : 0; const beat = Math.sin(clock * 8 + o.id), hop = f.air ? Math.sin(clock * 3 + o.id) * .08 : Math.abs(beat) * (f.boss ? .05 : .11), v = seenHp.get(o.id) || seenHp.set(o.id, { hp: o.hp, t: -9 }).get(o.id); if (o.hp < v.hp - o.mx * .01) v.t = clock; v.hp = o.hp; v.x = o.x; v.y = o.y; v.k = o.k; v.n = drawn;
         if (off(q)) continue; Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
