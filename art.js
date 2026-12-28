@@ -152,7 +152,7 @@ const Art = (() => {
   // Every kind of final form has a colour of its own (the tower is dyed in it, and so are its shots) and a big piece that
   // changes the tower's outline, so the two choices of one tower can be told apart at a glance.
   const TONE = { orbit: '#ffb62e', reach: '#3ddc84', power: '#ff3b5c', bind: '#58b8ff', wide: '#ff8a2a', wing: '#f2f8ff', venom: '#7be04a', curse: '#b46bff', blade: '#d2323a', bond: '#8fe36b', coin: '#ffd23d', arc: '#6be0ff' };
-  const flavor = v => v.pays ? 'coin' : v.buff ? 'bond' : v.air ? 'wing' : v.ramp || v.rampMax ? 'arc' : v.exec ? 'blade' : v.shred ? 'curse' : v.poison && !v.multi ? 'venom' : v.stun || v.slow ? 'bind' : v.multi ? 'orbit' : v.splash ? 'wide' : v.r ? 'reach' : 'power';
+  const flavor = v => v.look ? v.look : v.pays ? 'coin' : v.buff ? 'bond' : v.air ? 'wing' : v.ramp || v.rampMax ? 'arc' : v.exec ? 'blade' : v.shred ? 'curse' : v.poison && !v.multi ? 'venom' : v.stun || v.slow ? 'bind' : v.multi ? 'orbit' : v.splash ? 'wide' : v.r ? 'reach' : 'power';
   // A few finals have a colour that fits their name better than the colour of their kind.
   const TINT = { Bonfire: '#ff8a2a', 'White fire': '#ffffff', 'Wide frost': '#eef6ff', Hailstorm: '#ffe14a', 'Heavy hail': '#9a7bff', Ironwood: '#b4bcc4', Thunderhead: '#6be0ff', Ravens: '#7a6bd0', Miasma: '#b46bff' }, tone = v => TINT[v.n] || TONE[flavor(v)];
   const shape = (g, c, ...p) => { line(g, INK, .09, ...p, p[0], p[1]); poly(g, c, ...p); };
@@ -422,5 +422,5 @@ const Art = (() => {
     g.restore(); return cv;
   }
   function icon(cv, draw, z = 1) { const d = 2, s = cv.width = cv.height = 52 * d, g = cv.getContext('2d'); g.translate(s / 2, s * .58); g.scale(s * .82 * z, s * .82 * z); draw(g); relief(cv, 0); }
-  return { hall, tree, crowned, crown, finale, final, dye, flavor, tone, TONE, tower, pile, log, cog, pine, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
+  return { flame, hall, tree, crowned, crown, finale, final, dye, flavor, tone, TONE, tower, pile, log, cog, pine, idle, folk, raven, aura, lively, builder, site, hue, TOWN, creep, relief, ground, icon, disc, line, poly, PAL, SIZE };
 })();
