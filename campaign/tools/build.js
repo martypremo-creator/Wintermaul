@@ -17,7 +17,7 @@ make('sim.js', [
   ['function levelInfo(S, l) {', `function levelInfo(S, l) {
     if (M.waves) {
       const [k, many, E, m = 1] = M.waves[Math.min(l, M.waves.length) - 1], c = CREEPS[k], from = SPAWNS.map((s, i) => l < (s.from || 1) ? 0 : c.boss ? i ? 0 : 1 : Math.max(1, Math.round(many * (s.pack || 1)))), n = from.reduce((a, b) => a + b, 0);
-      return { k, from, n, hp: pool(S, E) * c.hp * m * (M.ramp ? M.ramp[0] + (M.ramp[1] - M.ramp[0]) * (l - 1) / (M.waves.length - 1) : 1) / n, gold: Math.max(1, Math.round((95 + 34 * E) * (M.gold || 1) / n)), more: (S.o.camp?.extra || []).filter(q => q.l === l) };
+      return { k, from, n, hp: pool(S, E) * c.hp * m * (S.hero && M.tough || 1) * (M.ramp ? M.ramp[0] + (M.ramp[1] - M.ramp[0]) * (l - 1) / (M.waves.length - 1) : 1) / n, gold: Math.max(1, Math.round((95 + 34 * E) * (M.gold || 1) / n)), more: (S.o.camp?.extra || []).filter(q => q.l === l) };
     }`],
   ['const P = pace(S), E = n * P;', 'const P = pace(S), E = M.waves ? M.waves[n - 1][2] : n * P;'],
   ['const p = PLAN[M.plan || M.base || mapId]?.[i];', 'const p = M.mazes?.[i] || PLAN[M.plan || M.base || mapId]?.[i];'],
@@ -31,8 +31,42 @@ make('sim.js', [
   ['share(S); return S;\n  }\n  function refresh', `share(S);
     S.bo = o.camp?.bo || {}; S.o.camp = o.camp; S.got = {}; if (M.lives) S.lives = M.lives + (S.bo.lives || 0);
     { const p = S.P[S.me]; p.gold += S.bo.gold || 0; p.base = S.bo.base || 0; refresh(S); }
+    if (o.camp?.hero) { const q = o.camp.hero, [x, y] = stand(S, EXIT[0], EXIT[1] - 3), W_ = q.w === 'wren'; S.hero = { w: q.w, lv: q.lv, sk: q.sk || {}, c: q.c || 0, x, y, px: x, py: y, tx: x, ty: y, hp: 1, dn: 0, rest: q.sk?.wind ? 5 : 15, cd: 0, cd2: 0, kills: 0, dealt: 0, T: 0, r: W_ ? 4.5 + (q.sk?.far ? 2 : 0) : 1.6, ward: q.sk?.ward ? 3 : 0 }; }
     return S;
   }
+  // ---- the hero (S.o.camp.hero: { w: who, lv: level, sk: { skill: 1 }, c: how cold }) ----
+  // Joren and Wren hurt creeps by a share of full health, so they matter as much in the last level as in the first.
+  // They walk straight over walls, stand on open ground, and hold up ground creeps that come close.
+  const stand = (S, x, y) => { let b = null, bd = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (ROCK[j * W + i] || S.grid[j * W + i]) continue; const d = Math.hypot(i - x, j - y); if (d < bd) { bd = d; b = [i, j]; } } return b || [x, y]; };
+  function strike(S, c, part) { const h = S.hero, s = CREEPS[c.k], d = c.mx * part * (s.boss ? h.sk.slayer ? .6 : .2 : 1), real = Math.min(d, Math.max(0, c.hp)); if (c.hp <= 0) return; c.hp -= d; c.by = S.me; h.dealt += real; S.P[S.me].dealt += real; if (c.hp <= 0) h.kills++; if (h.sk.brand && !s.boss) { c.po = Math.max(c.pt > 0 ? c.po : 0, c.mx * .02); c.pt = 3; } if (h.sk.pin && !s.free) { c.sf = Math.max(c.sl > 0 ? c.sf : 0, s.boss ? .15 : .3); c.sl = 1.5; } }
+  function lead(S, dt) {
+    const h = S.hero; if (!h) return; h.T += dt; h.px = h.x; h.py = h.y; const wren = h.w === 'wren', sk = h.sk;
+    if (h.dn > 0) { h.dn -= dt; if (h.dn <= 0) { h.dn = 0; h.hp = 1; fx(S, { f: 'rise', x: h.x, y: h.y, r: 1.5, l: .6, m: .6 }, 1); } return; }
+    if (S.grid[h.ty * W + h.tx]) [h.tx, h.ty] = stand(S, h.tx, h.ty); // somebody built where they stood
+    const dx = h.tx - h.x, dy = h.ty - h.y, l = Math.hypot(dx, dy), v = 4.2 * dt; h.go = l > .01 ? 1 : 0; h.up = h.go && S.grid[Math.round(h.y) * W + Math.round(h.x)] ? 1 : 0;
+    if (h.go) { if (l <= v) { h.x = h.tx; h.y = h.ty; } else { h.x += dx / l * v; h.y += dy / l * v; } h.at = null; return; }
+    const by = S.creeps.filter(c => c.hp > 0 && !c.ug && Math.hypot(c.x - h.x, c.y - h.y) <= 7).map(c => [Math.hypot(c.x - h.x, c.y - h.y), c]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id), foot = by.filter(q => !CREEPS[q[1].k].air);
+    // Held: a creep stands and fights for a while, then shoves past. A boss is held half as long.
+    const most = (wren ? 1 : h.lv < 4 ? 1 : 2) + (sk.wall ? 2 : 0), long = (wren ? 1 : h.lv < 4 ? 1.5 : 3) + (sk.wall ? 1 : 0); let n = 0, pain = 0;
+    for (const [d, c] of foot) { if (d > 1.05 || n >= most) break; const s = CREEPS[c.k]; if ((c.hd || 0) >= long * (s.boss || s.free ? .5 : 1)) continue; c.hd = (c.hd || 0) + dt; c.hh = S.n; n++; pain += s.boss ? .16 : .05; }
+    h.hp = pain ? h.hp - pain / (1 + .12 * (h.lv - 1)) * dt : Math.min(1, h.hp + (sk.wind ? .12 : .05) * dt);
+    if (h.hp <= 0) { h.hp = 0; h.dn = h.rest; h.at = null; fx(S, { f: 'down', x: h.x, y: h.y, l: 1, m: 1 }, 1); return; }
+    h.cd -= dt; h.cd2 -= dt; const rate = (wren ? .1 : .1) + .02 * (h.lv - 1) + (sk.oath ? .04 : 0);
+    if (h.cd <= 0) {
+      const list = (wren ? by : foot).filter(q => q[0] <= h.r).map(q => q[1]); if (wren) list.sort((a, b) => a.rem - b.rem || a.id - b.id);
+      if (list.length) { h.cd = .8; h.sw = h.T; h.at = [list[0].x, list[0].y]; const many = sk.sweep || sk.split ? 3 : 1; list.slice(0, many).forEach((c, i) => { if (wren) fx(S, { f: 'dart', x: h.x, y: h.y, a: c.x, b: c.y, l: .22, m: .22 }); strike(S, c, rate * .8 * (i ? .35 : 1)); }); if (!wren) fx(S, { f: 'hew', x: (h.x + list[0].x) / 2, y: (h.y + list[0].y) / 2, l: .25, m: .25 }); }
+      else h.cd = .1;
+    }
+    if (h.cd2 <= 0) {
+      const far = sk.throw && (by.find(q => CREEPS[q[1].k].air && q[0] <= 5) || by.find(q => q[0] > h.r && q[0] <= 5));
+      if (far) { h.cd2 = 2; h.sw = h.T; h.at = [far[1].x, far[1].y]; fx(S, { f: 'dart', axe: 1, x: h.x, y: h.y, a: far[1].x, b: far[1].y, l: .3, m: .3 }); strike(S, far[1], .22); }
+      else if (sk.slam && foot.filter(q => q[0] <= 2.2).length > 1) { h.cd2 = 9; h.sw = h.T; for (const [d, c] of foot) if (d <= 2.2) { c.fz = Math.max(c.fz, CREEPS[c.k].boss || CREEPS[c.k].free ? .7 : 1.6); strike(S, c, .05); } fx(S, { f: 'slam', x: h.x, y: h.y, r: 2.4, l: .5, m: .5 }, 1); }
+      else if (sk.volley && by.some(q => q[0] <= h.r)) { const c = by.find(q => q[0] <= h.r)[1]; h.cd2 = 8; h.sw = h.T; for (const q of S.creeps) if (q.hp > 0 && Math.hypot(q.x - c.x, q.y - c.y) <= 2.5) strike(S, q, .07); fx(S, { f: 'volley', x: c.x, y: c.y, r: 2.5, l: .6, m: .6 }, 1); }
+    }
+  }
+  const horn = (S, t) => S.hero && S.hero.sk.horn && !S.hero.dn && Math.hypot(S.hero.x - t.x, S.hero.y - t.y) <= 3 ? 1.15 : 1;
+  // The ward on the door: the first few that would get through are back at the gate they came in by.
+  function warded(S, c) { const h = S.hero; if (!h || !h.ward || CREEPS[c.k].boss) return false; h.ward--; const s = SPAWNS[(M.paths[c.ln] || [0])[0]]; fx(S, { f: 'ward', x: c.x, y: c.y, l: 1, m: 1 }, 1); Object.assign(c, { out: 0, x: s.x, y: s.y, px: s.x, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, wp: 0, rem: 999, hd: 0, at: s.n ? SLOTS.length : s.s }); return true; }
   // Towers open up hold by hold. M.tier: how many of a builder's five may be built here.
   const allow = (fac, k) => !M.tier || (FACTIONS[fac].id === 'brass' ? [0, 2, 3, 1, 4] : [0, 1, 3, 2, 4]).indexOf(k) < M.tier;
   function refresh`],
@@ -66,20 +100,35 @@ make('sim.js', [
   // The campaign counts its own rules versions, so a release of the main game does not throw away a hold in progress.
   ['const V = 29,', 'const V = 28,'],
   ['if (!S.sky || S.sky[c.l] == null', 'if (c.gh || !S.sky || S.sky[c.l] == null'],
-  ['if (c.out) { const n = c.lf', 'if (c.out) { if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf'],
+  ['if (c.out) { const n = c.lf', 'if (c.out) { if (warded(S, c)) return true; if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf'],
+  ['const byId = new Map(), born = []; let grave = 0;', 'const byId = new Map(), born = []; let grave = 0; lead(S, dt);'],
+  ['if (c.fz > 0) { c.fz -= dt; continue; }', 'if (c.fz > 0) { c.fz -= dt; continue; } if (c.hh === S.n) continue;'],
+  ['d = power(T, t.lv) * (1 + boost(S, t)), list = [];', 'd = power(T, t.lv) * (1 + boost(S, t)) * horn(S, t), list = [];'],
+  ["if (c.a === 'town') return", "if (c.a === 'hero') { const h = S.hero; if (!h) return 'Nobody to send'; if (!int(c.x, W) || !int(c.y, H)) return 'Not a tile'; if (h.dn) return 'Still getting up'; [h.tx, h.ty] = stand(S, c.x, c.y); return ''; }\n    if (c.a === 'town') return"],
   ['return { V, RULES,', 'return { open: allow, priceAt, V, RULES,'],
 ]);
 
 make('ui.js', [
+  // The hero: a right click sends them, a click on them picks them and the next click sends them.
+  ["Sim.BASES.forEach((b, i) => { if (b) items.push(", "if (S.hero && playing) { const h = S.hero, x = h.px + (h.x - h.px) * al, y = h.py + (h.y - h.py) * al; Hero.under(g, h, P, c, performance.now()); items.push([P(x, y)[1] + c * (h.up ? 1.2 : .15), 4, h, P(x, y)]); } Sim.BASES.forEach((b, i) => { if (b) items.push("],
+  ["    for (const [, kind, o, q] of items) {\n", "    for (const [, kind, o, q] of items) {\n      if (kind === 4) { Hero.draw(g, o, q, c, clock, calm); continue; }\n"],
+  ["      const a = f.l / f.m, q = P(f.x, f.y),", "      if (Hero.HEARD[f.f] && !once.has(f)) { once.add(f); if (playing) { Hero.HEARD[f.f](beep); Camp.did(f, S); } }\n      const a = f.l / f.m, q = P(f.x, f.y),"],
+  ["      if (f.f === 'nova')", "      Hero.news(g, f, P, c, a);\n      if (f.f === 'nova')"],
+  ["    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n", "    const h = at(e), id = inside(h) && S.grid[h[1] * W + h[0]];\n    { const [x, y] = pix(e); if (Hero.on) { sendHero(h); return; } if (Hero.near(S, (x - ox) / c, (y - oy) / c)) { Hero.on = true; sel = 0; hover = null; hud(); return; } }\n"],
+  ["  const up = e => { if", "  const sendHero = h => { const r = Hero.send(Math.max(0, Math.min(W - 1, h[0])), Math.max(0, Math.min(H - 1, h[1])), act); if (r) toast(r); hud(); };\n  const up = e => { if"],
+  ["const id = pan.right && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) pick = -1;", "const id = pan.right && !S.hero && inside(at(e)) ? towerAt(at(e)) : 0; sel = id; if (pan.right) { pick = -1; if (S.hero) sendHero(at(e)); }"],
+  ["else if (k === 'Q') aiming(!aim);", "else if (k === 'Q') aiming(!aim); else if (k === 'H') { if (S.hero) Hero.on = !Hero.on; }"],
+  ["else if (k === 'ESCAPE') { pick = -1;", "else if (k === 'ESCAPE') { Hero.on = false; pick = -1;"],
+  ["town: 9, clean: 10 }", "town: 9, clean: 10, hero: 11 }"], ["...(o.a === 'build' ? [o.k, o.x, o.y]", "...(o.a === 'hero' ? [o.x, o.y] : o.a === 'build' ? [o.k, o.x, o.y]"],
   ["'rimewall.' + k", "'rimewall.lastfire.' + k", 1], ["'rimewall.setup'", "'rimewall.lastfire.setup'", 1],
   [", { team: true }); opt.v = 8;", ", { team: false }); opt.v = 8; opt.rules = {};"],
   ["opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; }", "opt.map = 'c1'; opt.slot = 0; }"],
   [/const NEWS = '.*';/.exec(fs.readFileSync(path.join(up, 'ui.js'), 'utf8'))[0], "const NEWS = '';"],
   [/const OLD = \{[^}]*\}/.exec(fs.readFileSync(path.join(up, 'ui.js'), 'utf8'))[0], 'const OLD = {}'],
   // Setting off, coming back, and how it ended belong to camp.js.
-  ["if (was && Net.role === 'host') Net.lobby(); invite();\n  }", "if (was && Net.role === 'host') Net.lobby(); invite(); Camp.show();\n  }\n  Camp.kept = () => !!store.get('save' + Sim.V); Camp.drop = () => store.set('save' + Sim.V, null); Camp.resume = () => $('bResume').click(); Camp.menu = () => menu(); Camp.map = () => showMap(); Camp.asks = () => wishes();\n  Camp.play = o => { store.set('save' + Sim.V, null); big(); seat = o.slot; begin(Sim.create(o), true); };"],
+  ["if (was && Net.role === 'host') Net.lobby(); invite();\n  }", "if (was && Net.role === 'host') Net.lobby(); invite(); Camp.show();\n  }\n  Camp.kept = () => !!store.get('save' + Sim.V); Camp.drop = () => store.set('save' + Sim.V, null); Camp.resume = () => $('bResume').click(); Camp.menu = () => menu(); Camp.map = () => showMap(); Camp.asks = () => wishes(); Camp.live = () => playing && !S.over ? S : null;\n  Camp.play = o => { store.set('save' + Sim.V, null); big(); seat = o.slot; begin(Sim.create(o), true); };"],
   ["function begin(s, play, as) { said", "function begin(s, play, as) { if (play) { Camp.hide(); Camp.begin(s); } else Above.stop(); said"],
-  ["const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();", "store.set('save' + Sim.V, null); opt.seen++; keep(); note(S.over.win ? 'The hold stood' : 'The hold fell'); setTimeout(stash); $('end').innerHTML = Camp.done(S, report(), mmss(S.t)); $('end').hidden = false; Camp.bind($('end')); return; const won = S.over.win, e = $('end');"],
+  ["const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();", "store.set('save' + Sim.V, null); opt.seen++; keep(); note(S.over.win ? 'The hold stood' : 'The hold fell'); setTimeout(stash); $('end').innerHTML = Camp.done(S, report(), mmss(S.t)); $('end').hidden = false; Camp.bind($('end')); Camp.paint($('end')); return; const won = S.over.win, e = $('end');"],
   ["<strong>The wall held</strong>", "<strong>The hold stands</strong>"], ["<strong>The wall fell</strong>", "<strong>The hold fell</strong>"],
   // Every hold is one night: dusk, dark, a storm, and dawn at the end. At Gray Hold the last sky is the King's.
   [/const SKY = \[.*\];/.exec(fs.readFileSync(path.join(up, 'ui.js'), 'utf8'))[0], "const SKY = [[0, [255, 140, 60, .2], .12, .3, 0], [6, [60, 60, 130, .08], .36, .3, .4], [12, [40, 60, 140, .07], .45, .5, 1], [18, [50, 60, 110, .1], .42, 1.5, .2], [25, [30, 40, 120, .07], .44, .7, .8], [30, [255, 160, 110, .18], .1, .4, 0]], KING = [30, [150, 10, 25, .13], .44, 1.2, .2];"],
@@ -127,6 +176,6 @@ swap(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" 
 swap(/<script src="vendor[^\n]*\n/, ''); swap(/<script src="demo[^\n]*\n/, ''); swap('<h1>Rimewall</h1>', '<h1>The Last Fire</h1>');
 // Out of any screen: to the mission map, and to the main game's title screen.
 const ways = '<button data-way="map">Mission map</button><button data-way="title">Rimewall title screen</button>';
-swap('<div id="menu">', `<div id="camp"></div>\n<div id="scene" hidden></div>\n<div id="ways">${ways}</div>\n<div id="above" hidden></div>\n<div id="bark" role="status"></div>\n<div id="verse" role="status"></div>\n<div id="menu">`); swap(/(<link rel="stylesheet" href="style\.css[^\n]*)/, '$1\n<link rel="stylesheet" href="camp.css">');
-swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="scene.js"></script>\n<script src="above.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|holds\.js|story\.js|scene\.js|above\.js|camp\.js)"/g, `$1?v=${B}"`);
+swap('<div id="menu">', `<div id="camp"></div>\n<div id="scene" hidden></div>\n<div id="ways">${ways}</div>\n<button id="hero" hidden title="Click to pick (H), then click where to go. Or right click the map."></button>\n<div id="above" hidden></div>\n<div id="bark" role="status"></div>\n<div id="verse" role="status"></div>\n<div id="menu">`); swap(/(<link rel="stylesheet" href="style\.css[^\n]*)/, '$1\n<link rel="stylesheet" href="camp.css">');
+swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="hero.js"></script>\n<script src="scene.js"></script>\n<script src="above.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|holds\.js|story\.js|hero\.js|scene\.js|above\.js|camp\.js)"/g, `$1?v=${B}"`);
 fs.writeFileSync(path.join(here, 'index.html'), page); console.log('Campaign copy made, build', B);
