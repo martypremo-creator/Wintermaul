@@ -364,7 +364,7 @@ const Art = (() => {
   // The whole map at tile size c, with mx by m tiles of country around it: snow rooms, cliffs with pines, gates, and the town below the exit.
   function ground(cv, c, M, mx, m) {
     const g = cv.getContext('2d'), w = cv.width = Math.ceil((M.W + mx * 2) * c), h = cv.height = Math.ceil((M.H + m * 2) * c); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const at = (x, y) => [(x + .5) * c, (y + .5) * c], rock = (x, y) => x < 0 || y < 0 || x >= M.W || y >= M.H || M.ROCK[y * M.W + x] === 1, [ex, ey] = M.EXIT;
+    const at = (x, y) => [(x + .5) * c, (y + .5) * c], rock = (x, y) => x < 0 || y < 0 || x >= M.W || y >= M.H || M.ROCK[y * M.W + x] === 1 && M.LAY[y * M.W + x] !== '=', [ex, ey] = M.TOWN;
     g.fillStyle = '#a9c0c4'; g.fillRect(0, 0, w, h); g.translate(mx * c, m * c);
     for (let i = 0; i < 260; i++) disc(g, i % 2 ? '#b6cacd' : '#9db6bb', (R() * (M.W + mx * 2) - mx) * c, (R() * (M.H + m * 2) - m) * c, c * (.5 + R() * 1.6), .4);
     // A frozen lake to the east, and mountains behind the gates.
@@ -380,6 +380,7 @@ const Art = (() => {
     for (let i = 0, n = M.W * M.H / 9; i < n; i++) { const x = R() * M.W * c, y = R() * M.H * c, z = c * (.8 + R() * 1.8), t = R(); g.globalAlpha = .5; if (t < .14) { disc(g, '#b9d6e2', x, y, z * .8, .45); disc(g, '#cfe6ee', x - z * .1, y - z * .06, z * .62, .42); line(g, '#eef8fb', c * .03, x - z * .4, y + z * .05, x - z * .05, y - z * .1, x + z * .3, y); } else { g.globalAlpha = .32; disc(g, '#a9bfc8', x + c * .1, y + c * .12, z, .28); disc(g, '#f7fbfb', x, y, z, .28); } }
     for (let i = 0, n = M.W * M.H / 22; i < n; i++) { const x = R() * M.W * c, y = R() * M.H * c, z = c * (.05 + R() * .07); g.globalAlpha = .55; disc(g, '#8fa4ab', x + z * .3, y + z * .4, z * 1.2, .6); disc(g, '#a9babf', x, y, z, .7); disc(g, '#fff', x - z * .1, y - z * .4, z * .7, .4); }
     g.globalAlpha = 1; g.restore();
+    Ground.paint(g, M, c);
     // Cliff faces drop a shadow onto the snow below them.
     for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) if (!rock(x, y)) {
       if (rock(x, y - 1)) { const X = x * c, Y = y * c, f = g.createLinearGradient(0, Y - c * .25, 0, Y + c * .3); f.addColorStop(0, '#93a9b0'); f.addColorStop(1, '#4b626d'); g.fillStyle = f; g.fillRect(X, Y - c * .25, c + .6, c * .55); // a real cliff face, with cracks and icicles
@@ -406,7 +407,7 @@ const Art = (() => {
     for (const b of M.BASES) if (b) { const p = at(b[0] + 1, b[1] + 3.6); disc(g, '#dbe4e3', p[0], p[1], c * 1.5, 1.5); for (let j = 6; j--;) { const q = at(...tree(b, j)); pine(g, q[0], q[1], c * .8); } }
     TOWN.slice().sort((a, b) => a[1] - b[1]).forEach(t => { const p = at(ex + t[0], ey + t[1]); t === TOWN[0] ? church(g, p[0], p[1], c * t[2]) : house(g, p[0], p[1], c * t[2], t[3]); });
     { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .07; g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(noise(), 'repeat'); g.fillRect(0, 0, w, h); g.restore(); }
-    Gates.clear(g, M, c); M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
+    Gates.clear(g, M, c); M.SPAWNS.forEach(s => gate(s.x, s.y, M.SLOTS[s.s].col, '#0b2220')); if (!M.hearth) gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');
   }
   // Turns a flat picture into a rounded one: light from the upper left, shade to the lower right, a grain, and a dark rim.
   let grain = null; function noise() { if (grain) return grain; grain = document.createElement('canvas'); grain.width = grain.height = 128; const q = grain.getContext('2d'), d = q.createImageData(128, 128); let s = 11; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = s % 256; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } q.putImageData(d, 0, 0); return grain; }

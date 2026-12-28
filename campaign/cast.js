@@ -47,7 +47,9 @@ const Cast = (() => {
   const part = () => i > 5 ? 1 : 0, dir = () => sled ? Math.sign(sled.x - h.exit[0]) : 1;
   function place() {
     const ex = h.exit[0], y = h.H + .05, d = ex + 6 < h.W + 1 ? 1 : -1; folk = []; sled = null; const add = (id, x, yy = y, more = {}) => folk.push({ id, x, y: yy, f: x < ex ? 1 : -1, ...more });
-    if (!part()) {
+    if (h.hearth) { // the last fire stands in the middle, and everybody who is left stands round it
+      sled = { x: 10.3, y: 7.7, d: 1 }; add('pell', 9.3, 9.2); add('wren', 14.8, 7.3); add(view.on[4] === 'nils' ? 'nils' : 'marit', 14.4, 9.1);
+    } else if (!part()) {
       sled = { x: ex + d * 4, y: y + .1, d }; add('pell', sled.x + d * 1.8, y); add('wren', ex - d * 1.6); if (i < 5 || view.on[4] === 'nils') add('nils', ex - d * 2.6, y + .15);
       const two = i < 5 ? Holds.PEOPLE[i].map(p => p.id) : ['marit'].filter(id => view.on[4] === id); two.filter(id => id !== 'nils').forEach((id, n) => add(id, ex - d * (3.8 + n * 1.1), y - n * .05));
     } else if (i === 6) { add('corin', ex + 1.7); add('sister', ex - 1.8); } else if (i === 7) add('sister', h.spawns[0].x + 2.4, -.1, { from: 6 }); else if (i === 9) { add('corin', ex + 1.7); }
@@ -136,12 +138,12 @@ const Cast = (() => {
   }
   // What the rules report while the hold is played (ui.js passes every report on once).
   function did(f) {
-    if (!S) return; if (f.f === 'down') common('down'); else if (f.f === 'rise') common('rise'); else if (f.f === 'spot') own(f.id + f.ev); else if (f.f === 'name') say(PLAY().on.name?.[f.n - 1], 1, 1); else if (f.f === 'fall') own('fall');
+    if (!S) return; if (f.f === 'down') common('down'); else if (f.f === 'rise') common('rise'); else if (f.f === 'spot') own(f.id + f.ev); else if (f.f === 'name') say(PLAY().on.name?.[f.n - 1], 1, 1); else if (f.f === 'fall') own('fall'); else if (f.f === 'broke') own('broke');
     else if (f.f === 'recall') { if (f.first) say([Story.RECALL[f.k]], 1); }
     else if (f.f === 'gift') { const n = Holds.dark(run, i) + f.n - 1, d = sled?.d || 1; if (sled) gone.push({ n, t: clockWas, x: sled.x, y: sled.y, x0: sled.x, y0: sled.y + .15, x1: d > 0 ? h.W + 4 : -4 }); say(Story.ANY.dark[Math.min(n, Story.ANY.dark.length - 1)], 1, 1); }
   }
   function begin(s, r) {
-    stop(); S = s; run = r; i = Holds.LIST.findIndex(q => q.id === s.map); h = Holds.LIST[i]; view = Story.view(run); at = s.level; was = { lives: s.lives }; met = new Set(s.creeps.map(c => c.id)); gone = []; e = $('talk'); place(); quiet(); document.body.classList.toggle('taught', i > 0);
+    stop(); S = s; run = r; i = Holds.at(s.map); h = Holds.LIST[i]; if (h.was && s.map !== h.id) h = h.was; view = Story.view(run); at = s.level; was = { lives: s.lives }; met = new Set(s.creeps.map(c => c.id)); gone = []; e = $('talk'); place(); quiet(); document.body.classList.toggle('taught', i > 0);
     if (!s.level && heard(i + 'open') >= 0) say(PLAY().open, 1);
   }
   function stop() { S = null; folk = []; sled = null; gone = []; if (e) quiet(); }

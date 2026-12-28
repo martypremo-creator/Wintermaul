@@ -2,7 +2,7 @@
   // ---- the hero (S.o.camp.hero: { w: who, lv: level, sk: { skill: 1 }, c: how cold }) ----
   // Joren and Wren hurt creeps by a share of full health, so they matter as much in the last level as in the first.
   // They walk straight over walls, stand on open ground, and hold up ground creeps that come close.
-  const stand = (S, x, y) => { let b = null, bd = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (ROCK[j * W + i] || S.grid[j * W + i]) continue; const d = Math.hypot(i - x, j - y); if (d < bd) { bd = d; b = [i, j]; } } return b || [x, y]; };
+  const stand = (S, x, y) => { let b = null, bd = 1e9; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (ROCK[j * W + i] && ROCK[j * W + i] < 3 || S.grid[j * W + i]) continue; const d = Math.hypot(i - x, j - y); if (d < bd) { bd = d; b = [i, j]; } } return b || [x, y]; };
   function strike(S, c, part) { const h = S.hero, s = CREEPS[c.k], d = c.mx * part * (s.boss ? h.sk.slayer ? .6 : .2 : 1), real = Math.min(d, Math.max(0, c.hp)); if (c.hp <= 0) return; c.hp -= d; c.by = S.me; h.dealt += real; S.P[S.me].dealt += real; if (c.hp <= 0) h.kills++; if (h.sk.brand && !s.boss) { c.po = Math.max(c.pt > 0 ? c.po : 0, c.mx * .02); c.pt = 3; } if (h.sk.pin && !s.free) { c.sf = Math.max(c.sl > 0 ? c.sf : 0, s.boss ? .15 : .3); c.sl = 1.5; } }
   function lead(S, dt) {
     const h = S.hero; if (!h) return; h.T += dt; h.px = h.x; h.py = h.y; const wren = h.w === 'wren', sk = h.sk;
@@ -79,3 +79,20 @@
   }
   // The ward on the door: the first few that would get through are back at the gate they came in by.
   function warded(S, c) { const h = S.hero; if (!h || !h.ward || CREEPS[c.k].boss) return false; h.ward--; const s = SPAWNS[(M.paths[c.ln] || [0])[0]]; fx(S, { f: 'ward', x: c.x, y: c.y, l: 1, m: 1 }, 1); Object.assign(c, { out: 0, x: s.x, y: s.y, px: s.x, py: s.y, cx: s.x, cy: s.y, nx: s.x, ny: s.y, wp: 0, rem: 999, hd: 0, at: s.n ? SLOTS.length : s.s }); return true; }
+  // ---- the ground, and what it does to a maze ----
+  // ICE: how much faster feet go on it. BREAK: seconds a creep that breaks walls needs for one. It walks as if nothing were built,
+  // and knocks down what is in its way: one tower in every area, then it takes the long way round like the rest. A boss never stops.
+  const ICE = 1.7, BREAK = 2.4, stones = S => S.towers.filter(t => owner(S, t.o) === S.me).length;
+  const breaks = (S, c) => !!M.breaks && M.breaks.includes(c.k) && !c.gh && !c.part && (CREEPS[c.k].boss || c.bk !== room(c.cx, c.cy));
+  function onward(S, c) {
+    c.wl = 0; if (!breaks(S, c)) return next(S.D[c.f], S.grid, c.cx, c.cy);
+    const bare = BARE ||= { g: new Array(W * H).fill(0), D: null }, D = (bare.D ||= flows(bare.g))[c.f], [x, y] = next(D, bare.g, c.cx, c.cy), id = S.grid[y * W + x] || x !== c.cx && y !== c.cy && (S.grid[c.cy * W + x] || S.grid[y * W + c.cx]);
+    if (id) { c.wl = id; return [c.cx, c.cy]; } return [x, y];
+  }
+  function bash(S, c, dt) {
+    const t = S.towers.find(t => t.id === c.wl), boss = CREEPS[c.k].boss; if (!t) { c.wl = 0; return; } c.bh = (c.bh || 0) + dt; if (Math.floor(c.bh * 2) !== Math.floor((c.bh - dt) * 2)) fx(S, { f: 'bash', x: t.x, y: t.y, a: c.x, b: c.y, l: .3, m: .3 });
+    if (c.bh < BREAK * (boss ? .7 : 1)) return; c.bh = 0; c.wl = 0; c.bk = room(c.cx, c.cy); const g = refund(t, S); pay(S, t.o, g); S.P[t.o].worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; S.broke = (S.broke || 0) + (t.o === S.me ? 1 : 0); fx(S, { f: 'broke', x: t.x, y: t.y, g, own: t.o === S.me ? 1 : 0, l: 1, m: 1 }, 1); refresh(S);
+  }
+  // The hold turns round (M.turn: at which level): the door becomes the gate and the gate becomes the door. Whatever is on the way falls down.
+  function face() { const s = M.spawns[0]; EXIT = [s.x, s.y]; SPAWNS = M.spawns.map(q => ({ ...q, x: M.exit[0], y: M.exit[1] })); LANES = M.paths.map(() => [EXIT]); BARE = null; faced = true; }
+  function turn(S) { face(); S.turned = 1; for (const c of S.creeps) fx(S, { f: 'gone', x: c.x, y: c.y, l: .1, m: .1 }); S.pend = S.pend.filter(l => l === S.level); S.creeps = []; S.queue = []; S.sky = {}; refresh(S); fx(S, { f: 'turn', x: EXIT[0], y: EXIT[1], l: 2, m: 2 }, 1); }

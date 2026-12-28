@@ -11,7 +11,13 @@ function make(name, edits) {
   for (const [a, b, all] of edits) { const n = t.split(a).length - 1; if (!n || n > 1 && !all) throw new Error(`${name}: found ${n} times: ${a.slice(0, 90)}`); t = t.split(a).join(b); }
   fs.writeFileSync(path.join(here, name), t);
 }
-for (const f of ['art.js', 'crew.js', 'music.js', 'net.js', 'rank.js', 'style.css']) make(f, []);
+// Water, ice and trodden snow inside a yard. Everything that belongs to the town hangs on Sim.TOWN, which is not always beside the door.
+make('art.js', [
+  ["|| M.ROCK[y * M.W + x] === 1, [ex, ey] = M.EXIT;", "|| M.ROCK[y * M.W + x] === 1 && M.LAY[y * M.W + x] !== '=', [ex, ey] = M.TOWN;"],
+  ["    // Cliff faces drop a shadow onto the snow below them.\n", `    Ground.paint(g, M, c);\n    // Cliff faces drop a shadow onto the snow below them.\n`],
+  ["gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');", "if (!M.hearth) gate(M.EXIT[0], M.EXIT[1], '#d2323a', '#7d1f26');"],
+]);
+for (const f of ['crew.js', 'music.js', 'net.js', 'rank.js', 'style.css']) make(f, []);
 
 // The rules of the hero, of the things to walk up to and of the King's power are written out in rules.js and go into the engine as they are.
 const rules = fs.readFileSync(path.join(__dirname, 'rules.js'), 'utf8').replace(/^\/\/.*\n/, '').trimEnd();
@@ -31,13 +37,14 @@ make('sim.js', [
   ['* (t.gv ? 1 + GRAVE : 1) - 1;', '* (t.gv ? 1 + GRAVE : 1) * (1 + (S.bo?.dmg || 0)) - 1;'],
   ['if (s.air) d *= T.am || T.fly || 1;', 'if (s.air) d *= (T.am || T.fly || 1) * (1 + (S.bo?.air || 0)); if (s.boss) d *= 1 + (S.bo?.big || 0);'],
   ['let step = s.sp * (c.fast || 1)', 'let step = s.sp * (c.fast || 1) * (1 - (S.bo?.slow || 0))'],
-  ['const refund = t => Math.floor(t.spent * .75);', 'const refund = (t, S) => Math.floor(t.spent * (S.bo?.sell || .75));'],
+  ['const refund = t => Math.floor(t.spent * .75);', 'const refund = (t, S) => Math.floor(t.spent * (M.stood ? 1 : S.bo?.sell || .75));'],
   ['pay(S, t.o, refund(t));', 'pay(S, t.o, refund(t, S));'],
   ['const k = purse(S, c.by), b = c.b *', 'const k = purse(S, c.by), b = c.b * (1 + (S.bo?.pay || 0)) *'],
   ['share(S); return S;\n  }\n  function refresh', `share(S);
     S.bo = o.camp?.bo || {}; S.o.camp = o.camp; S.got = {}; if (M.lives) S.lives = M.lives + (S.bo.lives || 0);
     { const p = S.P[S.me]; p.gold += S.bo.gold || 0; p.base = S.bo.base || 0; refresh(S); }
     if (o.camp?.hero) { const q = o.camp.hero, g0 = SPAWNS[0], [x, y] = stand(S, g0.x, g0.y + 4), W_ = q.w === 'wren'; S.hero = { w: q.w, lv: q.lv, sk: q.sk || {}, c: q.c || 0, x, y, px: x, py: y, tx: x, ty: y, hp: 1, dn: 0, rest: q.sk?.wind ? 5 : 15, cd: 0, cd2: 0, kills: 0, dealt: 0, T: 0, r: W_ ? 4.5 + (q.sk?.far ? 2 : 0) : 1.6, ward: q.sk?.ward ? 3 : 0, gift: q.gift ? 1 : 0, cdg: 0, left: q.left }; if (M.spots) S.spots = M.spots.map(s => ({ ...s, st: s.st || 0, p: 0 })); }
+    if (M.stood) { const p = S.P[S.me], T = FACTIONS[p.fac].towers[0]; for (const [x, y] of M.stood) { const t = { id: S.nid++, o: p.id, x, y, k: 0, lv: 1, cd: 1.2, md: 0, spent: T.cost, dealt: 0, b: 0 }; S.towers.push(t); S.grid[y * W + x] = t.id; p.worth += T.cost; } refresh(S); }
     return S;
   }
 ${rules}
@@ -48,7 +55,7 @@ ${rules}
   ["const at = room(x, y); if (at < SLOTS.length", "const at = room(x, y); if (S.fallen?.includes(at)) return 'This gate has fallen'; if (at < SLOTS.length"],
   ["const T = FACTIONS[p.fac].towers[k];\n    if (p.gold < T.cost)", "const T = FACTIONS[p.fac].towers[k]; if (!allow(p.fac, k)) return 'Not yet';\n    if (p.gold < T.cost)"],
   // Old footings (S.o.camp.foot: tile numbers): everything built where a tower of an earlier hold or an earlier try stood costs a quarter less.
-  ["if (p.gold < T.cost) return 'Not enough gold'; if (T.most", "const c = priceAt(S, T.cost, x, y); if (p.gold < c) return 'Not enough gold'; if (T.most"],
+  ["if (p.gold < T.cost) return 'Not enough gold'; if (T.most", "const c = priceAt(S, T.cost, x, y); if (p.gold < c) return 'Not enough gold'; if (M.cap && p.id === S.me && stones(S) >= M.cap) return `Only ${M.cap} towers here: sell one to move it`; if (T.most"],
   ['spent: T.cost, dealt: 0, b: 0 };\n    p.gold -= T.cost; p.worth += T.cost;', 'spent: c, dealt: 0, b: 0 };\n    p.gold -= c; p.worth += c;'],
   ['  const upCost = (S, t) => t.lv >= MAXLV ? 0 : Math.round(typ(S, t).cost * UP[t.lv]);', '  const priceAt = (S, n, x, y) => S.o.camp?.foot?.includes(y * W + x) ? Math.round(n * .75) : n;\n  const upCost = (S, t) => t.lv >= MAXLV ? 0 : priceAt(S, Math.round(typ(S, t).cost * UP[t.lv]), t.x, t.y);'],
   ['if (cnt[i] < Math.floor(want[i])) { k = i; break; }', 'if (allow(p.fac, i) && cnt[i] < Math.floor(want[i])) { k = i; break; }'],
@@ -73,7 +80,7 @@ ${rules}
   // M.camp: where the base stands, on a map whose yards leave no room at the usual place.
   ['BASES = SLOTS.map((s, i) => M.group', 'BASES = M.camp || SLOTS.map((s, i) => M.group'],
   // The campaign counts its own rules versions, so a release of the main game does not throw away a hold in progress.
-  ['const V = 29,', 'const V = 28,'],
+  [/const V = \d+,/.exec(fs.readFileSync(path.join(up, 'sim.js'), 'utf8'))[0], 'const V = 28,'],
   ['if (!S.sky || S.sky[c.l] == null', 'if (c.gh || !S.sky || S.sky[c.l] == null'],
   ['if (c.out) { const n = c.lf', 'if (c.out) { if (warded(S, c)) return true; if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf'],
   ['S.creeps = S.creeps.filter(c => {\n      if (c.hp <= 0) {', 'S.creeps = S.creeps.filter(c => {\n      if (c.hp <= 0 && !again(S, c)) {'],
@@ -83,10 +90,30 @@ ${rules}
   ['if (c.fz > 0) { c.fz -= dt; continue; }', 'if (c.fz > 0) { c.fz -= dt; continue; } if (c.hh === S.n) continue;'],
   ['d = power(T, t.lv) * (1 + boost(S, t)), list = [];', 'd = power(T, t.lv) * (1 + boost(S, t)) * horn(S, t), list = [];'],
   ["if (c.a === 'town') return", "if (c.a === 'hero') { const h = S.hero; if (!h) return 'Nobody to send'; if (!int(c.x, W) || !int(c.y, H)) return 'Not a tile'; if (h.dn) return 'Still getting up'; [h.tx, h.ty] = stand(S, c.x, c.y); h.sp = (S.spots || []).findIndex(s => { const [x, y] = nearest(s); return x === c.x && y === c.y; }); return ''; }\n    if (c.a === 'gift') return gift(S);\n    if (c.a === 'town') return"],
-  ['return { V, RULES,', 'return { GIFT, PYRE, nearest, open: allow, priceAt, V, RULES,'],
+  // The ground of a yard (M.ground: rows of signs for every area). # trees and rock, = water: no way through. ~ ice: quick to
+  // walk on, and nothing can stand on it. _ trodden snow: a way for everybody, but nobody builds there.
+  ['ROCK[(s.y + y) * W + s.x + x] = 0;', `ROCK[(s.y + y) * W + s.x + x] = 0;
+    LAY = new Array(W * H).fill(''); (M.ground || []).forEach((rows, i) => rows && rows.forEach((r, y) => [...r].forEach((q, x) => { const n = (SLOTS[i].y + y) * W + SLOTS[i].x + x; if (q === '.') return; LAY[n] = q; ROCK[n] = q === '~' ? 3 : q === '_' ? 4 : 1; }))); TOWN = M.town || (M.wild ? [-99, -99] : EXIT); BARE = null;`],
+  ['  function create(o) {\n    use(o.map);', '  function create(o) {\n    if (faced) { faced = false; mapId = null; } use(o.map);'],
+  ['let M, W, H, EXIT,', "let LAY, TOWN, BARE, faced = false, M, W, H, EXIT,"],
+  ["if (ROCK[y * W + x] === 2) return 'Gates must stay clear';", "if (ROCK[y * W + x] === 2) return 'Gates must stay clear'; if (ROCK[y * W + x] === 3) return 'The ice won’t carry a tower'; if (ROCK[y * W + x] === 4) return 'People are standing here';"],
+  ['ROCK[y * W + x] === 1) return \'Cannot build on cliffs\';', 'ROCK[y * W + x] === 1) return LAY[y * W + x] === \'=\' ? \'Cannot build on water\' : \'Cannot build on cliffs\';'],
+  ['* (c.sl > 0 && !s.free ? 1 - c.sf : 1) * dt;', '* (c.sl > 0 && !s.free ? 1 - c.sf : 1) * (!s.air && ROCK[c.cy * W + c.cx] === 3 ? ICE : 1) * dt;'],
+  ['          const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1];\n', '          const n = onward(S, c); c.nx = n[0]; c.ny = n[1]; if (c.wl) { bash(S, c, dt); break; }\n'],
+  ['for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = next(S.D[c.f], S.grid, c.cx, c.cy);', 'for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = onward(S, c);'],
+  ['    const w = levelInfo(S, S.level), R = S.rules,', '    if (M.turn === S.level) turn(S);\n    const w = levelInfo(S, S.level), R = S.rules,'],
+  ['use(S.map); S.fx = []; refresh(S); return S;', 'if (faced) { faced = false; mapId = null; } use(S.map); S.fx = []; if (S.turned) face(); refresh(S); return S;'],
+  ["const c = upCost(S, t); if (!c) return 'Fully upgraded';", "const c = upCost(S, t); if (M.dull && t.k === 0) return 'These walls take no upgrades'; if (!c) return 'Fully upgraded';"],
+  ['return { V, RULES,', 'return { GIFT, PYRE, get LAY() { return LAY; }, get TOWN() { return TOWN; }, get hearth() { return !!M.hearth; }, get cap() { return M.cap || 0; }, stones, nearest, open: allow, priceAt, V, RULES,'],
 ]);
 
 make('ui.js', [
+  ["log = pregame(); $('lines').textContent = '';", "log = pregame(); store.set('log', JSON.stringify({ t: Date.now(), l: log })); $('lines').textContent = '';"], // nothing of the last mission stays in the next one's report
+  ["Sim.EXIT[0] + t[0]", "Sim.TOWN[0] + t[0]", 1], ["Sim.EXIT[1] + t[1]", "Sim.TOWN[1] + t[1]", 1], ["const [ex, ey] = Sim.EXIT, scare", "const [ex, ey] = Sim.TOWN, scare"],
+  // How many towers stand, where there is stone for only so many.
+  ["<span class=\"tm\">${mmss(S.t)}</span>${coming()}", "${playing && Sim.cap ? `<span class=\"${Sim.stones(S) >= Sim.cap ? 'full' : ''}\">Towers<b>${Sim.stones(S)}/${Sim.cap}</b></span>` : ''}<span class=\"tm\">${mmss(S.t)}</span>${coming()}"],
+  // Facts only: what got through and what it is weak to, and no advice on what to build.
+  ["${k.n} hurt you most.</b> ${tip} They", "${k.n} hurt you most.</b> They"],
   // The hero: a right click sends them, a click on them picks them and the next click sends them.
   ["Sim.BASES.forEach((b, i) => { if (b) items.push(", "if (S.hero && playing) { const h = S.hero, x = h.px + (h.x - h.px) * al, y = h.py + (h.y - h.py) * al; Hero.under(g, h, P, c, performance.now()); items.push([P(x, y)[1] + c * (h.up ? 1.2 : .15), 4, h, P(x, y)]); } if (playing) for (const o of Cast.items(P)) items.push([o.q[1] + c * .1, 5, o, o.q]); Sim.BASES.forEach((b, i) => { if (b) items.push("],
   ["    for (const [, kind, o, q] of items) {\n", "    for (const [, kind, o, q] of items) {\n      if (kind === 4) { Hero.draw(g, o, q, c, clock, calm); continue; }\n      if (kind === 5) { Cast.draw(g, o, q, c, clock, calm); continue; }\n"],
@@ -110,7 +137,7 @@ make('ui.js', [
   ["<strong>The wall held</strong>", "<strong>The hold stands</strong>"], ["<strong>The wall fell</strong>", "<strong>The hold fell</strong>"],
   // Every hold is one night: dusk, dark, a storm, and dawn at the end. At Gray Hold the last sky is the King's.
   [/const SKY = \[.*\];/.exec(fs.readFileSync(path.join(up, 'ui.js'), 'utf8'))[0], "const SKY = [[0, [255, 140, 60, .2], .12, .3, 0], [6, [60, 60, 130, .08], .36, .3, .4], [12, [40, 60, 140, .07], .45, .5, 1], [18, [50, 60, 110, .1], .42, 1.5, .2], [25, [30, 40, 120, .07], .44, .7, .8], [30, [255, 160, 110, .18], .1, .4, 0]], KING = [30, [150, 10, 25, .13], .44, 1.2, .2];"],
-  ["a = SKY[i - 1], b = SKY[i], f =", "a = SKY[i - 1], b = playing && S.map === 'c6' && i === SKY.length - 1 ? KING : SKY[i], f ="],
+  ["a = SKY[i - 1], b = SKY[i], f =", "a = SKY[i - 1], b = playing && Holds.at(S.map) === 5 && i === SKY.length - 1 ? KING : SKY[i], f ="],
   // One area, one player: no crowd of names, and towers that are still to come are shown as such.
   ["F.towers.map((t, i) => `<button class=\"it\"", "F.towers.map((t, i) => !Sim.open(p.fac, i) ? `<button class=\"it shut\" data-b=\"${i}\" disabled title=\"${t.n} opens further down the pass\"><kbd></kbd><span class=\"vs\"></span><canvas></canvas><span class=\"nm\">Later<small>${t.n}</small></span></button>` : `<button class=\"it\""],
   ["const choose = i => { if (!playing) return;", "const choose = i => { if (!playing || !Sim.open(me().fac, i)) return;"],
@@ -139,7 +166,7 @@ make('ui.js', [
   // The returned are pale, and the people among them still have their names.
   ["g.drawImage(im, -im.width / 2, -im.height * .6); } g.restore(); if (hit)", "if (o.pid || o.wd) Cast.walk(g, o, c / (o.sz || 1), clock); else { if (o.gh) g.globalAlpha = .62; g.drawImage(im, -im.width / 2, -im.height * .6); g.globalAlpha = 1; } } g.restore(); if (o.who) label(o.who, q[0], q[1] - c * 1.15, '#0f3a5c', .46); if (hit)"],
   ["if (off(q)) continue; Art.disc(g, '#2f4f5a40'", "if (off(q)) continue; if (o.gh) { const r = c * (.62 + (calm ? 0 : Math.sin(clock * 3 + o.id) * .06)) * (o.sz || 1); Art.disc(g, '#5fc7ff38', q[0], q[1], r); Art.disc(g, '#c9efff66', q[0], q[1], r * .6); } Art.disc(g, '#2f4f5a40'"],
-  ["  const EVENT = {", "  const EVENT = {\n    wear(f) { if (calm) burst(f.x, f.y, f.c, 4); else Above.shot(f, clock); },\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); Camp.did(f, S); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
+  ["  const EVENT = {", "  const EVENT = {\n    turn() { bgc = 0; routeKey = ''; camera(); markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.2, 70); beep(150, 1.6, 'sine', .08, 600); note('They come from the other side now'); toast('The door is the gate now, and the gate is the door', 0, 5000); Camp.did({ f: 'turn' }, S); },\n    bash(f) { burst(f.x, f.y, '#c9b8a0', 4); beep(90 + Math.random() * 25, .12, 'square', .035, 50); },\n    broke(f) { routeKey = ''; burst(f.x, f.y, '#a98a6e', 16); if (!calm) shake = Math.max(shake, .35); thud(.18, .5, 80); note('A wall was knocked down'); Camp.did(f, S); },\n    wear(f) { if (calm) burst(f.x, f.y, f.c, 4); else Above.shot(f, clock); },\n    gone(f) { burst(f.x, f.y, '#5fc7ff', 7); },\n    fall(f) { routeKey = ''; markT = clock; if (!calm) shake = Math.max(shake, .8); thud(.3, 1.4, 60); beep(220, 2, 'sine', .07, 55); note(f.own ? 'A gate fell' : 'The neighbor fell'); Camp.did(f, S); },\n    tithe(f) { if (f.g) setTimeout(() => toast(f.back ? `The ${money(f.g)} gold he took is yours again` : `The King takes ${money(f.g)} gold`, f.back ? 0 : 1, 2600), 400); },"],
   ["else if (S.P[o].human) sign(s,", "else if (S.fallen?.includes(i)) sign(s, `Fallen: ${s.n}`, '#46606a'); else if (S.P[o].human) sign(s,"],
   ["if (play && (!wide() || SLOTS.length > 3)) goTo(seat, true);", "if (play && !wide()) goTo(S.level ? seat : MAPS[S.map].look ?? seat, true);"],
   // The last boss of part two is somebody the player has met.
@@ -161,5 +188,5 @@ swap('<button id="bAsk"', '<button id="bAbove" hidden title="Your old holds, sho
 // Out of any screen: to the mission map, and to the main game's title screen.
 const ways = '<button data-way="map">Mission map</button><button data-way="title">Rimewall title screen</button>';
 swap('<div id="menu">', `<div id="camp"></div>\n<div id="scene" hidden></div>\n<div id="ways">${ways}</div>\n<button id="hero" hidden title="Click to pick (H), then click where to go. Or right click the map."></button>\n<div id="above" hidden></div>\n<button id="gift" hidden></button>\n<div id="talk" aria-live="polite"></div>\n<div id="menu">`); swap(/(<link rel="stylesheet" href="style\.css[^\n]*)/, '$1\n<link rel="stylesheet" href="camp.css">');
-swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="hero.js"></script>\n<script src="props.js"></script>\n<script src="cast.js"></script>\n<script src="scene.js"></script>\n<script src="above.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|gates\.js|holds\.js|story\.js|hero\.js|props\.js|cast\.js|scene\.js|above\.js|camp\.js)"/g, `$1?v=${B}"`);
+swap('<script src="gates.js', '<script src="ground.js"></script>\n<script src="gates.js'); swap(/<script src="ui\.js/, '<script src="holds.js"></script>\n<script src="story.js"></script>\n<script src="hero.js"></script>\n<script src="props.js"></script>\n<script src="cast.js"></script>\n<script src="scene.js"></script>\n<script src="above.js"></script>\n<script src="camp.js"></script>\n<script src="ui.js'); page = page.replace(/\?v=[\d.]+/g, `?v=${B}`).replace(/(camp\.css|gates\.js|ground\.js|holds\.js|story\.js|hero\.js|props\.js|cast\.js|scene\.js|above\.js|camp\.js)"/g, `$1?v=${B}"`);
 fs.writeFileSync(path.join(here, 'index.html'), page); console.log('Campaign copy made, build', B);
