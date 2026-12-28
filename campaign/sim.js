@@ -352,12 +352,13 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   }
   function build(S, p, k, x, y) {
     const T = FACTIONS[p.fac].towers[k]; if (!allow(p.fac, k)) return 'Not yet';
-    if (p.gold < T.cost) return 'Not enough gold'; if (T.most && S.towers.filter(t => t.o === p.id && t.k === k).length >= T.most) return `You can own ${T.most} of these`;
+    const c = priceAt(S, T.cost, x, y); if (p.gold < c) return 'Not enough gold'; if (T.most && S.towers.filter(t => t.o === p.id && t.k === k).length >= T.most) return `You can own ${T.most} of these`;
     const e = why(S, p, x, y); if (e) return e;
-    const t = { id: S.nid++, o: p.id, x, y, k, lv: 1, cd: 1.2, md: 0, spent: T.cost, dealt: 0, b: 0 };
-    p.gold -= T.cost; p.worth += T.cost; S.towers.push(t); S.grid[y * W + x] = t.id; refresh(S); return '';
+    const t = { id: S.nid++, o: p.id, x, y, k, lv: 1, cd: 1.2, md: 0, spent: c, dealt: 0, b: 0 };
+    p.gold -= c; p.worth += c; S.towers.push(t); S.grid[y * W + x] = t.id; refresh(S); return '';
   }
-  const upCost = (S, t) => t.lv >= MAXLV ? 0 : Math.round(typ(S, t).cost * UP[t.lv]);
+  const priceAt = (S, n, x, y) => S.o.camp?.foot?.includes(y * W + x) ? Math.round(n * .75) : n;
+  const upCost = (S, t) => t.lv >= MAXLV ? 0 : priceAt(S, Math.round(typ(S, t).cost * UP[t.lv]), t.x, t.y);
   function upgrade(S, p, t, f) {
     if (!runs(S, t.o, p.id)) return 'That tower belongs to ' + SLOTS[t.o].n;
     const c = upCost(S, t); if (!c) return 'Fully upgraded'; if (p.gold < c) return 'Not enough gold';
@@ -613,7 +614,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
   function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map); S.fx = []; refresh(S); return S; }
   use('trio');
-  return { open: allow, V, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
+  return { open: allow, priceAt, V, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
     get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

@@ -39,6 +39,10 @@ make('sim.js', [
   ['const runs = (S, i, p) => owner(S, i) === p ||', 'const runs = (S, i, p) => !S.fallen?.includes(i) && owner(S, i) === p ||'],
   ["const at = room(x, y); if (at < SLOTS.length", "const at = room(x, y); if (S.fallen?.includes(at)) return 'This gate has fallen'; if (at < SLOTS.length"],
   ["const T = FACTIONS[p.fac].towers[k];\n    if (p.gold < T.cost)", "const T = FACTIONS[p.fac].towers[k]; if (!allow(p.fac, k)) return 'Not yet';\n    if (p.gold < T.cost)"],
+  // Old footings (S.o.camp.foot: tile numbers): everything built where a tower of an earlier hold or an earlier try stood costs a quarter less.
+  ["if (p.gold < T.cost) return 'Not enough gold'; if (T.most", "const c = priceAt(S, T.cost, x, y); if (p.gold < c) return 'Not enough gold'; if (T.most"],
+  ['spent: T.cost, dealt: 0, b: 0 };\n    p.gold -= T.cost; p.worth += T.cost;', 'spent: c, dealt: 0, b: 0 };\n    p.gold -= c; p.worth += c;'],
+  ['  const upCost = (S, t) => t.lv >= MAXLV ? 0 : Math.round(typ(S, t).cost * UP[t.lv]);', '  const priceAt = (S, n, x, y) => S.o.camp?.foot?.includes(y * W + x) ? Math.round(n * .75) : n;\n  const upCost = (S, t) => t.lv >= MAXLV ? 0 : priceAt(S, Math.round(typ(S, t).cost * UP[t.lv]), t.x, t.y);'],
   ['if (cnt[i] < Math.floor(want[i])) { k = i; break; }', 'if (allow(p.fac, i) && cnt[i] < Math.floor(want[i])) { k = i; break; }'],
   // The creeps you let through earlier, and the people you left, walk in with a level.
   ['  function spawn(S, q) {', `  function follow(S) {
@@ -59,7 +63,7 @@ make('sim.js', [
   ['const V = 29,', 'const V = 28,'],
   ['if (!S.sky || S.sky[c.l] == null', 'if (c.gh || !S.sky || S.sky[c.l] == null'],
   ['if (c.out) { const n = c.lf', 'if (c.out) { if (!c.gh && !c.part) S.got[c.k] = (S.got[c.k] || 0) + 1; const n = c.lf'],
-  ['return { V, RULES,', 'return { open: allow, V, RULES,'],
+  ['return { V, RULES,', 'return { open: allow, priceAt, V, RULES,'],
 ]);
 
 make('ui.js', [
@@ -81,6 +85,11 @@ make('ui.js', [
   ["const choose = i => { if (!playing) return;", "const choose = i => { if (!playing || !Sim.open(me().fac, i)) return;"],
   ["const T = FACTIONS[me().fac].towers[b.dataset.b]; h =", "const T0 = FACTIONS[me().fac].towers[b.dataset.b], T = { ...T0, r: T0.r + (S.bo?.r || 0) }; h ="],
   ["ring(hover[0], hover[1], T.r,", "ring(hover[0], hover[1], T.r + (S.bo?.r || 0),"],
+  // Old footings: a ring of stones where a tower once stood, and the lower price beside the tower you are about to put there.
+  ["if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < T.cost)", "if (o.a === 'build') { const T = FACTIONS[me().fac].towers[o.k]; if (me().gold < Sim.priceAt(S, T.cost, o.x, o.y))"],
+  ["p.gold < T.cost ? '#d2a23277'", "p.gold < Sim.priceAt(S, T.cost, ...hover) ? '#d2a23277'"],
+  ["g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1;\n    }\n  }", "g.drawImage(im, q[0] - im.width / 2, q[1] - im.height * .7); g.globalAlpha = 1; const less = Sim.priceAt(S, T.cost, ...hover); if (less < T.cost) label(`Old footing: ${less} gold`, q[0], q[1] - c * 1.1, '#8a5a00', .42);\n    }\n  }"],
+  ["  function graves() {\n", "  function footings() {\n    if (!playing) return; for (const n of S.o.camp?.foot || []) { if (S.grid[n]) continue; const x = n % Sim.W, q = P(x, (n - x) / Sim.W); g.globalAlpha = .5; for (let i = 0; i < 9; i++) { const w = i * .698 + n, r = c * (.09 + (n * 7 + i * 5) % 4 * .012); Art.disc(g, '#33444d', q[0] + Math.cos(w) * c * .33, q[1] + Math.sin(w) * c * .28 + c * .03, r); Art.disc(g, i % 3 ? '#8fa1a9' : '#b9c8cf', q[0] + Math.cos(w) * c * .33, q[1] + Math.sin(w) * c * .28, r * .85); } } g.globalAlpha = 1;\n  }\n  function graves() {\n    footings();\n"],
   ["S.lives <= 10 ? 'low'", "S.lives <= 6 ? 'low'"],
   ["${called(seat) || 'You are ' + SLOTS[seat].n}</span>`", "${MAPS[S.map].name}</span>`"],
   ["${bots ? `Computers play the other ${bots === 1 ? 'area' : bots + ' areas'}. ` : ''}", "${MAPS[S.map].cue || ''} "],

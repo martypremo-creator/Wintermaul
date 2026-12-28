@@ -23,3 +23,4 @@
 .it.shut .vs{display:none}
 #camp .page>.go{position:sticky;bottom:0;padding:10px 0;background:#0b1a27}
 #camp a.quiet{color:#a9c3d0;min-height:44px;display:inline-flex;align-items:center;align-self:start}
+#camp .mazes{display:flex;flex-wrap:wrap;gap:10px 14px}#camp .mazes figure{width:150px;justify-items:start;text-align:left;font-size:16px;line-height:1.25;gap:6px;color:#c5d8e2}#camp .maze{width:150px;max-height:170px;background:#10273a;border-radius:6px}#camp .mazes figure:only-child{grid-template-columns:150px minmax(0,1fr);width:auto;align-items:center;gap:14px}
