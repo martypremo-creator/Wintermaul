@@ -6,7 +6,7 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; { const OFF = { shell: 1 }, fresh = opt.rv !== 2; opt.rv = 2; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, OFF[k] && (fresh || !opt.rules || opt.rules[k] == null) ? 0 : opt.rules && opt.rules[k] === 0 ? 0 : 1])); } // house rules: on unless switched off. Those in OFF start switched off, also for whoever had them on only because everything used to be on (Marty on the shells: a forced miss on the top row is annoying)
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 43; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 43.1; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
   const NEWS = 'Click an enemy to read its page. Shift keeps building, right click goes back. The setup is on one screen.';
@@ -536,7 +536,7 @@ function welcome() {
       if (b && b.dataset.b) { const T = FACTIONS[me().fac].towers[b.dataset.b]; h = `<h3>${T.n}</h3><p>${T.d}</p>${stats(T, 1, 0, false)}${traits(T)}<p class="${me().gold >= T.cost ? 'ok' : 'bad'}">Costs ${T.cost}${me().gold >= T.cost ? '' : `, you have ${money(me().gold)}`}</p>`; }
       else if (b && b.dataset.w) { const w = Sim.levelInfo(S, +b.dataset.w), k = CREEPS[w.k]; h = `<h3>Level ${b.dataset.w}: ${k.n}</h3><p>${k.d}</p>${matchup(k)}<p class="tr">${w.n} creeps with ${num(w.hp)} health each</p>`; }
       else if (b) h = `<h3>Send the next level now</h3><p>You get bonus gold for the time you skip. If creeps are still alive, the new ones arrive ${Sim.RUSH * 100}% tougher, and more each time you stack another level.</p>`;
-      else if (mouse.el === cv && hover && !drag) {
+      else if (mouse.el === cv && hover && !drag && !overCard()) {
         const id = pick >= 0 && performance.now() - mouse.since < 700 ? 0 : towerAt(hover), t = id && id !== sel && S.towers.find(t => t.id === id);
         if (t) h = towerTip(t); else if (pick < 0) { const k = S.creeps.find(k => Math.hypot(k.x - mouse.tx, k.y - (CREEPS[k.k].air ? .5 : 0) - mouse.ty) < .6); if (k) { const s = CREEPS[k.k]; h = `<h3>${s.n}</h3><p>${s.d}</p>${matchup(s)}<p class="tr">${num(Math.max(0, k.hp))} of ${num(k.mx)} health${k.sl > 0 && !s.free ? '<br>Slowed' : ''}${k.sh > 0 ? '<br>Cursed: takes 25% more damage' : ''}${k.pt > 0 ? '<br>Poisoned' : ''}</p>`; } }
       }
@@ -544,6 +544,8 @@ function welcome() {
     if (h !== tipKey) { tipKey = h; e.innerHTML = h; e.hidden = !h; }
     if (h) { const w = e.offsetWidth, z = e.offsetHeight, x = mouse.x + 18 + w > innerWidth ? mouse.x - w - 14 : mouse.x + 18, y = Math.max(6, Math.min(innerHeight - z - 6, mouse.el === cv ? mouse.y + 14 : mouse.y - z - 16)); e.style.transform = `translate(${Math.max(6, x)}px,${y}px)`; }
   }
+  // Parts of a tower's card let clicks through to the map; what lies under the card still must not speak up through it.
+  const overCard = () => { const r = $('info').getBoundingClientRect(); return r.width > 0 && mouse.x >= r.left && mouse.x <= r.right && mouse.y >= r.top && mouse.y <= r.bottom; };
   addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') { mouse = null; return; } const [x, y] = pix(e); const tile = at(e).join(), since = mouse && mouse.tile === tile ? mouse.since : performance.now(); mouse = { tile, since, x: e.clientX, y: e.clientY, el: e.target, tx: (x - ox) / c, ty: (y - oy) / c }; tip(); });
   document.addEventListener('pointerleave', () => { mouse = null; tip(); });
 
