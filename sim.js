@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 34, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 35, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -10,12 +10,12 @@ const Sim = (() => {
   const EL = { sharp: { n: 'Sharp', col: '#dfe6e8' }, fire: { n: 'Fire', col: '#ff6a2b' }, frost: { n: 'Frost', col: '#3fc4f5' }, poison: { n: 'Poison', col: '#7ed321' }, storm: { n: 'Storm', col: '#ffd21f' }, shadow: { n: 'Shadow', col: '#a566ff' } };
   // el: damage type. fx: bolt, lob, nova, beam, chain. air: 0 ground only, 1 both. am: damage multiplier against fliers.
   const FACTIONS = [
-    { id: 'hearth', name: 'Hearthguard', blurb: 'Fire and stone. Short, brutal burns and one very big beam.', towers: [
-      { n: 'Bolt tower', role: 'Cheap wall', el: 'sharp', cost: 10, fly: .5, dmg: 8, cd: 1, r: 2.6, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler. Half damage to fliers.', fin: [{ n: 'Twin shot', d: 'Shoots two creeps at once.', multi: 2 }, { n: 'Long reach', d: 'Reaches more than half as far again.', r: 4.3 }] },
-      { n: 'Brazier', role: 'Burns groups', el: 'fire', cost: 35, dmg: 18, cd: .8, r: 1.8, fx: 'nova', air: 0, d: 'Burns every ground creep beside it.', fin: [{ n: 'Bonfire', d: 'Burns a ring three times as large.', r: 3.1 }, { n: 'White fire', d: 'The same ring, 20% more damage, and twice that to bosses.', m: 1.2, big: 2 }] },
-      { n: 'Ember mortar', role: 'Long-range blast', el: 'fire', cost: 60, dmg: 44, cd: 2, r: 4, fx: 'lob', air: 0, splash: 1.2, d: 'Long range blast. Cannot hit fliers.', fin: [{ n: 'Carpet shells', d: 'The blast covers three times the ground.', splash: 2.1 }, { n: 'Flak shells', d: 'Its blasts also hit fliers.', air: 1 }] },
-      { n: 'Skyhook', role: 'Kills fliers', el: 'sharp', cost: 50, dmg: 14, cd: 1, r: 4.2, fx: 'bolt', air: 1, am: 3, d: 'Triple damage to fliers.', fin: [{ n: 'Twin hooks', d: 'Shoots two creeps at once.', multi: 2 }, { n: 'Barbed hook', d: 'Hits 50% harder and slows what it hits by 40%.', slow: .4, st: 2, m: 1.5 }] },
-      { n: 'Sun lens', role: 'Huge hits', el: 'fire', cost: 200, dmg: 185, cd: 1.6, r: 3.6, fx: 'beam', air: 1, d: 'A heavy beam that burns one creep.', fin: [{ n: 'Prism', d: 'Splits its beam over four creeps, each at 70%.', multi: 4, m: .7 }, { n: 'High noon', d: 'One beam, 50% more damage.', m: 1.5 }] }] },
+    { id: 'hearth', name: 'Hearthguard', blurb: 'Fire that stays. Light the creeps, feed the fire, and let the big beam set it off.', towers: [
+      { n: 'Bolt tower', role: 'Cheap wall', el: 'sharp', cost: 10, fly: .5, dmg: 6, burn: .3, cd: 1, r: 2.6, fx: 'bolt', air: 1, d: 'Cheap, and its bolts are lit: what it hits burns for 3 seconds. Half damage to fliers, and it cannot set them on fire.', fin: [{ n: 'Stoked', d: 'Shoots twice as fast while anything in reach burns.', stoke: 1 }, { n: 'Slow match', d: 'Its fire burns until the creep is dead.', last: 1, burn: .35 }] },
+      { n: 'Brazier', role: 'Burns groups', el: 'fire', cost: 35, dmg: 18, fuel: .5, burn: .15, cd: .8, r: 1.8, fx: 'nova', air: 0, d: 'Burns every ground creep beside it and sets it on fire. Creeps already burning take half as much again.', fin: [{ n: 'Bonfire', d: 'Burns a ring three times as large.', r: 3.1 }, { n: 'White fire', d: 'No creep resists it, and burning ones take three times the damage.', pure: 1, fuel: 2 }] },
+      { n: 'Ember mortar', role: 'Long-range blast', el: 'fire', cost: 60, dmg: 40, burn: .12, cd: 2, r: 4, fx: 'lob', air: 0, splash: 1.2, d: 'Long range blast that sets the group on fire. Cannot hit fliers.', fin: [{ n: 'Burning ground', d: 'The ground it hits stays on fire for 4 seconds.', pool: .35 }, { n: 'Flak shells', d: 'Its blasts also hit fliers and set them on fire.', air: 1, airfire: 1 }] },
+      { n: 'Skyhook', role: 'Kills fliers', el: 'sharp', cost: 50, dmg: 14, cd: 1, r: 4.2, fx: 'bolt', air: 1, am: 3, d: 'Triple damage to fliers.', fin: [{ n: 'Dragline', d: 'Pulls a flier to the ground for 2 seconds, where every tower can hit it.', down: 2 }, { n: 'Flare hook', d: 'Sets fliers on fire, and the fire jumps through the flock.', burn: .6, airfire: 1 }] },
+      { n: 'Sun lens', role: 'Huge hits', el: 'fire', cost: 200, dmg: 150, boom: .6, seek: 1, cd: 1.6, r: 3.6, fx: 'beam', air: 1, d: 'A heavy beam that looks for a burning creep. The fire on it goes off at once: 30% more damage, and a blast around it.', fin: [{ n: 'Sweeping beam', d: 'Burns everything in a straight line.', line: 1 }, { n: 'High noon', d: 'Gathers light while it waits: up to five times the first hit.', idle: 4 }] }] },
     { id: 'rime', name: 'Rimeborn', blurb: 'Ice and patience. Slows and freezes keep creeps in your maze.', towers: [
       { n: 'Shard spitter', role: 'Cheap wall', el: 'sharp', cost: 10, fly: .5, dmg: 8.5, cd: 1, r: 2.7, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler. Half damage to fliers.', fin: [{ n: 'Twin shot', d: 'Shoots two creeps at once.', multi: 2 }, { n: 'Long reach', d: 'Reaches more than half as far again.', r: 4.3 }] },
       { n: 'Frost spire', role: 'Slows groups', el: 'frost', cost: 35, dmg: 16, cd: 1.2, r: 2.6, fx: 'lob', air: 1, splash: 1, slow: .4, st: 2, d: 'Frost burst that slows the group it hits by 40% for 2 seconds.', fin: [{ n: 'Deep frost', d: 'Slows by 60% in place of 40%.', slow: .6 }, { n: 'Wide frost', d: 'The burst covers almost five times the ground and does 20% more damage.', splash: 2.2, m: 1.2 }] },
@@ -434,8 +434,10 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   function hurt(S, c, d, T, t) {
     if (c.ug) return; // shelled: nothing reaches it, not damage, not slow, not poison
     const s = CREEPS[c.k];
-    d *= versus(T, c.k);
-    if (s.air) d *= T.am || T.fly || 1;
+    d *= T.pure ? Math.max(1, versus(T, c.k)) : versus(T, c.k);
+    if (T.fuel && c.bt > 0) d *= 1 + T.fuel;
+    if (T.boom && c.bt > 0 && !T.booming) { c.bt = 0; d *= 1 + T.boom / 2; area(S, c.x, c.y, 1.6, d * T.boom / 2, T.sub ||= { ...T, boom: 0, booming: 1, burn: 0 }, t); fx(S, { f: 'boom', F: S.P[t.o].fac, k: t.k ?? 4, x: c.x, y: c.y, r: 1.6, l: .3, m: .3 }); }
+    if (s.air) d *= T.am || (down(S, c) ? 1 : T.fly) || 1;
     if (c.sh > 0) d *= 1 + (c.sa || .25);
     if (T.exec && c.hp < c.mx * .4) d *= T.exec;
     if (T.big && s.boss) d *= T.big;
@@ -444,30 +446,39 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       if (c.ho2 != null && S.t - c.ht2 < 3) { c.ck = 1; d += c.mx * (s.boss ? CRACK / 2 : CRACK); S.cracks = (S.cracks || 0) + 1; fx(S, { f: 'crack', x: c.x, y: c.y, a: s.air ? 1 : 0, o, p: c.ho2, l: .9, m: .9 }); }
     }
     const real = Math.min(d, Math.max(0, c.hp)); t.dealt += real; S.P[t.o].dealt += real; c.hp -= d; if (d > 0) c.by = t.o;
+    if (T.burn) ignite(S, c, d * T.burn, t.id, t.o, flame(T));
+    if (T.down && s.air && !s.boss) c.dn = S.t + T.down;
     if (T.slow && !s.free) { const f = s.boss ? T.slow / 2 : T.slow; c.sf = Math.max(c.sl > 0 ? c.sf : 0, f); c.sl = T.st; }
     if (T.poison) { c.po = Math.max(c.pt > 0 ? c.po : 0, T.poison * LV[t.lv] * (1 + boost(S, t)) * versus(T, c.k)); c.pt = 4; }
     if (T.shred) { c.sa = Math.max(c.sh > 0 ? c.sa || 0 : 0, T.shred); c.sh = 3; }
     if (T.stun && c.fi <= 0) { c.fz = s.boss ? T.stun / 2 : T.stun; c.fi = 2.5; }
   }
   const fx = (S, f, must) => { if (must || S.fx.length < 160) S.fx.push(f); }; // must: news the players have to see, however busy the field is
-  function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
+  // Fire: a share of the hit, every second, for 3 seconds. The strongest fire on a creep wins and a new hit starts the time again.
+  // Kept as numbers only (bw the tower's id, bo its owner, bf what the fire may do), so a save and a friend's copy hold the same.
+  const ignite = (S, c, dps, id, o, f) => { if (CREEPS[c.k].air && !(f & 1) || c.ug) return; if (!(c.bt > 0) || dps >= c.bu) { c.bu = dps; c.bw = id; c.bo = o; c.bf = f; } c.bt = f & 2 ? 99 : 3; };
+  const flame = T => (T.airfire ? 1 : 0) | (T.last ? 2 : 0), down = (S, c) => c.dn > S.t; // a flier pulled to the ground counts as a ground creep
+  function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air || down(S, c)) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
   function fire(S, t, T) {
     if (T.pays) return false;
-    const r = T.r + (t.lv - 1) * REACH, d = power(T, t.lv) * (1 + boost(S, t)), list = [];
+    if (T.idle) t.st = Math.min(T.idle, (S.t - (t.ls ?? S.t)) * T.idle / 6); // light gathered since the last shot: full after six seconds
+    const r = T.r + (t.lv - 1) * REACH, d = power(T, t.lv) * (1 + boost(S, t)) * (T.idle ? 1 + t.st : 1), list = []; let lit = 0;
     for (const c of S.creeps) {
       const dx = c.x - t.x, dy = c.y - t.y; if (dx > r || dx < -r || dy > r || dy < -r || c.hp <= 0 || c.ug) continue;
-      const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && s.air)) continue;
-      let v = t.md === 1 ? -c.hp : t.md === 2 ? q : c.rem;
+      const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && s.air && !down(S, c))) continue;
+      if (c.bt > 0) lit = 1;
+      let v = T.seek && !t.md ? (c.bt > 0 ? c.rem : c.rem + 5000) : t.md === 1 ? -c.hp : t.md === 2 ? q : c.rem;
       if (T.spread && !t.md && ((T.poison ? c.pt : c.sl) > .5 || (T.slow && s.free))) v += 5000;
       if (T.am && s.air) v -= 1e7;
       list.push([v, c]);
     }
     if (!list.length) return false;
-    list.sort((a, b) => a[0] - b[0]);
+    list.sort((a, b) => a[0] - b[0]); t.ls = S.t; t.fast = 1 + (T.stoke && lit ? T.stoke : 0);
     // An arc stays on its creep for as long as it can reach it.
     const c = T.ramp && list.find(l => l[1].id === t.on)?.[1] || list[0][1], F = S.P[t.o].fac;
     if (T.fx === 'nova') { area(S, t.x, t.y, r, d, T, t); fx(S, { f: 'nova', F, k: t.k, x: t.x, y: t.y, r, l: .35, m: .35 }); }
-    else if (T.fx === 'beam') { if (T.ramp) { t.hot = t.on === c.id ? Math.min(T.rampMax, t.hot + T.ramp) : 0; t.on = c.id; } hurt(S, c, d * (1 + (t.hot || 0)), T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: c.x, b: c.y, l: .28, m: .28 }); if (!T.ramp) for (let i = 1, n = 1; i < list.length && n < (T.multi || 1); i++) { const q = list[i][1]; if (q === c) continue; n++; hurt(S, q, d, T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: q.x, b: q.y, l: .28, m: .28 }); } }
+    else if (T.fx === 'beam') { if (T.line) { const L = Math.hypot(c.x - t.x, c.y - t.y) || 1, ux = (c.x - t.x) / L, uy = (c.y - t.y) / L; for (const [, q] of list) { if (q === c) continue; const a = (q.x - t.x) * ux + (q.y - t.y) * uy, b = Math.abs((q.x - t.x) * uy - (q.y - t.y) * ux); if (a > 0 && b < .6) hurt(S, q, d, T, t); } }
+      if (T.ramp) { t.hot = t.on === c.id ? Math.min(T.rampMax, t.hot + T.ramp) : 0; t.on = c.id; } hurt(S, c, d * (1 + (t.hot || 0)), T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: c.x, b: c.y, l: .28, m: .28 }); if (!T.ramp) for (let i = 1, n = 1; i < list.length && n < (T.multi || 1); i++) { const q = list[i][1]; if (q === c) continue; n++; hurt(S, q, d, T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: q.x, b: q.y, l: .28, m: .28 }); } }
     else if (T.fx === 'chain') {
       let from = t, cur = c, m = d; const hit = new Set();
       for (let i = 0; i < T.multi && cur; i++) {
@@ -560,10 +571,14 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     // An uneven computer (house rule 'odd') keeps more or less of what comes in, the same way.
     const aid = M.aid && S.rules.mate ? M.aid : 0;
     for (const p of S.P) if (p.ai) { const m = p.human ? 0 : aid || S.cast && S.cast[p.id] && S.cast[p.id].m !== 1 && S.cast[p.id].m; if (m) { if (p.gold > p.ai.g) p.gold += (p.gold - p.ai.g) * (m - 1); p.ai.g = p.gold; } p.ai.cd -= dt; if (p.ai.cd <= 0) { p.ai.cd = .8 + rnd(S) * .8; think(S, p); if (m) p.ai.g = p.gold; } }
-    const byId = new Map(), born = []; let grave = 0;
+    if (S.pools) S.pools = S.pools.filter(q => q.e > S.t);
+    const byId = new Map(), born = []; let grave = 0, tw = null; const towerOf = id => (tw ||= new Map(S.towers.map(t => [t.id, t]))).get(id);
     for (const c of S.creeps) {
       const s = CREEPS[c.k]; byId.set(c.id, c); c.px = c.x; c.py = c.y;
       if (c.pt > 0) { c.pt -= dt; const d = c.po * dt * (c.sh > 0 ? 1 + (c.sa || .25) : 1); S.P[c.by].dealt += Math.min(d, Math.max(0, c.hp)); c.hp -= d; }
+      if (c.bt > 0) { c.bt -= dt; const d = Math.min(c.bu * dt * (c.sh > 0 ? 1 + (c.sa || .25) : 1), Math.max(0, c.hp)), w = towerOf(c.bw); if (w) w.dealt += d; S.P[c.bo].dealt += d; c.hp -= d; if (d > 0) c.by = c.bo; }
+      if (S.pools && S.pools.length && !s.air) for (const q of S.pools) if (Math.hypot(q.x - c.x, q.y - c.y) <= q.r) { ignite(S, c, q.dps, q.id, q.o, 0); c.bt = Math.max(c.bt, 1); }
+      if (down(S, c)) continue; // held on the ground: it does not move on
       c.sl -= dt; c.sh -= dt; c.fi -= dt;
       if (s.heal) { c.w += dt; if (c.w > 2) { c.w = 0; for (const q of S.creeps) if (q.hp > 0 && !(q.hw > S.t) && Math.hypot(q.x - c.x, q.y - c.y) < 2) { q.hw = S.t + 1.95; if ((q.hl || 0) < HEALS) { const h = Math.min(q.mx * .025, q.mx - q.hp); q.hl = (q.hl || 0) + h / q.mx; q.hp += h; } } fx(S, { f: 'heal', x: c.x, y: c.y, r: 2, l: .5, m: .5 }); } }
       if (s.boss && S.rules.trick && !c.part) {
@@ -587,18 +602,19 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       }
       const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at) { if (S.P[c.at] && !c.ug) { S.P[c.at].passed++; if (r < S.P.length && owner(S, r) !== owner(S, c.at)) c.lk = 1; } if (c.ug && r === M.shell) { c.ug = 0; fx(S, { f: 'shell', x: c.x, y: c.y, l: .8, m: .8 }); } c.at = r; c.hop = (c.hop || 0) + 1; } // lk: somebody else let it through
     }
-    if (S.creeps.length) for (const t of S.towers) { t.cd -= dt; if (t.cd <= 0) { const T = typ(S, t); t.cd = fire(S, t, T) ? T.cd : .1 + (t.id % 5) * .01; } }
+    if (S.creeps.length) for (const t of S.towers) { t.cd -= dt; if (t.cd <= 0) { const T = typ(S, t); t.cd = fire(S, t, T) ? T.cd / (t.fast || 1) : .1 + (t.id % 5) * .01; } }
     S.shots = S.shots.filter(s => {
       const c = byId.get(s.to); if (c && c.hp > 0) { s.a = c.x; s.b = c.y; }
       const dx = s.a - s.x, dy = s.b - s.y, l = Math.hypot(dx, dy), F = S.P[s.o].fac, T0 = FACTIONS[F].towers[s.k], T = s.f != null && T0.fin ? final(T0, s.f) : T0, v = (T.fx === 'lob' ? 7 : 11) * dt; // what lands is what the tower had become when it fired
       if (l > v) { s.x += dx / l * v; s.y += dy / l * v; return true; }
       const t = S.towers.find(t => t.id === s.t) || { o: s.o, lv: 1, b: 0, dealt: 0 };
-      if (T.splash) { area(S, s.a, s.b, T.splash, s.d, T, t); fx(S, { f: 'boom', F, k: s.k, x: s.a, y: s.b, r: T.splash, l: .3, m: .3 }); }
+      if (T.splash) { area(S, s.a, s.b, T.splash, s.d, T, t); if (T.pool) (S.pools ||= []).push({ x: s.a, y: s.b, r: T.splash, e: S.t + 4, dps: s.d * T.pool, id: t.id, o: t.o }); fx(S, { f: 'boom', F, k: s.k, x: s.a, y: s.b, r: T.splash, l: .3, m: .3 }); }
       else if (c && c.hp > 0) hurt(S, c, s.d, T, t);
       return false;
     });
     S.creeps = S.creeps.filter(c => {
       if (c.hp <= 0) {
+        if (c.bt > 0) { let n = 0; for (const q of S.creeps) if (q !== c && q.hp > 0 && !(q.bt > 0) && Math.hypot(q.x - c.x, q.y - c.y) < 1.5) { ignite(S, q, c.bu, c.bw, c.bo, c.bf); if (++n >= 3) break; } } // the fire of the dead jumps to three near it
         if (CREEPS[c.k].boss && !c.part) {
           if (S.rules.grave && c.l < len(S)) { S.graves.push([Math.round(c.x), Math.round(c.y)]); grave = 1; fx(S, { f: 'grave', x: Math.round(c.x), y: Math.round(c.y), l: 3, m: 3 }, 1); }
           const n = S.rules.trick ? trick(c.k).parts || 0 : 0; // the colossus breaks into smaller, faster ones that walk on from where it fell
