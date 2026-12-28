@@ -247,3 +247,11 @@ nav{flex:none;margin-left:auto}nav button{flex:none}#next{min-width:0;flex-shrin
 #stage.lost canvas{filter:grayscale(.85) brightness(.75);transition:filter 2.6s}
 h1{flex:none}
 #ember{position:relative}#bFire{position:absolute;left:50%;top:.44em;width:.24em;height:.24em;transform:translate(-50%,0);border-radius:50%;background:none;border:0;padding:0;min-width:0;cursor:default;-webkit-text-fill-color:initial}#bFire:hover,#bFire:focus-visible{background:radial-gradient(#fff3b0 0,#ffb347 35%,#ff6a2f 60%,#ff6a2f00 72%);box-shadow:0 0 .22em #ff9a3c;cursor:pointer}#menu:not(.title) #bFire{display:none}
+#rankBox{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#0b2220a6;overflow:auto;z-index:6}#rankBox .card{width:min(640px,100%)}#rankBox h3{margin:10px 0 6px}
+#bRank{display:inline-flex;align-items:center;gap:7px}.badge{flex:none;vertical-align:-4px}#crowd .badge{margin-right:5px}
+.rk{display:flex;gap:14px;align-items:center;background:#0a2422;border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin:6px 0 10px}.rk>div{flex:1;min-width:0}.rk b{font-size:19px}.rk small{display:block;color:var(--mute);margin-top:4px}.rk .ach{margin:6px 0 0}.rk .ach .medal{margin:0 6px 0 0}.rk .ach b{font-size:16px;margin-right:6px}
+.bar{height:10px;border-radius:5px;background:#ffffff1c;overflow:hidden;margin-top:6px}.bar u{display:block;height:100%;width:var(--b);background:linear-gradient(90deg,#ffd86b,#ff9a3c);border-radius:5px;animation:fill 1.4s .5s cubic-bezier(.2,.8,.2,1) both}@keyframes fill{from{width:var(--a)}to{width:var(--b)}}
+.ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 10px;margin:8px 0}.ladder span{display:flex;align-items:center;gap:7px;opacity:.38;font-weight:700}.ladder span.has{opacity:1}
+.achs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:5px 14px}.achs li{opacity:.5;font-size:15px}.achs li b{display:block}.achs li.has{opacity:1}.achs li.has b:before{content:"✓ ";color:#9be08a}
+.p b.mk{background-repeat:no-repeat;background-position:left center;background-size:13px auto;padding-left:17px}
+body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:1fr}}

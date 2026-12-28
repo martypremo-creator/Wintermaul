@@ -6,10 +6,10 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, opt.rules && opt.rules[k] === 0 ? 0 : 1])); // house rules: on unless switched off
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 33.1; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 34; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Nine players: the levels after the third boss are much tougher, and Gray has work from level 2. The last creep from each gate wears a shell of ice that only breaks in Gray (a house rule, with its own switch).';
+  const NEWS = 'Ranks. Every finished match pays rank points, and your badge shows beside your name. For show only: nothing changes in a match. Ten achievements too. Click your rank on this screen.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -522,6 +522,7 @@ function welcome() {
     document.querySelectorAll('[data-l]').forEach((e, i) => {
       const q = S.P[i], at = rank.indexOf(i); e.hidden = at < 0; if (at < 0) return; e.className = 'p' + (playing && i === seat ? ' me' : '') + (heads[i] ? ' hot' : '') + (view === i ? ' look' : ''); e.style.order = at; e.style.setProperty('--w', Math.round(v[i] / top * 100) + '%');
       e.children[0].textContent = `${at + 1}. ${playing && Sim.common(S, i) ? S.both.g.map(j => SLOTS[j].n).join(', ') : nm(i)}` + (!playing ? '' : i === seat ? ' (you)' : Sim.common(S, i) ? ' (you both)' : q.human ? called(i) ? '' : ' (friend)' : ' (computer)') + (heads[i] ? ` · ${heads[i]}` : '');
+      { const mk = !playing || !q.human ? null : i === seat ? Rank.mark() : Net.marks[i], key = mk ? mk.join('.') : ''; if (e.dataset.mk !== key) { e.dataset.mk = key; e.children[0].style.backgroundImage = mk ? Rank.uri(mk[0], mk[1], 16) : ''; e.children[0].classList.toggle('mk', !!mk); } }
       e.children[1].textContent = `${short(v[i])}  ${Math.round(v[i] / sum * 100)}%`;
     });
   }
@@ -789,7 +790,24 @@ function welcome() {
   // Put the score away and look over the final board. The button in the header brings it back.
   function showMap() { $('end').hidden = true; seen = true; $('bScore').hidden = false; whole(); }
   $('bScore').onclick = () => { $('end').hidden = false; };
-  let seen = false, endT = 0, rockets = [], duskT = 0;
+  let seen = false, endT = 0, rockets = [], duskT = 0, awarded = null, aw = null;
+  // Ranks are for show. The end of a match pays rank points, the menu shows the badge, and a card lists the ladder and the achievements.
+  const rankLine = i => `Rank ${i.r} · ${i.name}${i.pr ? ` · ${i.metal}` : ''}`;
+  function rankRow(a) {
+    if (!a || !a.gain) return ''; const A = a.after, B = a.before, up = A.r > B.r, from = up ? 0 : B.part * 100;
+    return `<div class="rk">${Rank.badge(A.r, A.pr, 46)}<div><b>${rankLine(A)}</b>${up ? '<i class="medal">Rank up</i>' : ''}<div class="bar"><u style="--a:${from.toFixed(1)}%;--b:${(A.part * 100).toFixed(1)}%"></u></div><small>+${money(a.gain)} rank points: ${a.parts.filter(p => !a.fresh.some(f => f[1] === p[0])).map(p => `${p[0]} ${money(p[1])}`).join(', ')}</small>${a.fresh.map(f => `<p class="ach"><i class="medal">Achievement</i><b>${f[1]}</b> ${f[2]}</p>`).join('')}</div></div>`;
+  }
+  function rankChip() { const i = Rank.info(); $('bRank').innerHTML = `${Rank.badge(i.r, i.pr, 20)}<span>${rankLine(i)}</span>`; }
+  function rankCard() {
+    const i = Rank.info(), st = Rank.state, can = i.top && i.pr < Rank.MAXP;
+    $('rankBox').firstChild.innerHTML = `<div class="rk big2">${Rank.badge(i.r, i.pr, 84)}<div><h3>${rankLine(i)}</h3><div class="bar"><u style="--a:${(i.part * 100).toFixed(1)}%;--b:${(i.part * 100).toFixed(1)}%"></u></div><small>${i.top ? 'Top rank' : `${money(i.at)} of ${money(i.of)} rank points to ${Rank.NAMES[i.r]}`}. Every finished match pays rank points: more for more levels, for a win and for a harder setting.</small></div></div>
+      <p class="tr">Ranks are for show. They change nothing in a match. Your friend sees your badge beside your name.</p>
+      <div class="ladder">${Rank.NAMES.map((n, k) => `<span class="${k + 1 <= i.r ? 'has' : ''}">${Rank.badge(k + 1, i.pr, 26)}${n}</span>`).join('')}</div>
+      <h3>Achievements ${Object.keys(st.ach).length}/${Rank.ACH.length}</h3><ul class="achs">${Rank.ACH.map(([k, n, d]) => `<li class="${st.ach[k] ? 'has' : ''}"><b>${n}</b>${d}${k === 'banners' && !st.ach[k] ? ` (${st.facs.length}/${FACTIONS.length})` : ''}</li>`).join('')}</ul>
+      <div class="go">${can ? `<button id="rkUp" class="prime" title="Start the ladder again in ${Rank.METAL[i.pr + 1][0].toLowerCase()}">Prestige: start again in ${Rank.METAL[i.pr + 1][0].toLowerCase()}</button>` : ''}<button id="rkX">Done</button><span class="tr">${i.pr ? `Prestige ${i.pr} of ${Rank.MAXP}. ` : ''}${i.top && !can ? 'Nothing is left to climb.' : i.top ? '' : 'Prestige opens at rank ' + Rank.TOP + '.'}</span></div>`;
+    $('rkX').onclick = () => { $('rankBox').hidden = true; }; if (can) $('rkUp').onclick = () => { if (Rank.prestige()) { rankChip(); rankCard(); Net.pick(); [392, 523, 659, 784, 1047, 1319].forEach((f, j) => setTimeout(() => beep(f, .5, 'triangle', .06), j * 90)); } };
+  }
+  $('bRank').onclick = () => { rankCard(); $('rankBox').hidden = false; }; $('rankBox').onclick = e => { if (e.target === $('rankBox')) $('rankBox').hidden = true; }; rankChip();
   // Fireworks in the players' colors, sized to the screen and not to the zoom.
   function fireworks() {
     rockets = rockets.filter(k => clock - k.t < 1.9); if (!rockets.length) return; const end = Math.max(...rockets.map(k => k.t)) + 1.9;
@@ -816,7 +834,8 @@ function welcome() {
   const medals = p => [['dealt', 'Most damage'], ['kills', 'Most kills'], ['saves', 'Goalie']].filter(([k]) => p[k] > 0 && p[k] === Math.max(...sides().map(q => q[k]))).map(([, n]) => `<i class="medal">${n}</i>`).join('');
   function finish() { $('bScore').hidden = true;
     const won = S.over.win, e = $('end'); store.set('save' + Sim.V, null); opt.seen++; keep();
-    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.len(S)} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${report()}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td><b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`;
+    if (awarded !== S) { awarded = S; aw = Rank.award(S, seat); rankChip(); if (aw.after.r > aw.before.r || aw.fresh.length) setTimeout(() => [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => beep(f, .35, 'triangle', .05), j * 110)), 900); }
+    e.innerHTML = `<div class="card"><h2 class="big">${won ? 'The wall held' : 'The wall fell'}</h2><p class="lede">${won ? `Your team beat all ${Sim.len(S)} levels with ${S.lives} lives left` : `Your team ran out of lives on level ${S.level}`}, after ${mmss(S.t)}. ${early()}</p>${rankRow(aw)}${report()}<table><tr><th>Player</th><th>Damage</th><th>Kills</th><th>Saves</th><th>Got past</th></tr>${sides().map(p => `<tr${p.id === seat ? ' class="me"' : ''}><td><b style="color:color-mix(in srgb,${SLOTS[p.id].col} 65%,#fff)">${called(p.id) ? called(p.id) + ', ' : ''}${p.n}</b>${p.id === seat ? ' (you)' : p.human && !called(p.id) ? ' (friend)' : ''}${medals(p)}</td><td>${money(p.dealt)}</td><td>${money(p.kills)}</td><td>${money(p.saves)}</td><td>${money(p.passed)}</td></tr>`).join('')}</table><p class="tr">A save is a kill on a creep that another player let through.</p><div class="go"><button class="prime" id="eA">Play again</button><button id="eS" title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button><button id="eC">Copy</button><button id="eL">Look at the map</button><button id="eM">Main menu</button></div></div>`;
     e.hidden = false; $('eL').onclick = showMap; $('eC').onclick = () => copyLog($('eC')); $('eS').onclick = sendIt; setTimeout(stash); note(S.over.win ? 'The wall held' : 'The wall fell'); if (Net.role === 'guest') { $('eA').remove(); $('eM').textContent = 'Wait for the next game'; $('eM').onclick = () => { room = Object.assign(room || {}, { asked: 1 }); menu(); }; } else { $('eA').onclick = $('bStart').onclick; $('eM').onclick = menu; }
   }
 
@@ -859,8 +878,8 @@ function welcome() {
   const lobbied = () => !playing && (Net.role === 'guest' ? Net.linked : Net.role === 'host' && Net.waiting > 0);
   // Who is here, at the top of the menu: one card per player with color, builder and whether they are ready.
   function crowd() {
-    const on = lobbied(), e = $('crowd'); e.hidden = !on; if (!on) return; const mine = { n: clean(opt.name) || 'You', f: opt.fac, s: opt.slot, r: Net.role === 'host' || room && room.asked ? 1 : 0, me: 1 }, S_ = MAPS[opt.map].slots;
-    e.innerHTML = [mine, ...Net.looks].sort((a, b) => (a.s < 0 ? 99 : a.s) - (b.s < 0 ? 99 : b.s)).map(p => { const s = S_[p.s]; return `<div style="--s:${s ? s.col : '#5b7a7c'}"><b>${p.n || 'Your friend'}</b><span>${s ? s.n : 'Choosing a color'}${FACTIONS[p.f] ? ', ' + FACTIONS[p.f].name : ''}</span><i class="${p.r ? 'yes' : ''}">${p.r ? 'IN' : p.old ? 'Old version: has to refresh (F5)' : p.me ? 'Press Join' : 'Choosing'}</i></div>`; }).join('');
+    const on = lobbied(), e = $('crowd'); e.hidden = !on; if (!on) return; const mine = { m: Rank.mark(), n: clean(opt.name) || 'You', f: opt.fac, s: opt.slot, r: Net.role === 'host' || room && room.asked ? 1 : 0, me: 1 }, S_ = MAPS[opt.map].slots;
+    e.innerHTML = [mine, ...Net.looks].sort((a, b) => (a.s < 0 ? 99 : a.s) - (b.s < 0 ? 99 : b.s)).map(p => { const s = S_[p.s]; return `<div style="--s:${s ? s.col : '#5b7a7c'}"><b>${p.m ? Rank.badge(p.m[0], p.m[1], 18) : ''}${p.n || 'Your friend'}</b><span>${s ? s.n : 'Choosing a color'}${FACTIONS[p.f] ? ', ' + FACTIONS[p.f].name : ''}</span><i class="${p.r ? 'yes' : ''}">${p.r ? 'IN' : p.old ? 'Old version: has to refresh (F5)' : p.me ? 'Press Join' : 'Choosing'}</i></div>`; }).join('');
   }
   // Before a match the chat sits in the menu, next to the builders, so everybody can agree on who plays what.
   function seatChat() { const on = lobbied(), at = on ? $('lobby') : document.body, c = $('chat'); $('lobby').hidden = !on; $('menu').classList.toggle('talk', on); if (c.parentNode !== at) { at === document.body ? at.insertBefore(c, $('tip')) : at.append(c); c.classList.toggle('lob', on); $('lines').scrollTop = 1e6; } $('say').placeholder = nameless() ? 'First, type your name here and press Enter' : on ? 'Talk to your friend. Enter sends' : 'Enter: chat'; c.classList.toggle('ask', nameless()); }
@@ -885,7 +904,7 @@ function welcome() {
   $('invClose').onclick = () => { $('inv').hidden = true; };
   $('invCopy').onclick = async () => { $('invUrl').select(); try { await navigator.clipboard.writeText($('invUrl').value); $('invCopy').textContent = 'Copied'; } catch { $('invCopy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('invCopy').textContent = 'Copy link'; }, 1500); };
   Net.init({
-    state: () => S, seat: () => playing ? seat : opt.slot, playing: () => playing && !S.over, paused: () => paused, pauser: () => pauser, speed: () => speed, pause: (v, by) => { pause(v, by); Net.flush(true); }, setSpeed, say: toast, changed: () => invite(), map: () => playing ? S.map : opt.map, diff: () => playing ? S.diff : opt.diff, share: () => !!opt.share, rules: () => opt.rules, levels,
+    state: () => S, seat: () => playing ? seat : opt.slot, playing: () => playing && !S.over, paused: () => paused, pauser: () => pauser, speed: () => speed, pause: (v, by) => { pause(v, by); Net.flush(true); }, setSpeed, say: toast, changed: () => invite(), map: () => playing ? S.map : opt.map, diff: () => playing ? S.diff : opt.diff, share: () => !!opt.share, rules: () => opt.rules, levels, mark: () => Rank.mark(),
     act(i, o) { const n = S.n, e = Sim.exec(S, i, o); if (!e) Net.order(n, i, o); },
     lobby(m) {
       if (m.b > BUILD && (!playing || S.over)) { let was; try { was = sessionStorage.getItem('rimewall.re'); sessionStorage.setItem('rimewall.re', m.b); } catch { was = m.b; } if (was !== String(m.b)) { $('bNew').onclick(); return; } } // the host has a newer version: get it, once
