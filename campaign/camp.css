@@ -37,3 +37,4 @@
 #ways{position:fixed;left:16px;top:14px;z-index:31;display:none;gap:8px}#camp:not([hidden])~#ways,#scene:not([hidden])~#ways{display:flex}#ways [data-way=map]{display:none}#camp.sub:not([hidden])~#ways [data-way=map],#scene:not([hidden])~#ways [data-way=map]{display:block}#ways button{min-height:44px;font-size:17px;font-weight:700;background:#07131de6;border-color:#6fa3c0}#ways button:hover{background:#20455f}
 header #bMenu{flex:none;font-weight:800;background:#17344a;border-color:#6fa3c0}
 @media(max-width:860px){#ways button{font-size:15px;padding:4px 10px}}
+#end .go{flex-wrap:wrap}#end .go button{white-space:nowrap;flex:0 1 auto}#end .go+.tr{margin-top:12px}
