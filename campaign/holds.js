@@ -13,8 +13,9 @@ const Holds = (() => {
     pond: ['.................', '.................', '....~~~~~~~~~....', '...~~~~~~~~~~~...', '...~~~~~~~~~~~...', '....~~~~~~~~~....', '.................', '.................', '.................'],
 square: ['.......................', '.........#####.........', '.......................', '....#.............#....', '....#.............#....', '....#..#.......#..#....', '....#..#_______#..#....', '....#..#_______#..#....', '....#..#_______#..#....', '....#..#.......#..#....', '....#.............#....', '....#.............#....', '.......................', '.........#####.........', '.......................'],
     wood: ['..............##.....', '..##......#.####.....', '...##.....#..####....', '...##.....#.....#.#..', '#...#.....###...###..', '##..##....#.###..#...', '.....#....##.....#...', '..#..###..####...#...', '..#######....#.......', '..######....##.......', '..#.##.##............', '.....#....#..........', '.....##...##.####....'],
+    statues: ['.....................', '.....................', '.....................', '......#.......#......', '.....................', '.....................', '......#.......#......', '.....................', '.....................', '......#.......#......', '.....................', '.....................', '.....................'],
     ashes: Array.from({ length: 14 }, (_, y) => y > 4 && y < 9 ? '.........#####.........' : '.......................') };
-  // King's Road: the walls that already stand there, as [row, from, to].
+  // King's Road in version 8 began with these walls standing. Kept so that a mission begun there opens; nothing new uses it.
   const STOOD = [[3, 1, 9], [3, 12, 20], [6, 4, 12], [6, 15, 21], [9, 1, 8], [9, 11, 19], [11, 5, 14]].flatMap(([y, a, b]) => row(y, a, b));
   const LIST = [
     { id: 'c1', ramp: [.32, 1.35], name: 'Red Hold', col: RED, tier: 2, W: 19, H: 13, exit: [9, 12], hp: 420, start: 130, slots: [{ n: 'Red', col: RED, x: 1, y: 1, w: 17, h: 11 }], spawns: [{ s: 0, x: 9, y: 0 }], doors: [],
@@ -27,11 +28,11 @@ square: ['.......................', '.........#####.........', '................
       waves: [[2, 7, 3], [3, 6, 4], [0, 14, 5], [1, 8, 6], [3, 8, 7], [4, 5, 8], [7, 3, 9], [2, 9, 10], [3, 12, 11, 1.2]],
       deed: 'Send Joren to the chapel bell and he rings it. Every flier lands for 5 seconds, where all of your towers can hit it.',
       job: 'A river cuts the yard in two, with ice over it in two places. Creeps run on ice, and no tower stands on it. Fliers pass over everything.' },
-    { id: 'd3', was: { id: 'c3' }, ground: [YARD.ruins], cap: 26, tough: 1.2, ramp: [.5, 2.05], name: 'Purple Hold', col: PURPLE, tier: 4, W: 21, H: 15, exit: [16, 14], hp: 500, start: 260, slots: [{ n: 'Purple', col: PURPLE, x: 1, y: 1, w: 19, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 0, y: 9, from: 4, pack: .6 }], doors: [],
+    { id: 'd3', was: { id: 'c3' }, ground: [YARD.ruins], tough: 1.2, ramp: [.5, 2.05], name: 'Purple Hold', col: PURPLE, tier: 4, W: 21, H: 15, exit: [16, 14], hp: 500, start: 260, slots: [{ n: 'Purple', col: PURPLE, x: 1, y: 1, w: 19, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 0, y: 9, from: 4, pack: .6 }], doors: [],
       spots: [{ id: 'bricks', x: -.25, y: 9 }],
       waves: [[2, 7, 5], [0, 14, 6], [4, 5, 7], [1, 7, 8], [6, 6, 9], [3, 8, 10], [2, 9, 11], [0, 18, 12], [4, 6, 13], [8, 1, 13, .6]],
       deed: 'Joren can lean on the bricked-up gate and keep it shut a while longer. And from here on somebody offers him help, at a price.',
-      job: 'There is stone for 26 towers here and no more. A second gate opens in the left wall at level 4. A Stone golem comes last.' },
+      job: 'The walls of old houses still stand in the yard, and a maze has to use them. A second gate opens in the left wall at level 4. A Stone golem comes last.' },
     { id: 'd4', was: { id: 'c4' }, ground: [null, YARD.stones, YARD.pond], ramp: [.5, 1.9], name: 'Yellow Hold', col: YELLOW, tier: 5, W: 37, H: 23, exit: [18, 22], hp: 760, start: 360, group: [[0, 1, 2]], camp: [[6, 2], null, null],
       slots: [{ n: 'Yellow', col: YELLOW, x: 10, y: 1, w: 17, h: 9 }, { n: 'Left yard', col: YELLOW, x: 1, y: 11, w: 17, h: 9 }, { n: 'Right yard', col: YELLOW, x: 19, y: 11, w: 17, h: 9 }], spawns: [{ s: 0, x: 18, y: 0 }],
       doors: [...row(10, 11, 13), ...row(10, 23, 25), ...row(20, 14, 16), ...row(20, 20, 22), ...row(21, 14, 22)], shut: [row(10, 23, 25), row(10, 11, 13)], paths: [[0, 0], [0, 1]],
@@ -59,11 +60,11 @@ square: ['.......................', '.........#####.........', '................
       waves: [[2, 8, 8], [1, 9, 9], [0, 16, 10], [5, 8, 11], [4, 8, 12], [3, 9, 13], [6, 8, 14], [2, 12, 15], [1, 12, 16], [7, 5, 17], [4, 10, 18], [5, 12, 19], [10, 1, 20, .8]],
       deed: 'Each lost gate has a winch. If Wren turns it before the gate falls, you get all the gold back instead of half.',
       job: 'Three gates, one behind the other. The First Gate falls at level 5 and the Second at level 9, whatever you do. Towers lost with a gate give back half their gold.' },
-    { id: 'd8', was: { id: 'c8' }, stood: STOOD, cap: STOOD.length + 6, dull: 1, tough: 1.25, ramp: [.14, 1.4], name: 'The King’s Road', col: '#5b8fc9', tier: 5, W: 23, H: 15, exit: [18, 14], hp: 620, start: 520, tithe: [.25, 0], slots: [{ n: 'The road', col: '#5b8fc9', x: 1, y: 1, w: 21, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }], doors: [],
+    { id: 'e8', was: { id: 'c8', spawns: [{ s: 0, x: 4, y: 0 }] }, mid: { id: 'd8', stood: STOOD }, ground: [YARD.statues], tough: 1.05, ramp: [.14, 1.4], name: 'The King’s Road', col: '#5b8fc9', tier: 5, W: 23, H: 15, exit: [18, 14], hp: 620, start: 580, tithe: [.25, 0], slots: [{ n: 'The road', col: '#5b8fc9', x: 1, y: 1, w: 21, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 22, y: 3, from: 5, pack: .6 }], doors: [],
       spots: [{ id: 'stone', x: 23.7, y: 11, need: 3 }],
       waves: [[2, 8, 10], [1, 9, 11], [2, 12, 12], [4, 7, 13], [3, 9, 14], [1, 12, 15], [6, 8, 16], [2, 14, 17], [4, 10, 18], [7, 5, 19], [2, 18, 20], [11, 1, 20, .7]],
       deed: 'The King counts through the stone by the road. Send Wren to it and he takes nothing for the next two levels.',
-      job: 'His walls already stand here. They take no upgrades, there is room for six towers more, and selling one gives back all its gold. Whenever a level starts, the King takes a quarter of the gold you have not spent.' },
+      job: 'A second gate opens in the right wall at level 5, close to the way out. Whenever a level starts, the King takes a quarter of the gold you have not spent.' },
     { id: 'd9', was: { id: 'c9', spawns: [{ s: 0, x: 18, y: 0 }, { s: 0, x: 0, y: 3, from: 6, pack: .6 }] }, ground: [YARD.wood], turn: 6, wild: 1, tough: 1.2, ramp: [.17, 1.35], name: 'The Quiet', col: '#8f7bd0', tier: 5, W: 23, H: 15, exit: [4, 14], hp: 640, start: 560, tithe: [.33, 6], slots: [{ n: 'The birches', col: '#8f7bd0', x: 1, y: 1, w: 21, h: 13 }], spawns: [{ s: 0, x: 18, y: 0 }], doors: [],
       spots: [{ id: 'archer', x: 23.6, y: 5, need: 4, from: 6 }, { id: 'archer', x: 23.6, y: 11, need: 4, from: 6 }, { id: 'archer', x: -1.6, y: 11, need: 4, from: 6 }],
       waves: [[5, 8, 11], [0, 16, 12], [2, 10, 13], [3, 9, 14], [4, 7, 15], [5, 8, 16], [1, 9, 17], [6, 7, 18], [7, 4, 19], [0, 20, 20], [4, 9, 21], [8, 1, 21, .8]],
@@ -88,18 +89,18 @@ square: ['.......................', '.........#####.........', '................
   // The same for the grounds of version 8, worked out by tools/mazes.js.
   Object.assign(MAZES, { d5: MAZES.c5,
     d2: ["24341828384858788898b8c8e8f8g8f6e2303221f112g367a6a7865152537071729192d0c1c5c6193a00597a99baa1d9"],
-    d3: ["a7a9aaabacb3f980818384858688893848b18bf1i8d0a1"],
+    d3: ["a7a9aaabacb3f9808182848688893848f18bd6e6f6i6g2h3f4b1h1h8d007175a5b5c3a2bd41121311645556443a1930b953b7bhb12136536"],
     d4: ["112131415161718191a1b1c1d1e1f1g103132333435363738393a3b3c3d3e3f3152535455565758595a5b5c5d5e5f5g507172737475767778797a7b7c7d7e7f7", "b0c073833646b7b8d443041424505111e8f8e17194959697777857f5g5", "06162636465666768696a6b6c7d7e7f73860314151221314f1f2f3f4f5f611d0d1d2"],
     d9: ["i8i9ibj2977071727475251b1151j6k6j863fagahaf6f8139183i0c2j4ka1709e485"],
-    d8: ["40424345464748494a4bg2g3g4g6g7g8g9gagc112131hbib8191a1b1c1d1e1f1h1i1j154647484a4b4c4d4e46272i3j3k393h5i5j5i7j7k7jae5e6e7e8"],
+    e8: ["4042444648494agcgbgag8g7g6g4g3g2h1i1j131211b2b3b5b6b7b8b9babbbcbf1e1d1c1b1a1918161da09192911727374767778d9d8d6d5d4c3f58999a9b9b3a394b8b7b6b5959697031323352515k3j3i3h5i5j5k7j7i7h9i9j91617jajb53655793e7eb"],
     d10: ["3b4b5b7b8b9babbbdbebfbgbhbibjbkblbmb2a05152545657585e9f9g9h9i9j9k9l9171819314151617191a1b1d1e1f1h1i1j1k1l1m11222l3l4l5l6l7l8g2g3g4g5e3e4f6c2c3a3a48283535433i3j3k3h6i6j536373868696a49578977j7ca1b1c3d"],
     d6: ["5a6a8a9abacadaeagaha303132e2e3e4627282j25170g1g2g3i1k1ce8494b4c463jckda3l1l3m3k4k5k6k7k8k9kalb8c3c2dldc2c5f0m86c7c5d08281112131516171d2a7eabdcfbfcfdiehdcc2436m93d1a1b"] });
   LIST.forEach((h, i) => {
     h.n = i; const { n, was, ...m } = h, map = (m, z) => ({ ...one, mazes: z, d: h.job, shut: [[], []], paths: m.spawns.map((_, i) => [i, 0]), ...m }); Sim.MAPS[h.id] = map(m, MAZES[h.id]);
     // The same hold on its old open yard, for holds begun or won before version 8.
-    if (was) { const { ground, cap, breaks, stood, dull, turn, wild, hearth, town, lanes, ...o } = m; h.was = { ...o, ...was }; Sim.MAPS[was.id] = map(h.was, OLD[was.id]); }
+    if (was) { const { ground, cap, breaks, stood, dull, turn, wild, hearth, town, lanes, ...o } = m; h.was = { ...o, ...was }; Sim.MAPS[was.id] = map(h.was, OLD[was.id]); if (h.mid) Sim.MAPS[h.mid.id] = map({ ...h.was, ...h.mid }, OLD[was.id]); }
   });
-  const at = id => LIST.findIndex(h => h.id === id || h.was?.id === id), geo = (i, z) => { const h = LIST[i]; return z && h.was && z.m !== h.id ? h.was : h; };
+  const at = id => LIST.findIndex(h => h.id === id || h.was?.id === id || h.mid?.id === id), geo = (i, z) => { const h = LIST[i]; return z && h.was && z.m !== h.id ? h.was : h; };
 
   // Two people ask for the one seat after each of the first five holds. do: what they give for the rest of the campaign.
   const PEOPLE = [
