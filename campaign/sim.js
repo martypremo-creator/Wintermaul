@@ -404,6 +404,8 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const plain = !CREEPS[w.k].air && !CREEPS[w.k].boss; // the last one out of each gate keeps its shell until Gray
     w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 ? SQUAD : 0), i, k: w.k, hp: hp * (shelled && plain && j === n - 1 ? .3 : 1), g: w.gold, ug: 0 }); }); if (M.waves) follow(S);
   }
+  // The holds above still shoot at whatever comes down the pass (S.o.camp.wear: { i: which hold, p: its share of a creep's health, c: its color }).
+  function wear(S, c) { for (const w of S.o.camp?.wear || []) { const d = c.mx * w.p; c.hp -= d; (S.wore ||= {})[w.i] = (S.wore[w.i] || 0) + d; fx(S, { f: 'wear', x: c.x, y: c.y, c: w.c, l: .1, m: .1 }); } }
   function follow(S) {
     const gates = SPAWNS.map((s, i) => i).filter(i => S.level >= (SPAWNS[i].from || 1)), E = M.waves[S.level - 1][2]; let j = 0;
     for (const q of S.o.camp?.extra || []) if (q.l === S.level) { const c = CREEPS[q.k], hp = pool(S, E) * c.hp * q.hp / (c.boss ? 1 : c.c); for (let n = 0; n < q.n; n++, j++) { const i = gates[j % gates.length]; S.queue.push({ l: S.level, f: sides(i)[j % sides(i).length], t: S.t + 2 + j * .8, i, k: q.k, hp, g: Math.round((95 + 34 * E) / 30), gh: 1, who: q.who }); } }
@@ -416,7 +418,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * .8 : 0;
-    S.creeps.push({ id: S.nid++, ug: q.ug ? 1 : 0, l: q.l, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, ln: M.paths.findIndex(p => p[0] === q.i && p[1] === q.f), cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.n ? SLOTS.length : s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) });
+    S.creeps.push({ id: S.nid++, ug: q.ug ? 1 : 0, l: q.l, f: q.f, k: q.k, hp: q.hp, mx: q.hp, x: s.x + off, y: s.y, px: s.x + off, py: s.y, ln: M.paths.findIndex(p => p[0] === q.i && p[1] === q.f), cx: s.x, cy: s.y, nx: s.x, ny: s.y, rem: 999, at: s.n ? SLOTS.length : s.s, sl: 0, sf: 0, po: 0, pt: 0, by: 0, sh: 0, fz: 0, fi: 0, b: q.g, wp: 0, w: rnd(S) * 2, ...(q.gh ? { gh: 1 } : {}), ...(q.who ? { who: q.who, sz: 1.35, lf: 2 } : {}) }); wear(S, S.creeps.at(-1));
   }
 
   // A flier is gone, shot down or through. When the last one of its level is gone and none got through, the sky was held:

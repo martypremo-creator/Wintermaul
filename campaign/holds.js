@@ -18,7 +18,7 @@ const Holds = (() => {
       job: 'Fliers come here, and they pass over every wall. Anti-air towers are open to you now.',
       verse: [[7, 'Something heavy settles on the chapel roof, and the snow slides off in one long sheet.']],
       won: 'The rafters are scored white from end to end with the marks of claws. Under them, on the inside of the door, the marks are lower down, and small.' },
-    { id: 'c3', ramp: [.45, 2], name: 'Purple Hold', col: PURPLE, tier: 4, W: 21, H: 15, exit: [16, 14], hp: 500, start: 260, slots: [{ n: 'Purple', col: PURPLE, x: 1, y: 1, w: 19, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 0, y: 9, from: 4, pack: .6 }], doors: [],
+    { id: 'c3', ramp: [.5, 2.05], name: 'Purple Hold', col: PURPLE, tier: 4, W: 21, H: 15, exit: [16, 14], hp: 500, start: 260, slots: [{ n: 'Purple', col: PURPLE, x: 1, y: 1, w: 19, h: 13 }], spawns: [{ s: 0, x: 4, y: 0 }, { s: 0, x: 0, y: 9, from: 4, pack: .6 }], doors: [],
       waves: [[2, 7, 5], [0, 14, 6], [4, 5, 7], [1, 7, 8], [6, 6, 9], [3, 8, 10], [2, 9, 11], [0, 18, 12], [4, 6, 13], [8, 1, 13, .6]],
       tale: 'There is a second door in the cellar at Purple Hold. The mason bricked it up himself the winter the snow came early, and tonight there is frost on the wrong side of the mortar.',
       job: 'One gate at the top. A second one opens in the left wall at level 4. A Stone golem comes last.',
@@ -32,7 +32,7 @@ const Holds = (() => {
       job: 'All three yards are yours. The creeps split in two below the first one, so what you build at the top meets all of them.',
       verse: [[6, 'Two lines of lanterns come down the road, keeping step.']],
       won: 'In the morning the signpost at the fork has been turned. Both its arms point down the hill, to the town.' },
-    { id: 'c5', ramp: [0.5, 2.1], name: 'Green Hold', col: GREEN, tier: 5, W: 19, H: 25, exit: [14, 24], hp: 640, gold: 1.15, start: 420, fall: [0, 6], prefer: [1],
+    { id: 'c5', ramp: [.55, 2.25], name: 'Green Hold', col: GREEN, tier: 5, W: 19, H: 25, exit: [14, 24], hp: 640, gold: 1.15, start: 420, fall: [0, 6], prefer: [1],
       slots: [{ n: 'Hanne’s yard', col: BLUE, x: 1, y: 1, w: 17, h: 11 }, { n: 'Green', col: GREEN, x: 1, y: 13, w: 17, h: 11 }], spawns: [{ s: 0, x: 14, y: 0 }], doors: row(12, 2, 4),
       waves: [[2, 8, 8], [0, 16, 9], [1, 9, 10], [4, 7, 11], [3, 9, 12], [5, 9, 13], [6, 8, 14], [2, 12, 15], [7, 5, 16], [1, 13, 17], [11, 1, 18, .8]],
       tale: 'Hanne keeps the upper yard and you keep the lower. She has sent her mother down to you on the sled, wrapped in the good blanket, and she raises her lantern to you across the snow.',
@@ -105,19 +105,23 @@ const Holds = (() => {
   // run.maze[i]: from the hold that counts. run.ruin[i]: from the last time it fell.
   const num = v => parseInt(v, 36), towers = z => (z?.t.match(/.{4}/g) || []).map(q => [...q].map(num));
   const layout = S => ({ f: S.P[S.me].fac, t: S.towers.filter(t => Sim.owner(S, t.o) === S.me).map(t => [t.x, t.y, t.k, t.lv].map(v => v.toString(36)).join('')).join(''), w: Math.round((Sim.routes(S.grid) || []).reduce((a, r) => a + r.length, 0) / (Sim.routes(S.grid)?.length || 1)) });
-  // The dead come down through the old mazes too: 1% weaker for every 3 tiles they have to walk there, up to 40%.
-  const worn = (run, i) => Math.min(.4, Math.floor((run.maze?.[i]?.w || 0) / 3) / 100);
+  // Every hold above still shoots: it takes up to 3% off the health of everything that comes down the pass in each later hold of its part.
+  // The full share is for a hold with as much gold in its towers as a computer puts there (PAR). A hold that fell gives half of what it had.
+  const PAR = [2200, 2900, 3800, 3600, 5600, 10000, 5400, 5900, 7300, 9000], COST = [0, 1, 2, 4.1, 8.5, 17.7, 36.7]; // COST: gold in a tower by level, as a multiple of its price
+  const worth = z => towers(z).reduce((a, [, , k, l]) => a + Sim.FACTIONS[z.f].towers[k].cost * COST[l], 0);
+  const share = (run, i) => { const z = run.maze?.[i], q = z || run.ruin?.[i]; return !q ? run.won[i] ? .015 : 0 : Math.round(Math.max(z ? .005 : .002, .03 * Math.min(1, worth(q) / PAR[i]) * (z ? 1 : .5)) * 1000) / 1000; };
+  const wear = (run, at) => LIST.map((h, i) => ({ i, p: i < at && part(i) === part(at) ? share(run, i) : 0, c: h.col })).filter(w => w.p);
   // Two of part two's holds stand on ground from part one. Without a maze of the player's own there, a plain one lies under the snow.
   const UNDER = { 7: 2, 9: 5 }, plain = i => { const s = LIST[i].slots[0]; return (MAZES[LIST[i].id][0].match(/../g) || []).slice(0, 70).map(q => [s.x + num(q[0]), s.y + num(q[1])]); };
   const foot = (run, i) => { const h = LIST[i], from = UNDER[i], l = [...(from == null ? [] : run.maze?.[from] ? towers(run.maze[from]) : plain(from)), ...towers(run.ruin?.[i])]; return [...new Set(l.filter(([x, y]) => h.slots.some(s => x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h)).map(([x, y]) => y * h.W + x))]; };
   // At Gray Hold: on even levels what one earlier hold let through, on odd ones who was left there, and Hanne near the end.
   function extra(run) {
-    const l = []; for (let i = 0; i < 5; i++) { for (const [k, n] of passed(run, i)) l.push({ l: 2 + i * 2, k, n, hp: (Sim.CREEPS[k].boss ? .3 : .45) * (1 - worn(run, i)) }); if (run.seat[i] != null) l.push({ l: 3 + i * 2, k: 5, n: 1, hp: 2.2 * (1 - worn(run, i)), who: first(PEOPLE[i][1 - run.seat[i]]) }); }
+    const l = []; for (let i = 0; i < 5; i++) { for (const [k, n] of passed(run, i)) l.push({ l: 2 + i * 2, k, n, hp: Sim.CREEPS[k].boss ? .3 : .45 }); if (run.seat[i] != null) l.push({ l: 3 + i * 2, k: 5, n: 1, hp: 2.2, who: first(PEOPLE[i][1 - run.seat[i]]) }); }
     l.push({ l: 13, k: 5, n: 1, hp: 3, who: HANNE }); return l;
   }
   // At the Warden's door the people from the sled walk in, one every other level.
   const saved = run => PEOPLE.slice(0, 5).map((p, i) => first(p[run.seat[i] ?? 0])), escort = run => saved(run).map((who, i) => ({ l: 3 + i * 2, k: 5, n: 1, hp: 2.4, who }));
-  const setup = (run, i, fac, diff, seed) => { const b = bonus(run, i); return { map: LIST[i].id, slot: Sim.MAPS[LIST[i].id].prefer[0], fac, diff, seed: seed || Math.floor(Math.random() * 1e9), rules: { push: 0, strike: 0, grave: 1, trick: 1, air: 0 }, camp: { bo: b, extra: i === 5 ? extra(run) : i === 9 ? escort(run) : [], foot: foot(run, i) } }; };
-  return { LIST, PEOPLE, setup, passed, first, saved, bonus, part, HANNE, layout, towers, worn, foot, UNDER };
+  const setup = (run, i, fac, diff, seed) => { const b = bonus(run, i); return { map: LIST[i].id, slot: Sim.MAPS[LIST[i].id].prefer[0], fac, diff, seed: seed || Math.floor(Math.random() * 1e9), rules: { push: 0, strike: 0, grave: 1, trick: 1, air: 0 }, camp: { bo: b, extra: i === 5 ? extra(run) : i === 9 ? escort(run) : [], foot: foot(run, i), wear: wear(run, i) } }; };
+  return { LIST, PEOPLE, setup, passed, first, saved, bonus, part, HANNE, layout, towers, share, wear, plain, foot, UNDER };
 })();
 if (typeof module !== 'undefined') module.exports = Holds;
