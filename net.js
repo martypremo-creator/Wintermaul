@@ -26,6 +26,7 @@ const Net = (() => {
   function claim(was) {
     if (role !== 'host' || ui.playing()) return; const ok = Sim.MAPS[ui.map()].prefer;
     for (const c of conns) if (c.seat >= 0 && (c.seat === ui.seat() || !ok.includes(c.seat))) { c.seat = free(was, c); if (c.look) c.look.s = c.seat; put(c, { t: 'seat', s: c.seat }); }
+    for (const c of conns) if (c.seat < 0 && !c.old && c.name != null) { const s = free(c.look ? c.look.s : -1, c); if (s < 0) continue; c.seat = s; if (c.look) c.look.s = s; put(c, { t: 'seat', s }); ui.say((c.name || 'Your friend') + ' is in as ' + Sim.SLOTS[s].n, 0); } // somebody who found no place on the smaller map
     lobby();
   }
   function host(cb) {
@@ -43,7 +44,7 @@ const Net = (() => {
       if (e.type !== 'network') ui.say(why(e)); if (['browser-incompatible', 'server-error'].includes(e.type)) stop();
     });
     peer.on('connection', c => {
-      if (conns.length >= Sim.MAPS[ui.map()].prefer.length - 1) return c.close(); c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
+      if (conns.length >= 8) return c.close(); /* whoever finds no free place on this map waits in the lobby until the host picks a bigger one */ c.seat = -1; c.seen = Date.now(); conns.push(c); c.on('open', lobby);
       c.on('data', raw => {
         c.seen = Date.now(); let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
         if ((m.t === 'hello' || m.t === 'look') && m.v !== Sim.V && !(m.v == null && Sim.V === 22)) { /* pages older than 0.0.26 do not say which rules they have: 22 is the last they can be on */ c.seat = -1; c.name = clean(m.name); if (!c.old) { c.old = true; setTimeout(() => { if (!conns.includes(c)) return; put(c, { t: 'chat', who: -1, x: 'This game has been updated. Refresh this page (F5) to play.', by: 'Rimewall' }); ui.say((c.name || 'Your friend') + ' has an older version of the game and has to refresh their page (F5)', 0); }, 5000); } lobby(); } // a page in the menu fetches the new version by itself within seconds, so this waits

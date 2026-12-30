@@ -349,3 +349,5 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #bRank:hover .pips i{border-color:#ffd86b}
 #menu:not(.one) #rules button{flex:1 1 auto;white-space:nowrap}
 #callW.ask{border-color:#ffd86b;animation:callAsk 1s infinite}@keyframes callAsk{50%{box-shadow:0 0 0 3px #ffd86b99}}
+.e2 .board table{margin:4px 0 2px;font-size:15px}.e2 .board td,.e2 .board th{padding:3px 7px}.e2 .board th{color:#9fc3bb;font-size:13px;font-weight:700}.e2 .board .tr{margin:2px 0 6px;font-size:13px}.e2 .board tr.me td{background:#ffffff10}@media(max-width:700px){.e2 .board{overflow-x:auto}}
+#many{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:min(760px,94vw);padding:10px 16px;border-radius:12px;background:#0c2b29f2;border:2px solid #ff8d8a;box-shadow:0 6px 0 #0006;font-size:17px}#many[hidden]{display:none}#many b{font-size:19px}#many small{color:#b9d2cc;font-size:14px}#many button{min-height:38px;padding:4px 16px;font-size:17px}#many #mY{background:#d2323a;border-color:#ff8d8a;color:#fff;font-weight:800}canvas.many{cursor:crosshair}
