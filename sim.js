@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 34, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 35, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -116,6 +116,10 @@ const Sim = (() => {
       // House rule 'gate': two small gates in Gray's side walls, [x, y], open from level grow[0] and send a share of a top gate's ground creeps
       // that rises from grow[1] to grow[2] by level 30. House rule 'odd': the computers differ, all but the one in area keep.
       gray: { s: 7, at: [[22, 26], [40, 26]], grow: [4, .1, .35] }, odd: { keep: 7 },
+      // Yellow's base stands at its upper corner with a small yard (the 1), and Blue's a little higher, so that Yellow's woodcutters keep clear of Gray's small gate
+      // further down and of the passage to Purple. camp: area, then [row, small yard].
+      camp: { 1: [3], 4: [12, 1] },
+      mid: 1.2, // fliers stop over the middle of every area on their way, a fifth to a third further than before, and have this much more health for it
       // On 30 levels the plain creeps and fliers of levels tail[0] to tail[1] are tougher, by tail[2] rising to tail[3]: a good top row held them without a scratch.
       tail: { normal: [23, 29, 1.1, 1.2] },
       slots: [
@@ -159,14 +163,18 @@ const Sim = (() => {
     for (const [x, y] of [...DOORS, EXIT, ...SPAWNS.map(s => [s.x, s.y])]) ROCK[y * W + x] = 2;
     // Bases stand in the trees beside their area, off the building ground: [x, y] is the corner of a clearing three tiles by three.
     // They keep clear of the side gates and of the ways between columns, with room below for the woodcutters.
-    BASES = SLOTS.map((s, i) => M.group && !M.group.some(q => q[0] === i) ? null : [s.x + s.w / 2 > W * .6 ? s.x + s.w + 1 : s.x - 4, s.y + (s.y === 1 ? 4 : 8)]);
+    BASES = SLOTS.map((s, i) => M.group && !M.group.some(q => q[0] === i) ? null : [s.x + s.w / 2 > W * .6 ? s.x + s.w + 1 : s.x - 4, ...(M.camp && M.camp[i] || [s.y + (s.y === 1 ? 4 : 8)])]);
     // Every opening once, as a middle point: tiles that touch belong together.
     const left = DOORS.map(d => [...d]), gaps = []; while (left.length) { const q = [left.pop()]; for (const [x, y] of q) for (let i = left.length; i--;) if (Math.abs(left[i][0] - x) + Math.abs(left[i][1] - y) < 2) q.push(...left.splice(i, 1)); gaps.push({ q, c: [0, 1].map(k => q.reduce((a, d) => a + d[k], 0) / q.length) }); }
     // Fliers fly over walls, trees and everything built, but through the same openings as the creeps on the ground, in the same order:
     // from their gate straight to the middle of each opening on the way, then to the town. A lane is the stops after the gate.
     LANES = M.lanes ||= M.paths.map(([n, side]) => {
       const bare = new Array(W * H).fill(0), D = flow(bare, side), lane = [], seen = new Set(); let [x, y] = [SPAWNS[n].x, SPAWNS[n].y];
-      for (let i = 0; i < W * H && (x !== EXIT[0] || y !== EXIT[1]); i++) { const k = gaps.findIndex(g => g.q.some(d => d[0] === x && d[1] === y)); if (k >= 0 && !seen.has(k)) { seen.add(k); lane.push(gaps[k].c); } [x, y] = next(D, bare, x, y); }
+      // On maps with mid, the middle of every area on the way is a stop too: whoever holds it gets a fair shot at them (Marty, Dec 29).
+      const mids = M.mid && !SPAWNS[n].ground, been = new Set();
+      for (let i = 0; i < W * H && (x !== EXIT[0] || y !== EXIT[1]); i++) { const k = gaps.findIndex(g => g.q.some(d => d[0] === x && d[1] === y)); if (k >= 0 && !seen.has(k)) { seen.add(k); lane.push(gaps[k].c); }
+        const r = mids ? SLOTS.findIndex(s => x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) : -1; if (r >= 0 && !been.has(r)) { been.add(r); const s = SLOTS[r]; lane.push([s.x + (s.w - 1) / 2, s.y + (s.h - 1) / 2]); }
+        [x, y] = next(D, bare, x, y); }
       return [...lane, EXIT];
     });
     PLANS = M.plans ||= SLOTS.map((s, i) => { const own = planFor(s, i); const k = Array.isArray(M.home) ? M.home[i] : M.home ?? 24; return M.halves?.[i] ? [...own.slice(0, k), ...planFor(M.halves[i], i + SLOTS.length), ...own.slice(k)] : own; }); // a few walls at home, then the shared room, where every tower meets both sides
@@ -197,6 +205,7 @@ const Sim = (() => {
     mate: { n: 'Stronger partner', d: 'Alone on Last Stand, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours.' },
     gate: { n: 'Gates for Gray', d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Gray’s side walls at level 4. They send a tenth of what a top gate sends at first and a third by level 30, on top of the normal waves. No fliers and no bosses come from them.' },
     odd: { n: 'Uneven computers', d: 'On Nine players the computers are drawn anew for every match: three earn clearly less and two clearly more than the rest, and each one builds its own maze and has its own favorite tower and its own way with gold. Never Gray. Nothing on the map marks them.' },
+    vote: { n: 'Vote on early levels', d: 'With several people in a match, “Start now” is a vote. The next level starts early once more than half of the people have pressed it: both of two, two of three, three of four. Computers have no vote. Alone, it starts at once.' },
     shell: { n: 'Shelled stragglers', d: 'On Nine players with 30 levels, the last creep from each gate is small and wears a shell of ice. Nothing can hurt it until it reaches Gray, where the shell breaks.' } };
   const SQUAD = 12, LONG = 50, PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
   // What a boss does on a level with boss tricks: [parts it breaks into, calls for its guard]. Its health is cut to make up for it.
@@ -403,16 +412,18 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // What level n pays player i when it starts, what a second of an early call is worth, and the time between levels.
   const stipend = (S, i, n) => { const P = pace(S), E = n * P; return Math.round((extra(i, E) + 10 + 2 * E) * P); }, hurry = (S, n) => .3 + n * pace(S) * .04, gap = S => pace(S) > 1 ? LONG : GAP;
   // A level called on top of living creeps is a bet, and only one runs at a time: the next early call waits until that level is beaten.
+  // How many people must press “Start now” before the next level starts early: more than half of them (VOTE), or one with the house rule off or alone.
+  const VOTE = .5, folk = S => S.P.filter(p => p.human).length, votes = S => S.rules.vote === 0 || folk(S) < 2 ? 1 : Math.floor(folk(S) * VOTE) + 1;
   const locked = S => S.hot && (S.creeps.some(c => c.l === S.hot) || S.queue.some(q => q.l === S.hot)) ? S.hot : 0;
   function call(S) {
     if (S.level >= len(S) || S.over) return;
-    const early = S.level ? Math.ceil(Math.max(0, S.next)) : 0;
+    const early = S.level ? Math.ceil(Math.max(0, S.next)) : 0; S.vote = null; // a vote on starting early ends with the level it was about
     // Calling a level on top of living creeps makes it tougher, and more so the more you stack.
     S.rush = early && (S.creeps.length || S.queue.length) ? S.rush + 1 : Math.max(0, S.rush - 1);
     const P = pace(S), shelled = S.rules.shell && M.shell != null && len(S) === 30 && S.level >= 1; S.level++; S.next = gap(S);
     for (const p of S.P) pay(S, p.id, stipend(S, p.id, S.level) + Math.round(early * hurry(S, S.level)));
     for (const t of S.towers) { const T = typ(S, t); if (T.pays) { const n = T.pays[t.lv]; pay(S, t.o, n); fx(S, { f: 'wood', x: t.x, y: t.y, o: owner(S, t.o), g: n, l: 1.1, m: 1.1 }); } }
-    const w = levelInfo(S, S.level), R = S.rules, tl = M.tail && len(S) === 30 && !CREEPS[w.k].boss && M.tail[S.diff], hp = w.hp * (tl && S.level >= tl[0] && S.level <= tl[1] ? tl[2] + (tl[3] - tl[2]) * (S.level - tl[0]) / (tl[1] - tl[0]) : 1) * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
+    const w = levelInfo(S, S.level), R = S.rules, tl = M.tail && len(S) === 30 && !CREEPS[w.k].boss && M.tail[S.diff], hp = w.hp * (tl && S.level >= tl[0] && S.level <= tl[1] ? tl[2] + (tl[3] - tl[2]) * (S.level - tl[0]) / (tl[1] - tl[0]) : 1) * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (M.mid && CREEPS[w.k].air ? M.mid : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
     S.pend.push(S.level);
     if (CREEPS[w.k].air) (S.sky ||= {})[S.level] = w.n; // fliers of this level still in the air or to come
     const plain = !CREEPS[w.k].air && !CREEPS[w.k].boss; // the last one out of each gate keeps its shell until Gray
@@ -631,14 +642,17 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       const mine = (M.group && M.group.find(g => g.includes(i)) || [i]).filter(j => S.P[j].ai), fresh = mine.every(j => !S.P[j].was), clean = S.level <= FRESH && fresh; p.human = true; p.ai = null; held(p); p.left = 0;
       if (clean) clear(S, p, mine, S.nid, c.f); p.may = fresh && !clean ? [S.nid, S.t + OFFER] : null; // later on, the player may still swap it all for gold
       rule(S, i); for (const j of mine) S.P[j].left = 0; share(S); return ''; }
-    if (c.a === 'leave') { p.human = false; p.ai = { cd: GRACE }; p.left = i + 1; // the computer waits a while before it builds, in case the player comes straight back
+    if (c.a === 'leave') { p.human = false; p.ai = { cd: GRACE }; p.left = i + 1; if (S.vote) S.vote = S.vote.filter(j => j !== i); // the computer waits a while before it builds, in case the player comes straight back
       if (!p.human) for (const q of S.P) if (q.lord === i) { q.lord = null; q.ai = { cd: GRACE }; q.left = i + 1; } // what a leaving player bought goes back to the computers
       share(S);      return ''; }
     if (c.a === 'clean') { if (!p.may || S.t > p.may[1]) return 'Too late for that'; clear(S, p, S.P.map(q => q.id).filter(j => owner(S, j) === i), p.may[0], c.f); p.may = null; return ''; }
     if (c.a === 'buy') return int(c.to, S.P.length) ? buy(S, p, c.to) : 'No such area';
     if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
     if (c.a === 'town') return c.to === p.base ? improve(S, p) : 'Already upgraded'; // names the level it upgrades from, so a double click buys one
-    if (c.a === 'call') { if (S.level >= len(S)) return 'That was the last level'; const live = S.creeps.length || S.queue.length, n = locked(S); if (live && n) return `Beat level ${n} first: one early call at a time`; if (S.level) S.early.push([S.level + 1, i, Math.ceil(Math.max(0, S.next))]); call(S); if (live) S.hot = S.level; return ''; } // who called what early, and the seconds skipped
+    if (c.a === 'call') { if (S.level >= len(S)) return 'That was the last level'; const live = S.creeps.length || S.queue.length, n = locked(S); if (live && n) return `Beat level ${n} first: one early call at a time`; if (c.l != null && c.l !== S.level + 1) return 'That level has begun'; // a press that arrives late must not count for the level after
+      // House rule 'vote': with several people the first press opens a vote (S.vote: the seats that pressed, the asker first), and the level starts when enough have.
+      const need = votes(S); if (need > 1 || S.vote) { const v = S.vote ||= []; if (!v.includes(i)) v.push(i); else if (v.length < need) return 'You have asked already'; if (v.length < need) return ''; i = v[0]; }
+      if (S.level) S.early.push([S.level + 1, i, Math.ceil(Math.max(0, S.next))]); call(S); if (live) S.hot = S.level; return ''; } // who called what early, and the seconds skipped
     if (c.a === 'give') { const q = int(c.to, S.P.length) && !common(S, c.to) && owner(S, c.to) !== i && purse(S, c.to); return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
     const t = S.towers.find(t => t.id === c.id); if (!t) return 'That tower is gone'; if (!runs(S, t.o, i)) return 'That tower belongs to ' + SLOTS[t.o].n;
     if (c.a === 'up') return upgrade(S, p, t, c.f); if (c.a === 'sell') { sell(S, t); return ''; } if (c.a === 'aim') { t.md = (t.md + 1) % 3; return ''; }
@@ -647,7 +661,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
   function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map, S.gate); S.fx = []; refresh(S); return S; }
   use('trio');
-  return { V, HEALS, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
+  return { V, HEALS, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, votes, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
     get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, get PATHS() { return M.paths; }, get gray() { return M.gated === null; }, layoutFor, natures, ALT, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
