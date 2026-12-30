@@ -1,72 +1,113 @@
-// The score is generated as you play. Each song has its own key, pulse and instruments; the last two are kept for bosses.
-// Notes are scale degrees: 0 is the key note, 7 the octave. In a tune, '.' is a rest and '-' holds the note before it.
+// The score is generated as you play, a sixteenth note at a time. Every song has a hook (a), an answer to it (b), its own beat,
+// bass line and instruments. How much of it is heard follows the match: soft while you build, the whole band when creeps are
+// about, a theme for each boss, and a pulse on top when few lives are left.
+// Notes are scale degrees in hex: 0 is the key note, 7 the octave. In a tune, '.' is a rest and '-' holds the note before it.
 const Music = (() => {
-  let ac, out, wind, timer, song = 0, step = 0, when = 0, mood = 0, on = false, breeze = false, told = () => { };
-  const MINOR = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11], LYDIAN = [0, 2, 4, 6, 7, 9, 11], PHRYG = [0, 1, 3, 5, 7, 8, 10], HARM = [0, 2, 3, 5, 7, 8, 11], MIXO = [0, 2, 4, 5, 7, 9, 10];
-  // beats: eighths in a bar. chords: one root per bar. lead, pad, bass: instruments. drum: which eighths are struck when creeps are about.
+  let ac, out, mus, echo, lp, noise, wind, timer, song = 0, step = 0, when = 0, on = false, breeze = false, told = () => { };
+  let want = { m: 0, boss: 0, low: 0, crowd: 0 }, now = { m: 0, low: 0, crowd: 0 }, hit = 0; // want: what the match asks for. now: what is being played, taken over on a beat
+  const MINOR = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11], PHRYG = [0, 1, 3, 5, 7, 8, 10], HARM = [0, 2, 3, 5, 7, 8, 11], MIXO = [0, 2, 4, 5, 7, 9, 10];
+  // a, b: four bars each. ca, cb: the chord under each bar. k, s, h: kick, snare and hat. bass: 0 root, 4 fifth, 7 octave.
   const SONGS = [
-    { n: 'First Snow', key: 50, scale: MINOR, bpm: 80, beats: 8, chords: [0, 0, 5, 5, 2, 6, 3, 4], lead: 'pluck', pad: 1, arp: 1, drum: [0, 5], tune: ['7-9876-4', '6-7-4---', '5-7-9-b-', 'a-9-7---', 'b-a-9-6-', '8-6-4---', '5678a-9-', '8-b-----'] },
-    { n: 'Lantern Road', key: 55, scale: MAJOR, bpm: 104, beats: 6, chords: [0, 3, 0, 4, 5, 3, 1, 4, 0, 3, 5, 2, 3, 0, 4, 0], lead: 'pluck', pad: 1, arp: 2, drum: [0, 3], tune: ['4-7-87', '9-8-7-', '7-4-2-', '4-----', '5-7-98', '7-5-3-', '5-4-3-', '4-----', '4-7-87', 'a-9-8-', '9-7-5-', '6---4-', '5-7-9-', '7-4-2-', '6-7-8-', '7-----'] },
-    { n: 'The Long Dark', key: 52, scale: MINOR, bpm: 58, beats: 8, chords: [0, 5, 3, 0, 5, 6, 4, 0], lead: 'bell', pad: 2, arp: 0, drum: [0], tune: ['7-----4-', '........', '5---7---', '4-------', '9-----8-', '6-------', '8-7-6---', '........'] },
-    { n: 'Hammer and Pine', key: 57, scale: DORIAN, bpm: 132, beats: 6, chords: [0, 0, 3, 3, 0, 6, 3, 0], lead: 'fiddle', pad: 0, arp: 2, drum: [0, 2, 3, 5], tune: ['7879b9', '7-4-4-', '5789a8', 'a-8-7-', '7879b9', '8-6-45', '678986', '7---4-'] },
-    { n: 'Aurora', key: 60, scale: LYDIAN, bpm: 72, beats: 8, chords: [0, 1, 5, 4, 0, 1, 3, 4], lead: 'glass', pad: 2, arp: 3, drum: [0, 4], tune: ['9---b---', 'a-----8-', '7---9---', '8-------', 'b---d---', 'c---a---', '9-8-7---', '8-------'] },
-    { n: 'Wolves at the Gate', key: 50, scale: PHRYG, bpm: 116, beats: 8, chords: [0, 0, 1, 0, 5, 3, 1, 0], lead: 'horn', pad: 1, arp: 1, drum: [0, 3, 6], tune: ['7--8--7-', '4---5-4-', '8--9--8-', '7-------', '9--a--9-', '7---5---', '8-7-5-4-', '7-------'] },
-    { n: 'Sleigh Bells', key: 57, scale: MAJOR, bpm: 144, beats: 8, chords: [0, 3, 4, 0, 5, 3, 4, 0], lead: 'marimba', pad: 1, arp: 1, drum: [0, 3, 4, 6], tune: ['7-9-b-97', 'a-c-a-75', '8-b-8-64', '7-9-7---', '9-7-9-c-', 'a-7-a-c-', 'b-8-6-8-', '7-------'] },
-    { n: 'Smoke over the Pass', key: 52, scale: HARM, bpm: 88, beats: 6, chords: [0, 0, 3, 0, 4, 4, 0, 0], lead: 'fiddle', pad: 1, arp: 0, drum: [0, 3, 5], tune: ['7-9-b-', 'b-a987', 'a-c-a-', '9-8-7-', '8-b-8-', '6-8-4-', '7-9-87', '7-----'] },
-    { n: 'Cold Harbor', key: 55, scale: MIXO, bpm: 96, beats: 8, chords: [0, 6, 3, 0, 0, 6, 3, 4], lead: 'flute', pad: 2, arp: 1, drum: [0, 4, 7], tune: ['7--8--9-', 'a-8-6---', 'a--9--7-', '7-------', 'b--a--9-', '8-a-6---', '7-5-3-5-', '4---6-8-'] },
-    { n: 'Midwinter Dance', key: 50, scale: DORIAN, bpm: 152, beats: 6, chords: [0, 6, 0, 4, 0, 6, 4, 0], lead: 'marimba', pad: 0, arp: 2, drum: [0, 2, 3], tune: ['7-97b9', 'a-86-8', '9-b-97', '8-6-4-', 'b-b9b9', 'a-a8a8', '8b8686', '7---7-'] },
-    { n: 'Under the Ice', key: 57, scale: MINOR, bpm: 66, beats: 8, chords: [0, 3, 5, 6, 0, 3, 4, 0], lead: 'flute', pad: 2, arp: 3, drum: [0, 6], tune: ['b-----9-', 'a---c---', '9---7---', '8-------', '7-9-b---', 'a---7---', '8---6---', '7-------'] },
-    { n: 'Drums of the North', key: 48, scale: MINOR, bpm: 126, beats: 8, chords: [0, 0, 6, 6, 5, 5, 6, 0], lead: 'horn', pad: 1, arp: 0, drum: [0, 2, 3, 4, 6, 7], tune: ['7-7-4-7-', '9-9-7---', '8-8-6-8-', 'a---8---', '9-9-7-5-', '7---9---', '8-a-d-a-', 'b---7---'] },
-    { n: 'Stone on Stone', key: 45, scale: PHRYG, bpm: 92, beats: 8, chords: [0, 1, 0, 1, 3, 1, 0, 0], lead: 'horn', pad: 3, arp: 0, drum: [0, 2, 4, 5], boss: 1, tune: ['7---b---', 'a---8---', '7-7-9---', '8-------', 'a---c---', 'a-8-5---', '9-8-7-4-', '7-------'] },
-    { n: 'The Winter King', key: 48, scale: MINOR, bpm: 100, beats: 8, chords: [0, 0, 5, 6, 0, 0, 3, 4], lead: 'horn', pad: 3, arp: 1, drum: [0, 1, 3, 4, 6], boss: 1, tune: ['7---7-9-', '8---4---', '9---9-c-', 'b---8---', '7-9-b-e-', 'd---b---', 'a-9-8-7-', '6---8---'] }];
-  const KING = SONGS.length - 1, BOSS = KING - 1, hz = m => 440 * 2 ** ((m - 69) / 12), pitch = (s, d) => s.key + 12 * Math.floor(d / 7) + s.scale[((d % 7) + 7) % 7];
+    { n: 'Gate Crashers', key: 57, scale: MINOR, bpm: 140, lead: 'pulse', arp: 1, ca: [0, 5, 2, 6], cb: [3, 5, 0, 4], k: 'x..x..x.x..x..x.', s: '....x.......x..x', h: 'x.xxx.xxx.xxx.xx', bass: '0..0..7.0..0..7.',
+      a: ['7..7..9.b..a9-7-', 'c..b..a.9-..7-8-', '9..9..b.d..c-b9-', '8..a..8.6-------'], b: ['a---c-b-a---7---', 'c---b-a-9---a---', 'b-9-7-9-b-9-7-4-', '8---9-8-6-------'] },
+    { n: 'Gold Fever', key: 60, scale: MAJOR, bpm: 122, lead: 'mallet', arp: 2, ca: [0, 5, 3, 4], cb: [3, 4, 2, 5], k: 'x.....x...x..x..', s: '....x..x....x...', h: 'x.x.x.x.x.x.x.xx', bass: '0.0...4.7..7.4..',
+      a: ['7.7.b...9.7.9.b.', 'c...9...7-5-7---', 'a.a.c...e.c.a.7.', 'b...8...6-8-b---'], b: ['e--c--a-c---a---', 'd--b--8-b---8---', 'b--9--b-d---b---', 'c-b-9-7-9-------'] },
+    { n: 'Switchback', key: 62, scale: DORIAN, bpm: 148, lead: 'saw', arp: 1, ca: [0, 6, 3, 0], cb: [2, 3, 4, 0], k: 'x...x...x...x...', s: '....x.......x...', h: '..x...x...x...x.', bass: '..00..00..00..07',
+      a: ['7-9b.b9b.7-9-b--', '8-ad.dad.6-8-a--', 'a-ce.eca.7-a-c--', 'b-9-7-4-7-------'], b: ['9...b.9.d...b.9.', 'a...c.a.e...c.a.', 'b...d.b.f...d.b.', 'e-d-b-9-7-------'] },
+    { n: 'Overclock', key: 64, scale: MINOR, bpm: 158, lead: 'chip', arp: 3, ca: [0, 0, 5, 6], cb: [3, 6, 2, 5], k: 'x.....x.x.....x.', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx', bass: '0070007000700074',
+      a: ['7b9b7b9b7b9bcb9b', '7b9b7b9bdcb9b9-.', '7c9c7c9c7c9cecb9', '8a6a8a6ada8a9-8-'], b: ['a-----c---b---a-', '8-----a---9---8-', 'b-----d---c---b-', 'c---b---9---8---'] },
+    { n: 'Night Shift', key: 54, scale: MINOR, bpm: 98, lead: 'glide', arp: 2, ca: [0, 3, 0, 4], cb: [5, 6, 2, 3], k: 'x......x..x.....', s: '....x.......x..x', h: 'x.xxx.x.x.xxx.x.', bass: '0..0..0...7.4.0.',
+      a: ['....7-9-b---9-7-', 'a---....c-b-a---', '....9-b-d---b-9-', '8---6---4-------'], b: ['c---9---e---c---', 'd---a---8---a---', 'b---d-b-9---b---', 'a-------c---a---'] },
+    { n: 'Loose Cannons', key: 55, scale: MIXO, bpm: 134, lead: 'saw', arp: 1, ca: [0, 6, 3, 0], cb: [3, 3, 0, 4], k: 'x..x....x.xx....', s: '....x.......x...', h: 'x..xx..xx..xx..x', bass: '0..07..00..07.4.',
+      a: ['7-.7b-.79-.97---', '8-.8a-.8d-.a8---', 'a-.ac-.ae-.ca---', 'b-9-8-7-4-6-7---'], b: ['c--c--a-7---a-c-', 'e--e--c-a---c-e-', 'd--b--9-7---9-b-', '8-b-d-f---------'] },
+    { n: 'Long Odds', key: 53, scale: HARM, bpm: 118, lead: 'pulse', arp: 2, ca: [0, 4, 4, 0], cb: [3, 0, 4, 0], k: 'x.....x.x.......', s: '......x.....x.x.', h: 'x.x.x.x.x.x.x.x.', bass: '0.....4.7...4...',
+      a: ['7--9b---b-a-9-7-', '8--6b---8-9-8-6-', '8--bd---d-b-8-6-', '7--9b-9-7-------'], b: ['a-c-e---c-a-c---', '9-b-e---b-9-b---', '8-b-d---b-8-6---', '7-4-7-9-7-------'] },
+    { n: 'All Hands', key: 58, scale: MAJOR, bpm: 144, lead: 'chip', arp: 3, ca: [0, 4, 5, 3], cb: [3, 4, 0, 5], k: 'x...x...x...x.x.', s: '....x.......x...', h: '..x...x...x...xx', bass: '0.7.0.7.0.7.0.74',
+      a: ['b---9-b-e---d-b-', 'd---b-d-f---d---', 'c---9-c-e---c-9-', 'a-c-e-c-a-------'], b: ['a-a-c-a-e-c-a-c-', 'b-b-d-b-f-d-b-d-', 'e---d---b---9---', 'c---b---9-------'] },
+    // one theme for each boss, in the order of WHO below
+    { n: 'Rockfall', boss: 1, key: 57, scale: PHRYG, bpm: 108, lead: 'saw', arp: 1, ca: [0, 1, 0, 1], cb: [3, 1, 3, 0], k: 'x..x......x.x...', s: '........x......x', h: 'x...x...x...x...', bass: '0..00...0..00.7.',
+      a: ['7---7-8-7---4---', '8---8-a-8---5---', '7-7-9-7-b-9-7-4-', 'c---a---8-------'], b: ['a---c---a-9-8-7-', '8---a---c---8---', 'e---c---a---c---', 'b---9---7-------'] },
+    { n: 'Rattlebones', boss: 1, key: 59, scale: MINOR, bpm: 156, lead: 'mallet', arp: 3, ca: [0, 0, 3, 4], cb: [5, 6, 0, 0], k: 'x.x...x.x.x...x.', s: '....x..x.x..x...', h: 'xxxxxxxxxxxxxxxx', bass: '0.0.7.0.0.0.7.4.',
+      a: ['7.7.b.7.7.a.9.7.', '7.7.b.7.d.c.b.9.', 'a.a.e.a.a.c.a.7.', 'b.b.d.b.8.b.d.f.'], b: ['c-----9-c-----e-', 'd-----a-d-----f-', 'e---d---b---9---', 'b-9-7-9-7-------'] },
+    { n: 'Back on Its Feet', boss: 1, key: 61, scale: DORIAN, bpm: 128, lead: 'pulse', arp: 1, ca: [0, 2, 3, 4], cb: [0, 6, 0, 3], k: 'x...x...x...x...', s: '....x.......x.xx', h: '..xx..xx..xx..xx', bass: '0.000.000.000.70',
+      a: ['7-9-7-b-7-9-b---', '9-b-9-d-9-b-d---', 'a-c-a-e-a-c-e---', 'b-d-b-f-d-b-8---'], b: ['e---e-d-b-----9-', 'd---d-c-a-----8-', 'b---b-9-7-----9-', 'a---c---a-------'] },
+    { n: 'Crown Breaker', boss: 1, key: 60, scale: HARM, bpm: 150, lead: 'saw', arp: 3, ca: [0, 5, 3, 4], cb: [3, 0, 5, 4], k: 'x..x..x.x..x..x.', s: '....x.......x..x', h: 'x.xxx.xxx.xxx.xx', bass: '0.070.070.070.74',
+      a: ['b---9-7-b---e---', 'c---9-7-c---e---', 'a---7-a-c-b-a---', 'b---8-6-b---d---'], b: ['e-c-a-c-e---c---', 'e-b-9-b-e---b---', 'c-9-7-9-c-e-c-9-', 'd---b---8---6---'] }];
+  const FIRST = SONGS.findIndex(s => s.boss), WHO = { 8: FIRST, 10: FIRST + 1, 11: FIRST + 2, 9: FIRST + 3 }; // golem, colossus, troll, king
+  // How a song runs, four bars at a time: i without the tune, a hook, b answer, c a break, 2 the hook with a second voice.
+  const FORM = 'iaba2cb2', BFORM = 'a2b2cab2';
+  const hz = m => 440 * 2 ** ((m - 69) / 12), pitch = (s, d) => s.key + 12 * Math.floor(d / 7) + s.scale[((d % 7) + 7) % 7];
+  let narrow;
 
-  function tone(f, t, d, v, type = 'triangle', a = .01, bend = 0) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
-    if (bend) { const l = ac.createOscillator(), k = ac.createGain(); l.frequency.value = 5.2; k.gain.value = f * bend; l.connect(k).connect(o.frequency); l.start(t + .15); l.stop(t + d + .05); }
-    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .05);
+  function tone(f, t, d, v, type = 'triangle', a = .006, o_ = {}) {
+    const o = ac.createOscillator(), g = ac.createGain(); if (type === 'narrow') o.setPeriodicWave(narrow); else o.type = type; o.frequency.setValueAtTime(o_.from || f, t); if (o_.from) o.frequency.exponentialRampToValueAtTime(f, t + .07); if (o_.off) o.detune.value = o_.off;
+    if (o_.shake && d > .25) { const l = ac.createOscillator(), k = ac.createGain(); l.frequency.value = 5.6; k.gain.setValueAtTime(0, t); k.gain.linearRampToValueAtTime(f * o_.shake, t + .3); l.connect(k).connect(o.frequency); l.start(t); l.stop(t + d + .05); }
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); if (o_.hold) g.gain.setValueAtTime(v * .8, t + Math.max(a, d * .75)); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(o_.to || mus); if (o_.wet) g.connect(echo); o.start(t); o.stop(t + d + .05);
   }
   const VOICE = {
-    pluck: (f, t, d) => { tone(f, t, Math.max(.7, d * 1.3), .06); tone(f * 2, t, .4, .014, 'sine'); },
-    bell: (f, t, d) => { tone(f, t, d + 1.8, .05, 'sine'); tone(f * 2.76, t, 1.1, .012, 'sine'); tone(f * 5.4, t, .35, .004, 'sine'); },
-    glass: (f, t, d) => { tone(f, t, d + 1.2, .038, 'sine', .06); tone(f * 2, t + .03, d + .8, .014, 'triangle', .05); },
-    fiddle: (f, t, d) => { tone(f, t, Math.max(.22, d), .022, 'sawtooth', .04, .006); tone(f, t, Math.max(.22, d), .03, 'triangle', .03, .006); },
-    marimba: (f, t, d) => { tone(f, t, .5, .075, 'sine', .004); tone(f * 4, t, .12, .02, 'sine', .003); tone(f / 2, t, .3, .02, 'triangle', .004); },
-    flute: (f, t, d) => { tone(f, t, d + .15, .05, 'sine', .07, .004); tone(f * 2, t, d, .009, 'triangle', .09, .004); },
-    horn: (f, t, d) => { tone(f / 2, t, d + .25, .034, 'sawtooth', .07, .003); tone(f, t, d + .2, .034, 'triangle', .06, .003); }
+    pulse: (f, t, d, v) => { tone(f, t, d + .06, .05 * v, 'narrow', .005, { hold: 1, shake: .006, wet: 1 }); tone(f, t, d + .06, .018 * v, 'narrow', .005, { hold: 1, off: 9 }); },
+    chip: (f, t, d, v) => { tone(f, t, d + .03, .036 * v, 'square', .003, { hold: 1, shake: .007, wet: 1 }); tone(f * 2, t, .06, .014 * v, 'square', .002); },
+    saw: (f, t, d, v) => { tone(f, t, d + .08, .034 * v, 'sawtooth', .008, { hold: 1, off: -7, wet: 1, shake: .005 }); tone(f, t, d + .08, .034 * v, 'sawtooth', .008, { hold: 1, off: 7 }); },
+    mallet: (f, t, d, v) => { tone(f, t, .42, .09 * v, 'sine', .003, { wet: 1 }); tone(f * 4, t, .09, .03 * v, 'sine', .002); tone(f, t, .2, .03 * v, 'square', .003); },
+    glide: (f, t, d, v, from) => { tone(f, t, d + .12, .055 * v, 'triangle', .02, { hold: 1, shake: .008, wet: 1, from }); tone(f, t, d + .1, .015 * v, 'narrow', .02, { hold: 1, from }); },
+    soft: (f, t, d, v) => { tone(f, t, d + .5, .07 * v, 'triangle', .008, { wet: 1 }); tone(f * 2, t, .25, .014 * v, 'sine', .004); }
   };
-  function drum(t, v, f = 95) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(38, t + .18); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .32); o.connect(g).connect(out); o.start(t); o.stop(t + .4); }
+  const boom = (t, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(165, t); o.frequency.exponentialRampToValueAtTime(44, t + .11); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.connect(g).connect(out); o.start(t); o.stop(t + .3); };
+  function hiss(t, d, v, type, f, q = .7) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d + .02); }
+  const snare = (t, v) => { hiss(t, .17, v * .8, 'bandpass', 2100); tone(190, t, .11, v * .6, 'triangle', .002, { to: out }); }, hat = (t, v, open) => hiss(t, open ? .2 : .045, v, 'highpass', 8200), crash = t => { hiss(t, 1.3, .13, 'highpass', 5200); boom(t, .4); }, tom = (t, f, v) => tone(f, t, .22, v, 'sine', .002, { to: out, from: f * 1.7 });
 
+  let lastF = 0;
   function play(i, t) {
-    const s = SONGS[song], e = 30 / s.bpm, n = s.tune.length, bar = Math.floor(i / s.beats) % n, pass = Math.floor(i / s.beats / n), b = i % s.beats, root = s.chords[bar], chord = [root, root + 2, root + 4], len = e * s.beats;
-    if (b === 0) {
-      if (s.pad) for (const d of chord) { tone(hz(pitch(s, d)), t, len * 1.08, .03, 'triangle', len * .3); if (s.pad > 1) tone(hz(pitch(s, d)) * 1.004, t, len * 1.08, s.pad > 2 ? .016 : .009, 'sawtooth', len * .35); }
-      tone(hz(pitch(s, root) - 12), t, len * .95, .1, 'sine', .05);
+    const s = SONGS[song], e = 15 / tempo(s), form = s.boss ? BFORM : FORM, b = i % 16, bar = Math.floor(i / 16), sec = form[Math.floor(bar / 4) % form.length], q = bar % 4;
+    if (b % 4 === 0) { // the band takes over what the match asks for on the next beat, with a crash when a fight begins
+      const m = Math.min(want.m, 2), up = m > now.m || hit; hit = 0; now = { m, low: want.low, crowd: want.crowd }; lp.frequency.setTargetAtTime(m ? 7500 : 2100, t, up ? .08 : .5); if (up) crash(t);
     }
-    // The accompaniment joins on the second time round, or as soon as there is a fight.
-    if (s.arp && (pass % 2 || mood)) { const order = [[0, 1, 2, 1], [0, 2, 1], [0, 1, 2, 3, 2, 1]][s.arp - 1], d = order[b % order.length]; tone(hz(pitch(s, d === 3 ? root + 7 : chord[d]) + 12), t, .45, .016, s.arp === 3 ? 'sine' : 'triangle'); }
-    // The tune rests on the third time round, and comes back an octave up on the fourth.
-    const ch = s.tune[bar][b]; if (ch !== '.' && ch !== '-' && pass % 4 !== 2) { let h = 1; while (s.tune[bar][b + h] === '-') h++; const d = parseInt(ch, 16); VOICE[s.lead](hz(pitch(s, d) + (pass % 4 === 3 && s.key < 56 ? 12 : 0)), t, h * e); }
-    if (mood && s.drum.includes(b)) drum(t, b ? .15 : .27, b ? 120 : 92);
+    const calm = !now.m, big = now.m > 1 || now.crowd, chords = sec === 'b' ? s.cb : s.ca, tune = sec === 'b' ? s.b : s.a, root = chords[q], chord = [root, root + 2, root + 4], fill = q === 3 && b >= 12;
+    // beat
+    if (!calm) {
+      const rest = sec === 'c' && !big; if (s.k[b] === 'x' && !fill || b === 0) boom(t, rest ? .2 : .34);
+      if (fill) { tom(t, [220, 180, 145, 110][b - 12], .24); snare(t, .06 + (b - 12) * .03); } else if (s.s[b] === 'x' && !rest) snare(t, b % 4 ? .14 : .3);
+      if (s.h[b] === 'x' || big) hat(t, (s.h[b] === 'x' ? .1 : .045) * (b % 4 === 2 ? 1.25 : 1), b === 14 && q % 2);
+    } else { if (b === 0 || b === 10) boom(t, .09); if (b % 8 === 4) hat(t, .03); if (b % 4 === 2) hat(t, .014); }
+    // bass
+    if (calm) { if (b === 0 || b === 10) tone(hz(pitch(s, root) - 24), t, e * (b ? 5 : 9), .055, 'triangle', .01, { hold: 1 }); }
+    else if (s.bass[b] !== '.') { const f = hz(pitch(s, root + +s.bass[b]) - (s.key > 58 ? 36 : 24)); tone(f, t, e * 1.5, .06, 'sawtooth', .004); tone(f, t, e * 1.7, .065, 'triangle', .004); }
+    // chords: long while you build, short stabs off the beat in a fight
+    if (calm ? b === 0 : b === 6 || b === 14 && big) for (const d of chord) tone(hz(pitch(s, d) - (s.key > 58 ? 12 : 0)), t, calm ? e * 15.5 : e * 1.6, calm ? .016 : .034, calm ? 'triangle' : 'sawtooth', calm ? .25 : .005, calm ? {} : { off: d * 3 });
+    // arpeggio
+    const roll = [[0, 1, 2, 3], [0, 2, 1, 2], [0, 1, 2, 3, 2, 1, 2, 3]][s.arp - 1]; if (calm ? b % 2 === 0 && sec !== 'a' : sec !== 'i' || b % 2 === 0) { const d = roll[(calm ? b / 2 : b) % roll.length]; tone(hz(pitch(s, d === 3 ? root + 7 : chord[d]) + (s.key > 58 ? 0 : 12)), t, calm ? .3 : .11, calm ? .014 : .024, calm ? 'triangle' : 'narrow', .003, { wet: calm }); }
+    // tune
+    const ch = tune[q][b]; if (ch !== '.' && ch !== '-' && sec !== 'i' && !(sec === 'c' && calm)) {
+      let h = 1; while (tune[q][b + h] === '-') h++; const d = parseInt(ch, 16), f = hz(pitch(s, d)), v = sec === 'c' ? 1.1 : 1.8;
+      VOICE[calm ? 'soft' : s.lead](f, t, h * e, calm ? .62 : v, lastF || f); if (!calm && (sec === '2' || big && sec === 'b')) VOICE[s.lead](hz(pitch(s, d - 2)), t, h * e, .9, lastF || f); if (!calm && now.m > 1 && sec === '2') tone(f * 2, t, h * e, .02, 'square', .004); lastF = f;
+    }
+    // few lives left: a pulse that will not let go
+    if (now.low && !calm) { if (b % 2 === 0) tone(hz(pitch(s, 7) + 12 + (b % 8 === 6 ? 1 : 0)), t, .07, .03, 'square', .002); if (b === 0 || b === 3) tom(t, 58, .3); }
   }
-  const length = s => s.beats * s.tune.length * (s.tune.length > 8 ? 3 : 4);
-  function change(k) { song = k; step = 0; since = ac ? ac.currentTime : 0; when = Math.max(when, ac ? ac.currentTime + .5 : 0); told(SONGS[k].n); }
+  const tempo = s => s.bpm * (now.low && now.m ? 1.06 : 1), length = s => 16 * 4 * 8 * (s.bpm > 125 ? 2 : 1);
+  function change(k) { song = k; step = 0; since = ac ? ac.currentTime : 0; if (SONGS[k].boss) hit = 1; when = Math.max(when, ac ? ac.currentTime + .1 : 0); told(SONGS[k].n); }
   // The songs come in a different order every time, and none comes back before all the others have played.
-  let deck = [], since = 0; const draw = () => { if (!deck.length) { deck = SONGS.map((_, i) => i).filter(i => i < BOSS && i !== song); for (let i = deck.length; i--;) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } } return deck.pop(); };
+  let deck = [], since = 0; const draw = () => { if (!deck.length) { deck = SONGS.map((_, i) => i).filter(i => i < FIRST && i !== song); for (let i = deck.length; i--;) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } } return deck.pop(); };
   function next(gap) { if (gap && (!ac || !on || SONGS[song].boss || ac.currentTime - since < gap)) return; change(draw()); } // gap: seconds the song must have had
-  function tick() {
-    if (when < ac.currentTime) when = ac.currentTime + .08;
-    if (mood > 1 && song !== (mood === 3 ? KING : BOSS)) change(mood === 3 ? KING : BOSS); else if (mood < 2 && SONGS[song].boss && step % SONGS[song].beats === 0) change(draw());
-    else if (mood < 2 && step >= length(SONGS[song])) change(draw());
-    while (when < ac.currentTime + .35) { play(step++, when); when += 30 / SONGS[song].bpm; }
+  function pick() {
+    const at = want.m > 1 ? WHO[want.boss] ?? FIRST : -1; if (at >= 0) { if (song !== at) change(at); }
+    else if (SONGS[song].boss && step % 16 === 0 || step >= length(SONGS[song])) change(draw());
+  }
+  function tick() { if (when < ac.currentTime) when = ac.currentTime + .08; pick(); while (when < ac.currentTime + .35) { play(step++, when); when += 15 / tempo(SONGS[song]); } }
+  function wire(c) {
+    ac = c; out = ac.createGain(); mus = ac.createGain(); echo = ac.createGain(); lp = ac.createBiquadFilter(); const glue = ac.createDynamicsCompressor(), dl = ac.createDelay(1), fb = ac.createGain(), back = ac.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 2100; glue.threshold.value = -16; glue.ratio.value = 4; glue.attack.value = .004; glue.release.value = .16; dl.delayTime.value = .32; fb.gain.value = .3; back.gain.value = .35;
+    mus.connect(lp).connect(out); echo.connect(dl); dl.connect(fb).connect(dl); dl.connect(back).connect(lp); out.connect(glue).connect(ac.destination);
+    narrow = ac.createPeriodicWave(new Float32Array(24), Float32Array.from({ length: 24 }, (_, n) => n ? 2 / (n * Math.PI) * Math.sin(n * Math.PI * .25) : 0)); // a quarter pulse, the lead of many an old console
+    noise = ac.createBuffer(1, ac.sampleRate * 2.5, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   function start() {
-    if (ac) return; ac = new AudioContext(); out = ac.createGain(); out.gain.value = 0;
-    const lp = ac.createBiquadFilter(), echo = ac.createDelay(1), fb = ac.createGain(); lp.type = 'lowpass'; lp.frequency.value = 2800; echo.delayTime.value = .42; fb.gain.value = .32; out.connect(lp).connect(ac.destination); lp.connect(echo).connect(fb).connect(echo); fb.connect(ac.destination);
+    if (ac) return; wire(new AudioContext()); out.gain.value = 0;
     // Wind: filtered noise that swells and falls.
     const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let v = 0; for (let i = 0; i < len; i++) { v = v * .97 + (Math.random() * 2 - 1) * .03; d[i] = v * 6 * Math.min(1, i / 4000, (len - i) / 4000); }
     const src = ac.createBufferSource(), band = ac.createBiquadFilter(), lfo = ac.createOscillator(), amt = ac.createGain(); src.buffer = buf; src.loop = true; band.type = 'bandpass'; band.frequency.value = 420; band.Q.value = .8; lfo.frequency.value = .09; amt.gain.value = 210; lfo.connect(amt).connect(band.frequency); wind = ac.createGain(); wind.gain.value = 0; src.connect(band).connect(wind).connect(ac.destination); src.start(); lfo.start();
   }
+  const ask = (m, o = {}) => { want = { m: Math.min(m, 2), boss: o.boss || 0, low: o.low ? 1 : 0, crowd: o.crowd ? 1 : 0 }; };
   return {
     // Browsers only allow sound after a click, so call this from one.
     set(v) {
@@ -74,7 +115,11 @@ const Music = (() => {
     },
     // How hard the wind blows, 0 to 1.
     wind(v) { try { if (v) { start(); ac.resume(); } if (wind) wind.gain.setTargetAtTime(v * .16, ac.currentTime, 1.5); breeze = v > 0; } catch { } },
-    next, mood(m) { mood = m; }, first(k) { song = k % BOSS; step = 0; }, onsong(f) { told = f; }, songs: SONGS.map(s => s.n),
-    get state() { return { on, step, song: SONGS[song].n, breeze, ctx: ac && ac.state }; }
+    next, first(k) { song = k % FIRST; step = 0; }, onsong(f) { told = f; }, songs: SONGS.map(s => s.n), all: SONGS,
+    // m: 0 building, 1 creeps about, 2 a boss. boss: which creep it is. low: few lives left. crowd: a great many creeps.
+    mood: ask,
+    // For checks: a song into a buffer. plan: [second, mood, options] in order.
+    async render(k, secs, plan) { const c = new OfflineAudioContext(1, secs * 32000, 32000); wire(c); out.gain.value = .8; song = k; now = { m: 0 }; hit = 0; let t = .05, i = +(plan[0][3] || 0); while (t < secs - .5) { for (const p of plan) if (p[0] <= t) ask(p[1], p[2]); play(i++, t); t += 15 / tempo(SONGS[song]); } return c.startRendering(); },
+    get state() { return { on, step, song: SONGS[song].n, breeze, mood: now, ctx: ac && ac.state }; }
   };
 })();

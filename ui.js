@@ -9,7 +9,7 @@ ui: {
   const BUILD = +document.documentElement.dataset.build, MADE = 49; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'New in the lobby: everybody votes on the map, and friends press Ready before the match can start. Fliers are announced two levels ahead. Hover an enemy for a card, click it for more.';
+  const NEWS = 'In the lobby everybody votes on the map, and friends press Ready before the match can start. New music: hooks and drums that follow the match, and a theme for each boss.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -546,7 +546,7 @@ function welcome() {
     const v = view >= 0 && Sim.owner(S, view) !== seat ? view : -1, sale = v >= 0 && Sim.buyable(S, seat, v), tk = playing ? 'v' + v + sale : 'demo';
     if ($('tag').dataset.k !== tk) { $('tag').dataset.k = tk; $('tag').hidden = playing && v < 0; $('tag').innerHTML = !playing ? 'Computer team' : v < 0 ? '' : `${nm(v)}, ${FACTIONS[S.P[v].fac].name} ${Sim.common(S, v) ? '' : '<button id="give">Give 50 gold</button>'}${sale ? '<button id="buy"></button>' : ''}`; if ($('buy')) $('buy').onclick = () => { const e = act({ a: 'buy', to: v }); toast(e || `${SLOTS[v].n}’s area, towers and income are yours`, e ? 1 : 0); routeKey = ''; hud(); }; const giveIt = () => { const n = Math.min(50, Math.floor(me().gold)), e = act({ a: 'give', to: v }); toast(e || `Gave ${nm(v)} ${n} gold`, e ? 1 : 0); hud(); }; if ($('give')) $('give').onclick = giveIt; { const gm = $('giveM'), on = playing && v >= 0 && !Sim.common(S, v) && !S.over; gm.hidden = !on; if (on) { gm.textContent = `Give ${nm(v)} 50 gold`; gm.onclick = giveIt; } } }
     if ($('buy') && sale) { const n = Sim.price(S, v); $('buy').textContent = n ? `Take over for ${money(n)} gold` : 'Take over, free'; $('buy').disabled = p.gold < n; }
-    opening(); townPanel(); offer(); if (fac_ !== p.fac) { fac_ = p.fac; panels(); } info(); foeCard(); coach(); Music.mood(!playing || !S.creeps.length ? 0 : S.creeps.some(k => k.k === 9) ? 3 : S.creeps.some(k => CREEPS[k.k].boss) ? 2 : 1);
+    opening(); townPanel(); offer(); if (fac_ !== p.fac) { fac_ = p.fac; panels(); } info(); foeCard(); coach(); { const n = playing && !S.over ? S.creeps.length : 0, big = n ? S.creeps.reduce((a, k) => CREEPS[k.k].boss && (!a || k.mx > a.mx) ? k : a, null) : null; Music.mood(!n ? 0 : big ? 2 : 1, { boss: big && big.k, low: S.lives <= Math.max(3, Math.round(DIFF[S.diff].lives * .25)), crowd: n > 90 }); } // soft while building, a theme for each boss, a pulse when a quarter of the lives is left
   }
   // ---- tower details: a tip that follows the pointer, and a small card beside the tower you clicked ----
   const towerAt = h => { const id = S.grid[h[1] * W + h[0]]; return id > 0 ? id : 0; };
