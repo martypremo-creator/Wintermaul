@@ -366,3 +366,5 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #maps em{display:block;font-style:normal;font-size:14px;line-height:1.2;color:#ffd86b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#menu.one #maps em{grid-column:2}#menu.one #maps canvas{grid-row:1/4}#menu.one #maps button{min-width:0}.ro.poll #maps button{pointer-events:auto;opacity:1}
 #bStart.rdy{background:#2f8a43;color:#fff;border-color:#57c06d}#bStart:disabled{opacity:.6}
 @media(min-width:1101px) and (max-width:1640px){#menu.one.talk #diffs button{padding-left:3px;padding-right:3px;font-size:15px}}
+#airSoon.side{left:calc(100% + 11px);top:50%;transform:translateY(-50%)}
+#airSoon s{text-decoration:none}#airSoon.brief s{display:none}
