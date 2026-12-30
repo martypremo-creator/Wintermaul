@@ -12,14 +12,20 @@ const Net = (() => {
   const clean = v => String(v ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 14);
   let told = {}, seen = [], busy = false; const mk = v => Array.isArray(v) && int(v[0], 21) && int(v[1], 11) ? [v[0], v[1]] : null; // a rank badge: rank and prestige, for show
   let toldMk = {}; const marks = () => { if (role !== 'host') return toldMk; const m = {}; for (const c of conns) if (c.seat >= 0 && c.mk) m[c.seat] = c.mk; return m; };
-  const card = c => ({ m: c.mk || null, n: c.name || '', f: c.look ? c.look.f : -1, s: c.seat >= 0 ? c.seat : c.look ? c.look.s : -1, r: c.seat >= 0 ? 1 : 0, old: c.old ? 1 : 0 }); // name, builder, seat, and whether they pressed Ready
+  const card = c => ({ m: c.mk || null, n: c.name || '', f: c.look ? c.look.f : -1, s: c.seat >= 0 ? c.seat : c.look ? c.look.s : -1, r: c.seat >= 0 ? 1 : 0, k: c.rdy ? 1 : 0, old: c.old ? 1 : 0 }); // name, builder, seat, and whether they pressed Ready
   const looks = () => role === 'host' ? conns.map(card) : role === 'guest' && link ? seen : []; // which builder everybody else has picked in the menu
   let shown = ''; function pick() { const k = [clean(ui.name()), ui.fac(), ui.seat(), role === 'host' ? ui.diff() + ui.share() + ui.levels() + JSON.stringify(ui.rules()) : ''].join('/'); if (k === shown) return; if (role === 'host') { shown = k; lobby(); } else if (link && link.open) { shown = k; put(link, { t: 'look', v: Sim.V, slot: ui.seat(), fac: ui.fac(), name: clean(ui.name()), mk: ui.mark() }); } }
   const names = () => { if (role !== 'host') return told; const n = {}; for (const c of conns) if (c.seat >= 0 && c.name) n[c.seat] = c.name; return n; };
   const why = e => ({ 'peer-unavailable': 'That game is not open any more. Ask your friend for a new link.', 'browser-incompatible': 'This browser cannot connect to other players.', network: 'Lost the matchmaking server. Check your connection.' })[e.type] || 'Could not connect (' + e.type + ').';
 
+  // The vote on the map, before a match. Everybody who is here has one vote; most votes is played, and a tie goes to the host's pick.
+  let myv = '', polled = null; const mapKey = k => typeof k === 'string' && Object.hasOwn(Sim.MAPS, k) && !Sim.MAPS[k].base && !Sim.MAPS[k].of ? k : '';
+  function votes() { if (role === 'guest') return polled; const v = {}; if (myv) v[myv] = [clean(ui.name()) || 'Host']; for (const c of conns) if (c.mv && !c.old) (v[c.mv] ||= []).push(c.name || 'Your friend'); return v; }
+  function won(at) { const v = votes(), top = Math.max(0, ...Object.values(v).map(l => l.length)), best = Object.keys(v).filter(k => v[k].length === top); return best.includes(myv) ? myv : best.includes(at) ? at : best[0] || ''; }
+  function vote(k) { if (!mapKey(k)) return; if (role === 'guest') { if (link) put(link, { t: 'map', k }); } else { myv = k; if (role === 'host' && conns.length) ui.voted(''); } }
+
   // ---- host ----
-  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, b: ui.build, names: { ...names(), [ui.seat()]: clean(ui.name()) }, marks: { ...marks(), [ui.seat()]: ui.mark() }, map: ui.map(), diff: ui.diff(), share: ui.share(), rules: ui.rules(), levels: ui.levels(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, { ...m, looks: [{ m: ui.mark(), n: clean(ui.name()), f: ui.fac(), s: ui.seat(), r: 1 }, ...conns.filter(d => d !== c).map(card)] })); ui.changed(); }
+  function lobby() { const S = ui.state(), m = { t: 'lobby', v: Sim.V, b: ui.build, names: { ...names(), [ui.seat()]: clean(ui.name()) }, marks: { ...marks(), [ui.seat()]: ui.mark() }, map: ui.map(), votes: votes(), diff: ui.diff(), share: ui.share(), rules: ui.rules(), levels: ui.levels(), host: ui.seat(), taken: conns.filter(c => c.seat >= 0).map(c => c.seat), on: ui.playing(), lv: ui.playing() ? S.level : 0, fac: ui.playing() ? S.P.map(p => p.fac) : null }; conns.forEach(c => put(c, { ...m, rdy: !!c.rdy, looks: [{ m: ui.mark(), n: clean(ui.name()), f: ui.fac(), s: ui.seat(), r: 1, k: 2 }, ...conns.filter(d => d !== c).map(card)] })); ui.changed(); }
   function full(c) { const S = ui.state(); put(c, { t: 'full', s: Sim.save(S), seat: c.seat, p: ui.paused(), sp: ui.speed() }); c.in = true; }
   function free(want, c) { const S = ui.playing() && ui.state(), used = new Set([ui.seat(), ...(S ? S.P.filter(p => p.lord != null).map(p => p.id) : []), ...conns.filter(d => d !== c && d.seat >= 0).map(d => d.seat)]); if (Sim.MAPS[ui.map()].prefer.includes(want) && !used.has(want)) return want; return Sim.MAPS[ui.map()].prefer.find(i => !used.has(i)) ?? -1; }
   // The host took a place or changed the map: whoever is in the way moves, into the host's old place if that is free.
@@ -52,10 +58,12 @@ const Net = (() => {
         else if (m.t === 'look' && int(m.fac, Sim.FACTIONS.length)) { c.look = { n: clean(m.name), f: m.fac, s: int(m.slot, 9) ? m.slot : -1 }; c.name = c.look.n; c.mk = mk(m.mk); if (!ui.playing()) { c.fac = m.fac; const was = c.seat; c.seat = free(int(m.slot, 9) ? m.slot : -1, c); if (was < 0 && c.seat >= 0) ui.say((c.name || 'Your friend') + ' is in as ' + Sim.SLOTS[c.seat].n, 0); } lobby(); } // what a friend is looking at in the menu
         else if (m.t === 'order' && c.in && c.seat >= 0 && ui.playing() && m.c && ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'town', 'clean'].includes(m.c.a)) ui.act(c.seat, m.c);
         else if (m.t === 'chat' && typeof m.x === 'string' && m.x.trim()) { const now = Date.now(); c.said = (c.said || []).filter(t => now - t < 5000); if (c.said.length < 8) { c.said.push(now); tell(c.seat, m.x.trim().slice(0, 200), c.name || ''); } }
+        else if (m.t === 'rdy' && !c.old && !ui.playing()) { const on = m.on === true; if (on && !c.rdy) ui.say((c.name || 'Your friend') + ' is ready', 0); c.rdy = on; lobby(); }
+        else if (m.t === 'map' && !c.old && mapKey(m.k) && !ui.playing()) { if (c.mv !== m.k) { c.mv = m.k; ui.voted(c.name || 'Your friend'); } }
         else if (m.t === 'ping' && c.in && c.seat >= 0 && Number.isFinite(m.x) && Number.isFinite(m.y)) { const now = Date.now(); c.pung = (c.pung || []).filter(t => now - t < 4000); if (c.pung.length < 6) { c.pung.push(now); point(c.seat, m.x, m.y); } }
         else if (m.t === 'ui' && c.in) { if (typeof m.p === 'boolean') ui.pause(m.p, c.seat); if ([1, 2, 3].includes(m.sp)) ui.want(c.seat, m.sp); }
       });
-      const gone = () => { if (!conns.includes(c)) return; conns.splice(conns.indexOf(c), 1); if (c.seat >= 0 && c.in && ui.playing()) { ui.act(c.seat, { a: 'leave' }); ui.say(Sim.SLOTS[c.seat].n + ' left. Click ' + Sim.SLOTS[c.seat].n + ' in the meter to take over for free, or the computer starts building there in a moment.'); } lobby(); };
+      const gone = () => { if (!conns.includes(c)) return; conns.splice(conns.indexOf(c), 1); if (c.seat >= 0 && c.in && ui.playing()) { ui.act(c.seat, { a: 'leave' }); ui.say(Sim.SLOTS[c.seat].n + ' left. Click ' + Sim.SLOTS[c.seat].n + ' in the meter to take over for free, or the computer starts building there in a moment.'); } if (c.mv && !ui.playing()) ui.voted(''); lobby(); };
       c.gone = gone; c.on('close', gone); c.on('error', gone);
     });
     ui.changed();
@@ -75,8 +83,10 @@ const Net = (() => {
     if (S.n - lastFull >= FULL || S.n < lastFull) { lastFull = S.n; all({ t: 'full', s: Sim.save(S), p: ui.paused(), sp: ui.speed() }); }
   }
   // Seats of friends who are ready when the host starts a new match.
-  const guests = () => conns.filter(c => c.seat >= 0).map(c => { c.seat = free(c.seat, c); return { slot: c.seat, fac: c.fac }; }).filter(m => m.slot >= 0);
-  function started() { if (role !== 'host') return; log = []; lastFull = 0; conns.forEach(c => { c.in = false; if (c.seat >= 0) full(c); }); lobby(); }
+  // Everybody else who holds a place has to say so before a match starts. The host can go without them: they lose the place and may still join later.
+  const unready = () => conns.filter(c => !c.old && c.seat >= 0 && !c.rdy).map(c => c.name || 'Your friend');
+  const guests = () => conns.filter(c => { if (!c.rdy) c.seat = -1; return c.seat >= 0; }).map(c => { c.seat = free(c.seat, c); return { slot: c.seat, fac: c.fac }; }).filter(m => m.slot >= 0);
+  function started() { if (role !== 'host') return; log = []; lastFull = 0; myv = ''; conns.forEach(c => { c.in = false; c.mv = ''; c.rdy = false; if (c.seat >= 0) full(c); }); lobby(); }
 
   // ---- guest ----
   function join(id, tries = 0) {
@@ -86,7 +96,7 @@ const Net = (() => {
     peer.on('open', () => { link = peer.connect(PREFIX + id, { reliable: true }); link.on('open', () => { clearTimeout(wait); link.seen = Date.now(); shown = ''; pick(); ui.changed(); });
       link.on('data', raw => {
         link.seen = Date.now(); const m = JSON.parse(raw);
-        if (m.t === 'lobby') { told = {}; for (const [i, n] of Object.entries(m.names || {})) if (int(+i, 9)) told[i] = clean(n); toldMk = {}; for (const [i, v] of Object.entries(m.marks || {})) if (int(+i, 9) && mk(v)) toldMk[i] = mk(v); seen = (Array.isArray(m.looks) ? m.looks : []).filter(l => l && typeof l === 'object').map(l => ({ n: clean(l.n), f: int(l.f, Sim.FACTIONS.length) ? l.f : -1, s: int(l.s, 9) ? l.s : -1, r: l.r ? 1 : 0, m: mk(l.m) })); }
+        if (m.t === 'lobby') { polled = null; if (m.votes && typeof m.votes === 'object') { polled = {}; for (const [k, l] of Object.entries(m.votes)) if (mapKey(k) && Array.isArray(l)) polled[k] = l.slice(0, 9).map(clean); } told = {}; for (const [i, n] of Object.entries(m.names || {})) if (int(+i, 9)) told[i] = clean(n); toldMk = {}; for (const [i, v] of Object.entries(m.marks || {})) if (int(+i, 9) && mk(v)) toldMk[i] = mk(v); seen = (Array.isArray(m.looks) ? m.looks : []).filter(l => l && typeof l === 'object').map(l => ({ n: clean(l.n), f: int(l.f, Sim.FACTIONS.length) ? l.f : -1, s: int(l.s, 9) ? l.s : -1, r: l.r ? 1 : 0, k: int(l.k, 3) ? l.k : 0, m: mk(l.m) })); }
         if (m.t === 'lobby') { if (m.v === Sim.V || m.b > ui.build) ui.lobby(m); else if (!(m.on && ui.goOld(m.b))) fail('Your friend has an older version of the game. They have to refresh their page (F5), then this one connects by itself.'); } /* a friend still in a match on an older version: this page moves to that version's kept copy and joins there */
         else if (m.t === 'seat' && int(m.s, 9)) ui.moved(m.s);
         else if (m.t === 'full') { const S = Sim.load(m.s); if (!S) return; orders = orders.filter(o => o[0] >= S.n); target = Math.max(S.n, m.seat != null ? 0 : target); ui.full(S, m.seat); ui.sync(m.p, m.sp); }
@@ -113,7 +123,7 @@ const Net = (() => {
   function stop() { role = ''; code = ''; conns = []; try { peer && peer.destroy(); } catch { } peer = null; }
   return {
     init(u) { ui = u; }, able, host, join, chat, ping, order, flush, follow, guests, started, lobby, stop,
-    clean, pick, claim, get looks() { return looks(); }, get names() { return names(); }, get marks() { return marks(); }, get busy() { return busy; }, get known() { return !!mine(); },
+    clean, pick, claim, ready_: on => link && put(link, { t: 'rdy', on }), get unready() { return role === 'host' ? unready() : []; }, vote, won, get votes() { return votes(); }, get looks() { return looks(); }, get names() { return names(); }, get marks() { return marks(); }, get busy() { return busy; }, get known() { return !!mine(); },
     hello: (slot, fac, name) => link && put(link, { t: 'hello', v: Sim.V, slot, fac, name: clean(name), mk: ui.mark() }), send: c => link && put(link, { t: 'order', c }), ask: o => link && put(link, { t: 'ui', ...o }),
     get role() { return role; }, get ready() { return !!(peer && peer.open); }, get count() { return conns.filter(c => c.seat >= 0).length; }, get waiting() { return conns.length; }, get choosing() { return conns.filter(c => !c.old && c.seat < 0).length; }, get stale() { return conns.filter(c => c.old).map(c => c.name || 'Your friend'); }, get linked() { return !!(link && link.open); },
     seats: () => conns.filter(c => c.seat >= 0).map(c => c.seat), get target() { return target; },
