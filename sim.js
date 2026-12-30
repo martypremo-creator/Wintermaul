@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 38, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 39, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -75,11 +75,14 @@ const Sim = (() => {
   const MAPS = {
     trio: {
       name: 'Three rows', d: 'A small map of three wide rows, one below the other. Creeps come in at the top and walk down through all three. You and a friend take the top and the bottom row, and a computer holds the middle.',
-      W: 39, H: 37, exit: [19, 36], hp: 780, soft: .05, late: .5, packs: 1, start: 320, pay: { 1: .7, 2: 1 }, prefer: [0, 2, 1],
+      W: 39, H: 37, exit: [19, 36],
+      // On 30 levels: bigger early waves, and with the house rule 'gate' stronger side gates (pack), two small gates in Gray and a little more health in all.
+      mob: { n: [14, 10, 9, 0, 12, 12, 10, 0, 14, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [.75, .85, .9, 1, 1, 1, 1, 1, 1], gap: .3 }, gray: { s: 2, at: [[0, 26], [38, 26]], grow: [6, .15, .4], pack: .8, hp: 820 }, camp: { 0: [3], 1: [10.4, 1] }, // Yellow's base stands above its side gate, clear of Gray's
+      hp: 780, soft: .05, late: .5, packs: 1, start: 320, pay: { 1: .7, 2: 1 }, prefer: [0, 2, 1],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Front line. Two gates and first contact. What you miss lands on Yellow.', x: 1, y: 1, w: 37, h: 11 },
         { n: 'Yellow', col: '#e8c21c', d: 'The middle. Catches what Red misses, and holds two side gates of its own from level 5.', x: 1, y: 13, w: 37, h: 11 },
-        { n: 'Gray', col: '#8b9499', d: 'Last line of defense. Every leak from above arrives here in two streams, and it is paid a bonus every level.', x: 1, y: 25, w: 37, h: 11 }],
+        { n: 'Gray', col: '#8b9499', d: 'Last line of defense. Every leak from above arrives here in two streams, and it is paid a bonus every level. On 30 levels two small gates open here at level 6.', x: 1, y: 25, w: 37, h: 11 }],
       // Creeps from a side gate take turns between the two doors, so half cross all of Yellow and half reach Gray sooner.
       spawns: [{ s: 0, x: 10, y: 0 }, { s: 0, x: 28, y: 0 }, { s: 1, x: 0, y: 18, from: 5, pack: .5 }, { s: 1, x: 38, y: 18, from: 5, pack: .5 }],
       doors: [...span(12, 18, 20), ...span(24, 8, 10), ...span(24, 28, 30)],
@@ -160,7 +163,7 @@ const Sim = (() => {
     if (!Object.hasOwn(MAPS, id)) id = 'nine'; const B = MAPS[id], G = B.gray;
     // gate: 1 Gray's two small gates, 2 Yellow's, 3 both. Each mix is a map of its own, made once.
     const g = G ? (+gate || 0) & (G.yellow ? 3 : 1) : 0, Y = g & 2 ? G.yellow : null, more = [...(g & 1 ? G.at.map(([x, y]) => ({ s: G.s, x, y, ground: 1, from: G.grow[0], grow: G.grow })) : []), ...(Y ? Y.at.map(([x, y]) => ({ s: Y.s, x, y, ground: 1, from: Y.grow[0], grow: Y.grow })) : [])];
-    const m = g ? (B.gated ||= {})[g] ||= { ...B, lanes: null, plans: null, alts: null, gated: null, gbits: g, camp: Y && Y.camp ? { ...B.camp, [Y.s]: Y.camp } : B.camp, spawns: [...B.spawns, ...more], paths: [...B.paths, ...more.map((q, i) => [B.spawns.length + i, q.s === G.s ? 0 : Y.side[Y.at.findIndex(a => a[0] === q.x && a[1] === q.y)]])] } : B;
+    const m = g ? (B.gated ||= {})[g] ||= { ...B, hp: G.hp || B.hp, lanes: null, plans: null, alts: null, gated: null, gbits: g, camp: Y && Y.camp ? { ...B.camp, [Y.s]: Y.camp } : B.camp, spawns: [...(G.pack ? B.spawns.map(s => s.pack ? { ...s, pack: G.pack } : s) : B.spawns), ...more], paths: [...B.paths, ...more.map((q, i) => [B.spawns.length + i, q.s === G.s ? 0 : Y.side[Y.at.findIndex(a => a[0] === q.x && a[1] === q.y)]])] } : B;
     if (m === M) return; mapId = id; M = m;
     W = M.W; H = M.H; EXIT = M.exit; SLOTS = M.slots; ROOMS = M.shared ? [...SLOTS, M.shared] : SLOTS; SPAWNS = M.spawns; DOORS = M.doors; ROCK = new Array(W * H).fill(1);
     for (const s of ROOMS) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
@@ -207,10 +210,10 @@ const Sim = (() => {
     trick: { n: 'Boss tricks', d: 'Every boss has a trick. The Stone golem roars and stops the towers beside it for a moment, the Bone colossus breaks into three when it falls, the Rime troll heals unless it is poisoned, and the Winter King calls his guard three times.' },
     air: { n: 'Heavy fliers', d: 'On the maps for two, fliers have twice the health.' },
     mate: { n: 'Stronger partner', d: 'Alone on Last Stand, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours. On Three zones each in columns, the computers in the top and middle areas of a column nobody picked earn half more.' },
-    gate: { n: 'Gates for Gray', d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Gray’s side walls at level 4. They send a tenth of what a top gate sends at first and a third by level 30, on top of the normal waves. No fliers and no bosses come from them.' },
+    gate: { n: 'Gates for Gray', d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Gray’s side walls at level 4. They send a tenth of what a top gate sends at first and a third by level 30, on top of the normal waves. On Three rows with 30 levels they open at level 6 and send a little more, and Yellow’s side gates send more too. No fliers and no bosses come from Gray’s gates.' },
     ygate: { n: 'Gates for Yellow', off: 1, d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Yellow’s side walls at level 4. They send an eighth of what a top gate sends at first and a fifth by level 30, on top of the normal waves. No fliers and no bosses come from them. Off unless you switch it on.' },
     odd: { n: 'Uneven computers', d: 'On Nine players the computers are drawn anew for every match: three are weak and two are strong: they earn less or more than the rest and build worse or better. Each one builds its own maze, no two alike, and has its own favorite tower. Never Gray. Nothing on the map marks them.' },
-    mob: { n: 'Mob rounds', d: 'On Nine players with 30 levels, the creeps on the ground come as mobs in most levels up to 21: a hundred Frost rats from every top gate on level 1, sixty Snow wolves on level 2, close on each other’s heels and each one weak. The first levels are tougher in all, so the top row lets some through and the areas behind it get work. A level pays the same gold in all.' },
+    mob: { n: 'Mob rounds', d: 'On Nine players with 30 levels, the creeps on the ground come as mobs in most levels up to 21: a hundred Frost rats from every top gate on level 1, sixty Snow wolves on level 2, close on each other’s heels and each one weak. The first levels are tougher in all, so the top row lets some through and the areas behind it get work. A level pays the same gold in all. On Three rows with 30 levels the early waves are bigger as well, but not by as much.' },
     vote: { n: 'Vote on early levels', d: 'With several people in a match, “Start now” is a vote. The next level starts early once more than half of the people have pressed it: both of two, two of three, three of four. Computers have no vote. Alone, it starts at once.' },
     shell: { n: 'Shelled stragglers', d: 'On Nine players with 30 levels, the last creep from each gate is small and wears a shell of ice. Nothing can hurt it until it reaches Gray, where the shell breaks.' } };
   const SQUAD = 12, LONG = 50, PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
@@ -408,7 +411,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const swarm = (S, l) => { const c = CREEPS[SEQ[len(S)][Math.min(l, len(S)) - 1]]; return M.mob && len(S) === 30 && S.rules.mob !== 0 && !c.air && !c.boss && M.mob.n[l - 1] || 0; };
   function levelInfo(S, l) {
     const P = pace(S), L = l * P, k = SEQ[len(S)][Math.min(l, len(S)) - 1], c = CREEPS[k], mob = swarm(S, l);
-    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round(c.c * 1.5 * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (30 - s.grow[0]))))) : mob || Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
+    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round(c.c * 1.5 * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (30 - s.grow[0]))))) : mob ? Math.round(mob * (s.pack || 1)) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
     // What a growing gate sends comes on top: the creeps of the other gates are as tough as without it.
     const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * (mob && M.mob.h[l - 1] || 1) * c.hp / from.reduce((a, b, i) => a + (SPAWNS[i].grow ? 0 : b), 0);
     return { k, from, n, hp, gold: mob ? (95 + 34 * L) * P / n : Math.max(1, Math.round((95 + 34 * L) * P / n)) };
