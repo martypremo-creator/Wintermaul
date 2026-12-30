@@ -6,10 +6,10 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; { const OFF = { shell: 1 }, fresh = opt.rv !== 2; opt.rv = 2; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, OFF[k] && (fresh || !opt.rules || opt.rules[k] == null) ? 0 : opt.rules && opt.rules[k] === 0 ? 0 : 1])); } // house rules: on unless switched off. Those in OFF start switched off, also for whoever had them on only because everything used to be on (Marty on the shells: a forced miss on the top row is annoying)
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 47; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 47.1; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Mob rounds on Nine players: a hundred rats from every top gate on level 1, and mobs up to level 21. Computers build by their strength, no two mazes alike. Press X and drag a box to sell several towers at once. After a match you see everybody’s scores.';
+  const NEWS = 'Fire you can see: the ground around a Brazier burns, shells leave burning ground, and what they hit stands in flames. Mob rounds on Nine players: a hundred rats from every top gate on level 1, and mobs up to level 21. Computers build by their strength, no two mazes alike. Press X and drag a box to sell several towers at once. After a match you see everybody’s scores.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -279,6 +279,30 @@ ui: {
   // What a final choice does, as the look it wears (Art.finale).
   const flavor = Art.flavor, ftop = k => k === 4 ? -1.15 : -.85;
   const fcol = (F, k) => FACTIONS[F].towers[k].el === 'sharp' ? '#ffe08a' : Art.hue(F, k);
+  // Fire you can see (Marty: "im hearing burn the ground but im seeing just a bar go down"). Looks only: the rules do not know about it.
+  // Whatever a fire tower's ring or blast touches stands in flames for a moment, and the ground it hit burns on.
+  const aflame = new Map(), fires = [], lit = new WeakSet(); // creep id -> clock until which it burns; burning ground [x, y, r, from, until, ring]
+  function flame(x, y, s, ph) { // one tongue of fire standing on x, y, s pixels tall
+    const t = calm ? ph : clock * 10 + ph, sway = Math.sin(t) * s * .16, h = s * (.8 + .2 * Math.sin(t * 1.7 + 1)), w = s * .36;
+    const lick = (col, k, lean) => { g.fillStyle = col; g.beginPath(); g.moveTo(x - w * k, y); g.quadraticCurveTo(x - w * k * 1.25, y - h * k * .5, x + sway * lean, y - h * k); g.quadraticCurveTo(x + w * k * 1.25, y - h * k * .45, x + w * k, y); g.quadraticCurveTo(x, y + s * .1 * k, x - w * k, y); g.fill(); };
+    lick('#d8401c', 1, 1); lick('#ff8a1f', .72, .8); lick('#ffe066', .4, .5);
+  }
+  function kindle(f) {
+    if (lit.has(f)) return; lit.add(f); const T = FACTIONS[f.F].towers[f.k], r = f.r + .35, ring = f.f === 'nova' ? 1 : 0;
+    for (const k of S.creeps) if ((T.air || !CREEPS[k.k].air) && Math.hypot(k.x - f.x, k.y - f.y) <= r) aflame.set(k.id, clock + 1.2);
+    const old = fires.find(q => q[0] === f.x && q[1] === f.y && q[5] === ring); if (old) { old[4] = clock + (ring ? 1.1 : 1.8); if (!ring) old[3] = clock; } else { fires.push([f.x, f.y, f.r, clock, clock + (ring ? 1.1 : 1.8), ring]); if (fires.length > 80) fires.shift(); }
+    if (aflame.size > 900) for (const [id, t] of aflame) if (t < clock) aflame.delete(id);
+  }
+  function burning() { // the ground a fire tower burns: a glow, a scorch where a shell landed, and flames that flicker and die down
+    for (let i = fires.length - 1; i >= 0; i--) {
+      const [x, y, r, from, until, ring] = fires[i]; if (clock > until || clock < from - 2) { fires.splice(i, 1); continue; } const q = P(x, y); if (q[0] < -r * c - c || q[1] < -r * c - c || q[0] > cv.width + r * c + c || q[1] > cv.height + r * c + c) continue;
+      const a = Math.min(1, (until - clock) / (ring ? .5 : 1.1)), R = r * c, yy = q[1] + c * .1;
+      g.globalAlpha = a * (ring ? .16 : .3); Art.disc(g, ring ? '#ff7a1f' : '#3a1c10', q[0], yy, R, .9); g.globalAlpha = a * .22; Art.disc(g, '#ffb347', q[0], yy, R * .6, .9);
+      g.globalAlpha = a; const n = Math.min(26, Math.max(6, Math.round(r * r * (ring ? 4.2 : 3.2))));
+      for (let j = 0; j < n; j++) { const w = j * 2.399963 + x * 3.1 + y * 1.7, d = R * Math.sqrt((j + .6) / n) * (ring ? 1 : .85), fy = yy + Math.sin(w) * d * .9; if (ring && d < c * .55) continue; flame(q[0] + Math.cos(w) * d, fy, c * (.34 + .2 * ((j * .618) % 1)) * (.6 + .4 * a), w * 5); }
+    }
+    g.globalAlpha = 1;
+  }
   const RED = '#d2323a', elCol = (F, k) => { const e = FACTIONS[F].towers[k].el; return e === 'sharp' ? '#7d8f96' : Sim.EL[e].col; };
   function ring(x, y, r, col, fill) { const p = P(x, y); g.beginPath(); g.arc(p[0], p[1], r * c, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (col) { g.strokeStyle = col; g.lineWidth = Math.max(1.5, c * .05); g.stroke(); } }
   const mineAt = (x, y) => { const r = Sim.room(x, y); return r >= SLOTS.length || r >= 0 && Sim.runs(S, r, seat); };
@@ -301,7 +325,7 @@ ui: {
     for (const k of S.creeps) { const x = k.px + (k.x - k.px) * al, y = k.py + (k.y - k.py) * al, q = P(x, y); items.push([q[1] + (CREEPS[k.k].air ? 1e5 : 0), 1, k, q]); }
     crew.forEach((b, i) => { if (b) { b.i = i; items.push([P(b.x, b.y)[1] + c * .1, 2, b]); } }); for (const b of cutters()) items.push([P(b.x, b.y)[1] + c * .1, 2, b]);
     Sim.BASES.forEach((b, i) => { if (b) items.push([P(b[0], b[1])[1] + c * 1.7, 3, i, P(b[0] + 1, b[1] + 1)]); });
-    items.sort((a, b) => a[0] - b[0]);
+    burning(); items.sort((a, b) => a[0] - b[0]);
     for (const [, kind, o, q] of items) {
       if (kind === 2) { const q = P(o.x, o.y), F = S.P[o.i].fac, job = o.job || 0, z = c * (job ? 1.02 : 1.22), cheer = o.cheer > 0, pose = cheer ? 'cheer' : o.load ? 'carry' : o.go ? 'walk' : o.w ? 'work' : 'idle', t = clock + o.i * .37 + (o.j || 0) * .21, p = calm && pose !== 'work' ? 0 : mod(t * (pose === 'work' ? 1.15 : pose === 'walk' || pose === 'carry' ? 1.7 : pose === 'cheer' ? 1.6 : .45));
         if (o.split && o.w) { g.save(); g.translate(q[0] + c * .62 * o.f, q[1] + c * .05); g.scale(c * .9, c * .9); Crew.block(g, p); g.restore(); }
@@ -326,7 +350,7 @@ ui: {
         if (off(q)) continue; Art.disc(g, '#2f4f5a40', q[0], q[1] + c * .26 * z, c * .28 * z, .4);
         g.save(); g.translate(q[0], q[1] - (lift + hop) * c); g.scale(c * .82, c * .82); if (o.sz) g.scale(o.sz, o.sz); if ((o.x - o.px) < -.001) g.scale(-1, 1); if (!calm && !f.air) g.rotate(beat * .07); const hit = Math.max(0, 1 - (clock - v.t) / .14); if (hit) g.scale(1 + hit * .12, 1 - hit * .12); { const im = walker(o.k, clock + o.id * .37), z = 1 / (c * .82); g.scale(z, z); g.drawImage(im, -im.width / 2 * zk, -im.height * .6 * zk, im.width * zk, im.height * zk); } g.restore(); if (hit) { g.globalAlpha = hit * .55; Art.disc(g, '#fff', q[0], q[1] - (lift + hop + .08) * c, c * .26 * z); g.globalAlpha = 1; } if (f.air && !calm && clock - v.t < .32) { const s = (clock - v.t) / .32, w = o.id * 1.7 + Math.floor(v.t * 9), fx_ = q[0] + Math.cos(w) * c * .28, fy = q[1] - (lift + hop + .1) * c + Math.sin(w) * c * .2; g.globalAlpha = (1 - s) * .8; Art.disc(g, '#39464d', fx_, fy, c * (.1 + s * .2)); Art.disc(g, '#ffd27a', fx_, fy, c * .09 * (1 - s)); g.globalAlpha = 1; }
         const top = q[1] - (lift + .48 * z) * c, bw = c * .62 * Math.min(1.5, z);
-        if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
+        if (o.sl > 0 && !f.free || o.fz > 0) ring2(q, .3 * z, o.fz > 0 ? '#ffffffcc' : '#58b7e8', lift); if (aflame.get(o.id) > clock) { const fa = Math.min(1, (aflame.get(o.id) - clock) / .35); g.globalAlpha = fa; flame(q[0] - c * .15 * z, q[1] - (lift + .12) * c, c * .46 * z, o.id); flame(q[0] + c * .14 * z, q[1] - (lift + .2) * c, c * .58 * z, o.id * 1.7); g.globalAlpha = 1; } if (o.pt > 0) Art.disc(g, '#7fbf3b', q[0] + bw * .62, top, c * .08); if (o.sh > 0) Art.disc(g, '#7b4b9c', q[0] - bw * .62, top, c * .08);
         if (o.k === 11 && S.rules.trick && o.hp < o.mx && playing) { first('regen', 'The Rime troll heals all the time. Poison stops the healing.'); if (!(o.pt > 0) && !calm) for (let i = 0; i < 3; i++) { const a = mod(clock * .9 + i / 3), x = q[0] + (i - 1) * c * .34, y = top - a * c * .7; g.globalAlpha = 1 - a; Art.line(g, '#5fe0a0', c * .07, x - c * .1, y, x + c * .1, y); Art.line(g, '#5fe0a0', c * .07, x, y - c * .1, x, y + c * .1); } g.globalAlpha = 1; }
         if (o.ug) { if (playing) first('shell', 'A shelled straggler: the last creep from each gate cannot be hurt until it reaches Gray, where its shell breaks.'); const r = c * .42 * z; g.globalAlpha = .55; Art.disc(g, '#bfefff', q[0], q[1] - (lift + .08) * c, r, .92); g.globalAlpha = .9; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, c * .05); g.beginPath(); g.ellipse(q[0], q[1] - (lift + .08) * c, r, r * .92, 0, 0, 7); g.stroke(); Art.line(g, '#ffffff', c * .05, q[0] - r * .5, q[1] - (lift + .3) * c, q[0] - r * .2, q[1] - (lift + .42) * c); g.globalAlpha = 1; }
         if (o.part && o.k === 10 && playing) first('split', 'The Bone colossus broke into three smaller ones. Each one through costs 1 life.');
@@ -348,8 +372,8 @@ ui: {
       if (EVENT[f.f] && !once.has(f)) { once.add(f); if (playing) EVENT[f.f](f); }
       if ((f.f === 'sky' || f.air) && !once.has(f)) { once.add(f); if (f.f === 'sky') { const n = f.g * S.P.filter(p => Sim.owner(S, p.id) === seat).length; toast(`Clear skies on level ${f.lv}: no flier got through. +${money(n)} gold`, 0); for (const [t, hz] of [[0, 523], [130, 659], [260, 784], [420, 1047]]) setTimeout(() => beep(hz, .35, 'triangle', .05), t); } else { beep(880, .55, 'sine', .025, 160); setTimeout(() => beep(70, .22, 'sine', .09, 38), 620); } }
       const a = f.l / f.m, q = P(f.x, f.y), col = f.F != null ? elCol(f.F, f.k) : '#fff'; g.globalAlpha = a;
-      if (f.f === 'nova') ring(f.x, f.y, f.r * (1 - a * .6), col); else if (f.f === 'heal') ring(f.x, f.y, f.r * (1 - a), '#3fbf83');
-      else if (f.f === 'boom') { ring(f.x, f.y, f.r * (1 - a * .5), null, col + '66'); }
+      if (f.f === 'nova') { ring(f.x, f.y, f.r * (1 - a * .6), col); if (f.F != null && FACTIONS[f.F].towers[f.k].el === 'fire') kindle(f); } else if (f.f === 'heal') ring(f.x, f.y, f.r * (1 - a), '#3fbf83');
+      else if (f.f === 'boom') { ring(f.x, f.y, f.r * (1 - a * .5), null, col + '66'); if (f.F != null && FACTIONS[f.F].towers[f.k].el === 'fire') kindle(f); }
       else if (f.f === 'beam') { const e = P(f.a, f.b); Art.line(g, col, c * .2 * a, q[0], q[1] - c * .32, e[0], e[1]); Art.line(g, '#fff', c * .07, q[0], q[1] - c * .32, e[0], e[1]); }
       else if (f.f === 'chain') { const e = P(f.a, f.b), n = [q[0], q[1] - c * .2]; for (let i = 1; i < 4; i++) n.push(q[0] + (e[0] - q[0]) * i / 4 + (Math.random() - .5) * c * .4, q[1] + (e[1] - q[1]) * i / 4 + (Math.random() - .5) * c * .4); n.push(...e); Art.line(g, '#c9a100', c * .11, ...n); Art.line(g, '#fffbd0', c * .05, ...n); }
       else if (f.f === 'die' && f.air && !calm) {
