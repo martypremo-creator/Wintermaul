@@ -1,9 +1,9 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 40, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 48, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
-  const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
+  const power = (T, l) => T.dmg * (T.fly || T.wall ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
   const UP = [0, 1, 2.1, 4.4, 9.2, 19];                // upgrade cost, as a multiple of base cost
 
   // Damage types. Every tower deals one; creeps take half as much again from the types they are weak to, and half from those they resist.
@@ -33,14 +33,24 @@ const Sim = (() => {
       { n: 'Root snare', role: 'Slows one', el: 'poison', cost: 35, dmg: 20, cd: .8, r: 2.8, fx: 'bolt', air: 0, slow: .55, st: 1.6, spread: 1, d: 'Venomous roots that slow one ground creep by 55%.', fin: [{ n: 'Bramble', d: 'Snares three creeps at once, each at 80%.', multi: 3, m: .8 }, { n: 'Strangler', d: 'Slows by 75% in place of 55% and hits 50% harder, bosses harder still.', slow: .75, m: 1.5, big: 1.5 }] },
       { n: 'Storm totem', role: 'Zaps four', el: 'storm', cost: 60, dmg: 38, cd: 1.5, r: 3, fx: 'chain', air: 1, multi: 4, d: 'Lightning that jumps to four creeps.', fin: [{ n: 'Wildfire', d: 'Jumps to eight creeps and loses no strength on the way.', multi: 8, keep: 1 }, { n: 'Thunderhead', d: 'Four jumps, 50% more damage.', m: 1.5 }] },
       { n: 'Hornet hive', role: 'Kills fliers', el: 'poison', cost: 50, dmg: 7, cd: 1, r: 3.8, fx: 'bolt', air: 1, am: 2.5, multi: 3, d: 'Three hornets at once. Deadly to fliers.', fin: [{ n: 'Swarm', d: 'Five hornets in place of three.', multi: 5 }, { n: 'Numbing sting', d: 'Stings hurt 20% more and slow by 35%.', slow: .35, st: 1.5, m: 1.2 }] },
-      { n: 'Elder oak', role: 'Boosts neighbors', el: 'sharp', cost: 200, dmg: 190, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .2, d: 'Towers within 2 tiles deal 20% more. Up to three oaks add up.', fin: [{ n: 'Mother oak', d: 'Neighbors deal 50% more in place of 20%.', buff: .5 }, { n: 'Ironwood', d: 'Its own boulders hit 20% harder.', m: 1.2 }] }] },
+      { n: 'Elder oak', role: 'Big hits, boosts neighbors', el: 'sharp', cost: 200, dmg: 190, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .2, d: 'Lobs boulders at ground creeps, and towers within 2 tiles deal 20% more. Up to three oaks add up.', fin: [{ n: 'Mother oak', d: 'Neighbors deal 50% more in place of 20%.', buff: .5 }, { n: 'Ironwood', d: 'Its own boulders hit 20% harder.', m: 1.2 }] }] },
     // pays: gold a level, by tower level. most: how many one player may own. ramp: share added per hit on the same creep, up to rampMax.
     { id: 'brass', name: 'Brassworks', blurb: 'Machines and money. Presses that mint gold, and an arc that burns hotter the longer it holds.', towers: [
       { n: 'Nail gun', role: 'Cheap wall', el: 'sharp', cost: 10, fly: .5, dmg: 8, cd: 1, r: 2.6, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler. Half damage to fliers.', fin: [{ n: 'Twin shot', d: 'Shoots two creeps at once.', multi: 2 }, { n: 'Long reach', d: 'Reaches more than half as far again.', r: 4.3 }] },
-      { n: 'Coin press', role: 'Makes gold', el: 'sharp', cost: 60, dmg: 0, cd: 1, r: 1, fx: 'none', air: 0, pays: [0, 8, 15, 27, 48, 85, 130], most: 4, d: 'Does not shoot. Pays you gold every time a level starts. You can own four.', fin: [{ n: 'Mint', d: 'Pays 190 gold a level in place of 130.', pays: [0, 8, 15, 27, 48, 85, 190] }, { n: 'Paymaster', d: 'Towers within 2 tiles deal 15% more.', buff: .15 }] },
+      { n: 'Coin press', role: 'Makes gold', el: 'sharp', cost: 35, dmg: 0, cd: 1, r: 1, fx: 'none', air: 0, pays: [0, 7, 13, 23, 41, 72, 110], most: 8, d: 'Does not shoot. Pays you gold every time a level starts. You can own eight.', fin: [{ n: 'Mint', d: 'Pays 162 gold a level in place of 110.', pays: [0, 7, 13, 23, 41, 72, 162] }, { n: 'Paymaster', d: 'Towers within 2 tiles deal 15% more.', buff: .15 }] },
       { n: 'Arc welder', role: 'Melts one', el: 'storm', cost: 60, dmg: 18, cd: .4, r: 2.6, fx: 'beam', air: 1, ramp: .12, rampMax: 2, d: 'Holds its arc on one creep. Every hit is stronger than the last, up to three times the damage. Made for bosses.', fin: [{ n: 'Overcharge', d: 'Heats up three times as fast, up to six times the damage.', ramp: .35, rampMax: 5 }, { n: 'Long arc', d: 'Reaches a third further.', r: 3.5 }] },
       { n: 'Harpoon gun', role: 'Kills fliers', el: 'sharp', cost: 50, dmg: 12, cd: 1, r: 4, fx: 'bolt', air: 1, am: 3, slow: .3, st: 1.5, d: 'Triple damage to fliers, and its rope slows what it hits by 30%.', fin: [{ n: 'Twin harpoons', d: 'Shoots two creeps at once.', multi: 2 }, { n: 'Anchor', d: 'Hits 20% harder and slows by 55% in place of 30%.', slow: .55, m: 1.2 }] },
-      { n: 'Thunder engine', role: 'Zaps six', el: 'storm', cost: 200, dmg: 155, cd: 1.6, r: 3.3, fx: 'chain', air: 1, multi: 6, d: 'A great bolt that jumps through six creeps.', fin: [{ n: 'Tempest', d: 'Jumps through twelve creeps and loses no strength on the way.', multi: 12, keep: 1 }, { n: 'Overload', d: 'Six jumps, 50% more damage.', m: 1.5 }] }] }];
+      { n: 'Thunder engine', role: 'Zaps six', el: 'storm', cost: 200, dmg: 155, cd: 1.6, r: 3.3, fx: 'chain', air: 1, multi: 6, d: 'A great bolt that jumps through six creeps.', fin: [{ n: 'Tempest', d: 'Jumps through twelve creeps and loses no strength on the way.', multi: 12, keep: 1 }, { n: 'Overload', d: 'Six jumps, 50% more damage.', m: 1.5 }] }] },
+    // The maze is the weapon. fx grind: no shots, hurts every ground creep within r (reach never grows). fast: times the damage to creeps of 1.8 tiles a second and up.
+    // key: walls next to it grind this much harder. fx roll: a stone rolls down the longest straight lane beside the tower, back: and returns.
+    // echo: share added for every further time the lane comes past, turns: and for every corner. net: seconds a flier is held on the ground.
+    // fx gate: shuts for shut seconds; creeps that reach it are hit and walk back the way they came, each creep once per bridge.
+    { id: 'stone', name: 'Stonewrights', blurb: 'The maze is the weapon. Walls that grind, stones that roll down your lanes, and a bridge that sends creeps back.', towers: [
+      { n: 'Rubble wall', role: 'Cheap wall', el: 'sharp', cost: 10, wall: 1, pierce: 1, dmg: 5.5, cd: .5, r: 1.6, fx: 'grind', air: 0, d: 'Does not shoot. Grinds every ground creep that walks right past it, and no armor helps. Away from the lane it does nothing.', fin: [{ n: 'Spikes', d: 'Twice the damage to fast creeps: rats, wolves and shades.', fast: 2 }, { n: 'Keystone', d: 'Rubble walls that touch it grind 30% harder. Up to two keystones add up.', key: .3 }] },
+      { n: 'Millstone', role: 'Crushes a lane', el: 'sharp', cost: 60, pierce: 1, dmg: 75, cd: 2.2, r: 1.5, fx: 'roll', air: 0, d: 'Rolls a stone down a straight lane beside it, until it hits a wall. Starts with the longest lane, and you can turn it. Crushes every ground creep on the way, and no armor helps.', fin: [{ n: 'Bounce', d: 'The stone rolls back and crushes everything a second time.', back: 1 }, { n: 'Boulder', d: 'Twice the damage, but a third slower.', m: 2, cd: 3 }] },
+      { n: 'Echo stone', role: 'Tight lanes', el: 'storm', cost: 60, dmg: 29, cd: 1.3, r: 2.6, fx: 'beam', air: 1, echo: .5, d: 'Hits one creep, half as hard again for every further time the lane comes past it.', fin: [{ n: 'Chorus', d: 'Hits as many creeps at once as the lane comes past.', chorus: 1, m: .75 }, { n: 'Deep echo', d: 'Every corner in reach counts too.', turns: 1 }] },
+      { n: 'Net tower', role: 'Grounds fliers', el: 'sharp', cost: 50, dmg: 17, cd: 1, r: 4.2, fx: 'bolt', air: 1, am: 3, net: 2, d: 'Triple damage to fliers, and its net pulls them to the ground for 2 seconds, where walls and millstones reach them.', fin: [{ n: 'Wide net', d: 'Nets three creeps at once, each at 70%.', multi: 3, m: .7 }, { n: 'Weighted net', d: 'Holds fliers down for 4 seconds.', net: 4, m: 1.2 }] },
+      { n: 'Drawbridge', role: 'Turns them back', el: 'sharp', cost: 200, pierce: 1, dmg: 460, cd: 12, r: 1.5, fx: 'gate', air: 0, shut: 4, d: 'Shuts for 4 seconds in every 12. Ground creeps that reach it are hit hard and walk back the way they came. Each creep turns only once here, bosses for half as long.', fin: [{ n: 'Portcullis', d: 'Hits twice as hard.', m: 2 }, { n: 'Long bridge', d: 'Shuts for 6 seconds in place of 4.', shut: 6, m: 1.3 }] }] }];
 
   const CREEPS = [
     { n: 'Frost rats', sp: 1.9, c: 9, hp: .8, weak: ['fire', 'poison'], res: [], d: 'A big, weak swarm' },
@@ -74,10 +84,11 @@ const Sim = (() => {
   const path = (x, y) => [0, 1, 2, 3, 4].flatMap(i => span(String(x + i), y, y + 2)); // a way through the woods between two columns
   const MAPS = {
     trio: {
+      long: {n: [8, 7, 8, 0, 12, 12, 10, 0, 10, 0, 12, 10, 10, 0, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.75, 0.85, 0.9, 1, 1, 1, 1, 1, 1], gap: 0.3},
       name: 'Three rows', d: 'A small map of three wide rows, one below the other. Creeps come in at the top and walk down through all three. You and a friend take the top and the bottom row, and a computer holds the middle.',
       W: 39, H: 37, exit: [19, 36],
       // On 30 levels: bigger early waves, and with the house rule 'gate' stronger side gates (pack), two small gates in Gray and a little more health in all.
-      mob: { n: [14, 10, 9, 0, 12, 12, 10, 0, 14, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [.75, .85, .9, 1, 1, 1, 1, 1, 1], gap: .3 }, gray: { s: 2, at: [[0, 26], [38, 26]], grow: [6, .15, .4], pack: .8, hp: 820 }, camp: { 0: [3], 1: [10.4, 1] }, // Yellow's base stands above its side gate, clear of Gray's
+      mob: { n: [14, 10, 9, 0, 12, 12, 10, 0, 14, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [.75, .85, .9, 1, 1, 1, 1, 1, 1], gap: .3 }, gray: {s: 2, at: [[0, 26], [38, 26]], grow: [4, 0.45, 0.9], crowd: 1, pack: 0.8, hp: 800, long: {grow: [7, 0.1, 0.2], pack: 0.5, hp: 720, crowd: 0}}, camp: { 0: [3], 1: [10.4, 1] }, // Yellow's base stands above its side gate, clear of Gray's
       hp: 780, soft: .05, late: .5, packs: 1, start: 320, pay: { 1: .7, 2: 1 }, prefer: [0, 2, 1],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Front line. Two gates and first contact. What you miss lands on Yellow.', x: 1, y: 1, w: 37, h: 11 },
@@ -88,7 +99,35 @@ const Sim = (() => {
       doors: [...span(12, 18, 20), ...span(24, 8, 10), ...span(24, 28, 30)],
       shut: [span(24, 28, 30), span(24, 8, 10)], paths: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]
     },
+    tri: {
+      // One area each at the corners of a triangle, and one big room in the middle that all three streams run into. For two or three people.
+      name: 'Crossroads', d: 'For three. Creeps come from three sides: the top, the left and the right. Each of you holds one side, and all three ways run into one big room in the middle where everybody builds. With fewer people, computers hold the other roads.',
+      mob: { n: [40, 24, 20, 0, 18, 23, 18, 0, 45, 0, 25, 23, 14, 0, 0, 16, 12, 0, 18, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1, 1, 1, 1, 1], gap: .25 },
+      hp40: 490, late40: .1, W: 59, H: 27, exit: [29, 26], levels: 30, hp: 550, soft: .5, late: .2, packs: 1, start: 300, fade: .35, /* one area each means one level pay each: softer than Three of us */ aid: 1.3, home: 24, prefer: [1, 0, 2], group: [[0], [1], [2]],
+      notes: ['The left side, with a gate of its own. The middle is for everybody.', 'The top, with a gate of its own. The middle is for everybody.', 'The right side, with a gate of its own. The middle is for everybody.'],
+      slots: [
+        { n: 'Red', col: '#e0342f', d: 'The left side, with a big gate.', x: 1, y: 11, w: 15, h: 15 }, { n: 'Blue', col: '#2f62d9', d: 'The top, with a big gate.', x: 17, y: 1, w: 25, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'The right side, with a big gate.', x: 43, y: 11, w: 15, h: 15 }],
+      shared: { n: 'The middle', col: '#8b9499', split: true, x: 17, y: 11, w: 25, h: 15 }, halves: Array.from({ length: 3 }, () => ({ x: 17, y: 11, w: 25, h: 15 })),
+      spawns: [{ s: 0, x: 0, y: 23 }, { s: 1, x: 38, y: 0 }, { s: 2, x: 58, y: 23 }],
+      doors: [...span(10, 18, 20), [16, 12], [16, 13], [16, 14], [42, 12], [42, 13], [42, 14]], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0]]
+    },
+    three: {
+      // Made for exactly three people. Each holds a front with a gate of its own, and the second area under a neighbor: what you let
+      // through is that neighbor's work. All three streams meet in one last room where everybody builds.
+      name: 'Three of us', d: 'Made for three, with no computers when three play. Each of you holds a front area with its own big gate, and the second area behind a neighbor: under Red builds Blue, under Blue builds Teal, under Teal builds Red. All three ways meet in Gray at the bottom, where all of you build. Kills pay the most at the front. Fliers and bosses only come from the top.',
+      mob: { n: [40, 24, 20, 0, 18, 23, 18, 0, 45, 0, 25, 23, 14, 0, 0, 16, 12, 0, 18, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1, 1, 1, 1, 1], gap: .25 },
+      long: { n: [40, 24, 20, 0, 18, 45, 23, 0, 18, 0, 45, 25, 23, 0, 14, 35, 16, 0, 12, 0, 20, 18, 14, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1, 1, 1, 1, 1], gap: .25 }, hp40: 620, late40: .1, // 40 levels were tougher than 30 here and had no crowds
+      W: 59, H: 29, exit: [29, 28], levels: 30, hp: 700, soft: .5, late: .2, packs: 1, start: 150, fade: .35, aid: 1.3, home: 24, prefer: [0, 1, 2], group: [[0, 5], [1, 3], [2, 4]],
+      notes: ['The left front, and the second area under Teal on the right. Gray is for all three of you.', 'The middle front, and the second area under Red on the left. Gray is for all three of you.', 'The right front, and the second area under Blue in the middle. Gray is for all three of you.'],
+      slots: [
+        { n: 'Red', col: '#e0342f', d: 'Left front, with a big gate. Blue stands behind you.', x: 1, y: 1, w: 17, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Middle front, with a big gate. Teal stands behind you.', x: 21, y: 1, w: 17, h: 11 }, { n: 'Teal', col: '#1fb5a3', d: 'Right front, with a big gate. Red stands behind you.', x: 41, y: 1, w: 17, h: 11 },
+        { n: 'Blue back', col: '#2f62d9', d: 'Under Red. Catches what Red lets through, and a small side gate opens here at level 4.', x: 1, y: 13, w: 17, h: 11 }, { n: 'Teal back', col: '#1fb5a3', d: 'Under Blue. Catches what Blue lets through, and a small side gate opens here at level 4.', x: 21, y: 13, w: 17, h: 11 }, { n: 'Red back', col: '#e0342f', d: 'Under Teal. Catches what Teal lets through, and a small side gate opens here at level 4.', x: 41, y: 13, w: 17, h: 11 }],
+      shared: { n: 'Gray', col: '#8b9499', split: true, x: 12, y: 25, w: 35, h: 3 /* low on purpose: with a taller room it paid to leave every other area empty */ }, halves: Array.from({ length: 6 }, () => ({ x: 12, y: 25, w: 35, h: 3 })),
+      spawns: [{ s: 0, x: 9, y: 0 }, { s: 1, x: 29, y: 0 }, { s: 2, x: 49, y: 0 }, { s: 3, x: 0, y: 18, from: 4, pack: .8, ground: 1 }, { s: 4, x: 20, y: 18, from: 4, pack: .8, ground: 1 }, { s: 5, x: 58, y: 18, from: 4, pack: .8, ground: 1 }],
+      doors: [...span(12, 2, 4), ...span(12, 22, 24), ...span(12, 54, 56), ...span(24, 14, 16), ...span(24, 34, 36), ...span(24, 42, 44)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]]
+    },
     duo: {
+      mob: {n: [16, 10, 8, 0, 8, 10, 8, 0, 20, 0, 11, 10, 6, 0, 0, 7, 6, 0, 8, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.05, 1.02, 1, 1.01], gap: 0.25}, long: {n: [16, 10, 8, 0, 8, 20, 10, 0, 8, 0, 20, 11, 10, 0, 6, 16, 7, 0, 6, 0, 13, 8, 6, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25}, gray: {crowd: 1, s: 2, at: [[0, 18, 2, 0], [44, 18, 3, 0]], grow: [4, 0.15, 0.35], long: {grow: [5, 0.1, 0.2]}},
       // Marty's design for two: each holds a side, two areas deep, and both run into one shared Gray. The gates that used to open in the
       // back areas made a back see more creeps than a front, so both players left their front empty. Those gates now open in Gray:
       // a front sees its gate first, a back what the front let through, and Gray has a job of its own. They stand in Gray's two doorways, so
@@ -104,7 +143,8 @@ const Sim = (() => {
       doors: [...span(12, 2, 4), ...span(12, 40, 42), ...span(24, 14, 16), ...span(24, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
     side: {
-      name: 'Neighbors', d: 'For two, with no computers. Smaller and quicker than Last Stand. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
+      mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.05, 1.02, 1, 1.01], gap: 0.25}, long: {n: [20, 12, 10, 0, 10, 25, 13, 0, 10, 0, 25, 14, 13, 0, 8, 20, 9, 0, 7, 0, 17, 10, 8, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25},
+      of: 'duo', /* listed under Last Stand in the setup: Marty calls them one map in two layouts */ name: 'Neighbors', d: 'For two, with no computers. Smaller and quicker than Last Stand. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
       W: 33, H: 31, exit: [16, 30], hp: 600, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you.', 'The right lane, two areas deep. The Crossing is for both of you.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
@@ -120,7 +160,7 @@ const Sim = (() => {
       // that rises from grow[1] to grow[2] by level 30. House rule 'odd': the computers differ, all but the one in area keep.
       // Swarms: how many ordinary creeps each gate at the top sends by level (0: as always), how much tougher the level is in all, and the seconds between two of them.
       mob: {"n":[100,60,50,0,36,45,36,0,90,0,50,45,28,0,0,32,24,0,36,20,28,0,0,0,0,0,0,0,0,0],"h":[4.4,1.6,1.4,1,1.2,1.2,1.1,1,1.05],"gap":0.2},
-      gray: { s: 7, at: [[22, 26], [40, 26]], grow: [4, .1, .35], crowd: 1, /* in a mob round their share is a share of the mob */ yellow: { s: 4, at: [[22, 14], [40, 14]], side: [1, 0], grow: [4, .12, .2], camp: [19.4, 1] } }, odd: { keep: 7 },
+      long: {n: [25, 15, 13, 0, 13, 31, 16, 0, 13, 0, 31, 18, 16, 0, 10, 25, 11, 0, 8, 0, 21, 13, 10, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25}, gray: { s: 7, at: [[22, 26], [40, 26]], grow: [4, .1, .35], long: {grow: [5, 0.1, 0.2]}, crowd: 1, /* in a mob round their share is a share of the mob */ yellow: { s: 4, at: [[22, 14], [40, 14]], side: [1, 0], grow: [4, .12, .2], camp: [19.4, 1] } }, odd: { keep: 7 },
       // Yellow's base stands at its upper corner with a small yard (the 1), and Blue's a little higher, so that Yellow's woodcutters keep clear of Gray's small gate
       // further down and of the passage to Purple. camp: area, then [row, small yard].
       camp: { 1: [3], 4: [12, 1] },
@@ -145,25 +185,27 @@ const Sim = (() => {
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, side, nine } = MAPS; delete MAPS.duo; delete MAPS.side; delete MAPS.nine;
-  MAPS.nine = nine; MAPS.thirds = { ...nine, mend: .4, /* the troll heals at most this share of its health in its whole life: the way is so long here that it came back to life */ mob: null, aid: 1.5, aidTo: [0, 1, 2, 3, 4, 5], levels: 40, climb: null, shell: null, gray: null, odd: null, tail: null, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.nine = nine; MAPS.thirds = { ...nine, mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.05, 1.02, 1, 1.01], gap: 0.25}, long: {n: [20, 12, 10, 0, 10, 25, 13, 0, 10, 0, 25, 14, 13, 0, 8, 20, 9, 0, 7, 0, 17, 10, 8, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25}, aid: 1.5, aidTo: [0, 1, 2, 3, 4, 5], levels: 40, climb: null, shell: null, gray: /* small gates in the side walls and the inner walls: [x, y, area, door side] */ {s: 7, at: [[0, 18, 3, 0], [62, 18, 5, 1], [0, 30, 6, 0], [62, 30, 8, 1], [22, 14, 4, 1], [40, 14, 4, 0], [22, 26, 7, 0], [40, 26, 7, 0]], grow: [3, 0.25, 0.38], long: {grow: [4, 0.15, 0.12]}}, odd: null, tail: null, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   // The same, shared out in rows. The bottom one sees the fewest creeps, so it is paid more.
-  MAPS.rows = { ...MAPS.thirds, mend: null, aid: null, aidTo: null, of: 'thirds', name: 'Three zones each, in rows', d: 'The classic map with three areas for each player. You hold a whole row, from side to side. Creeps reach the top row first and the bottom row last. A computer holds any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
-  MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
+  MAPS.rows = { ...MAPS.thirds, mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.04, 1.04, 1.02, 1, 1.01], gap: 0.25}, long: {n: [10, 6, 6, 0, 6, 15, 8, 0, 6, 0, 15, 8, 8, 0, 6, 12, 6, 0, 6, 0, 10, 6, 6, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.02, 1.01, 1.02, 1, 1.01, 1, 1], gap: 0.25}, gray: {s: 7, at: [[0, 30, 6, 0], [62, 30, 8, 1], [22, 26, 7, 0], [40, 26, 7, 0]], grow: [4, 0.15, 0.3], long: {grow: [6, 0.05, 0.05], hp: 920}}, aid: null, aidTo: null, of: 'thirds', name: 'Three zones each, in rows', d: 'The classic map with three areas for each player. You hold a whole row, from side to side. Creeps reach the top row first and the bottom row last. A computer holds any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
+  MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; { const { three } = MAPS; delete MAPS.three; MAPS.three = three; const { tri } = MAPS; delete MAPS.tri; MAPS.tri = tri; } // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds', 'rows']) {
     const m = MAPS[id], side = [{ s: 3, x: 0, y: 18, from: 5, pack: .7 }, { s: 5, x: 62, y: 18, from: 5, pack: .7 }], own = id === 'rows', low = [6, 8].map(s => ({ s, x: s === 6 ? 0 : 62, y: 30, from: own ? 2 : 7, pack: own ? .7 : .4 })); // in rows one player holds the bottom, so its gates are bigger and open early
-    m.plus = id + 'Plus'; m.plus2 = id + 'All'; MAPS[m.plus] = { ...m, gray: null, odd: null, base: id, hp: Math.round(m.hp * 1.3), spawns: [...m.spawns, ...side], paths: [...m.paths, [3, 0], [4, 1]] };
-    MAPS[m.plus2] = { ...m, gray: null, odd: null, ...(own ? { pay: { 0: .3, 1: .3, 2: .3, 7: .6 } } : {}), base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
+    m.plus = id + 'Plus'; m.plus2 = id + 'All'; MAPS[m.plus] = { ...m, ...(id === 'nine' ? { long: null } : own ? { mob: null, long: null } : {}) /* mobs only on the two that matches with friends use: thirdsPlus and rowsAll */, gray: null, odd: null, base: id, hp: Math.round(m.hp * 1.3), spawns: [...m.spawns, ...side], paths: [...m.paths, [3, 0], [4, 1]] };
+    MAPS[m.plus2] = { ...m, ...(id === 'nine' ? { long: null } : own ? {} : { mob: null, long: null }), gray: null, odd: null, ...(own ? { pay: { 0: .3, 1: .3, 2: .3, 7: .6 } } : {}), base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
   }
+  // the versions friends get by themselves: two big gates more in columns, four more in rows
+  // (mob rounds for these two wait for numbers that an opening with towers in one area only can survive)
   let M, W, H, EXIT, SLOTS, ROOMS, SPAWNS, DOORS, ROCK, BASES, PLANS, LANES, mapId;
   const room = (x, y) => ROOMS.findIndex(s => x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h);
   // Switch the engine to a map. Everything below reads these.
   // gate: the same map with Gray's own gates (house rule 'gate'), kept beside the plain one.
   function use(id, gate) {
-    if (!Object.hasOwn(MAPS, id)) id = 'nine'; const B = MAPS[id], G = B.gray;
+    if (!Object.hasOwn(MAPS, id)) id = 'nine'; const B = MAPS[id], G = gate & 4 ? { ...B.gray, ...B.gray.long } : B.gray; /* bit 4: the gates of the 40 level match, with numbers of their own in gray.long */
     // gate: 1 Gray's two small gates, 2 Yellow's, 3 both. Each mix is a map of its own, made once.
-    const g = G ? (+gate || 0) & (G.yellow ? 3 : 1) : 0, Y = g & 2 ? G.yellow : null, more = [...(g & 1 ? G.at.map(([x, y]) => ({ s: G.s, x, y, ground: 1, from: G.grow[0], grow: G.grow })) : []), ...(Y ? Y.at.map(([x, y]) => ({ s: Y.s, x, y, ground: 1, from: Y.grow[0], grow: Y.grow })) : [])];
-    const m = g ? (B.gated ||= {})[g] ||= { ...B, hp: G.hp || B.hp, lanes: null, plans: null, alts: null, gated: null, gbits: g, camp: Y && Y.camp ? { ...B.camp, [Y.s]: Y.camp } : B.camp, spawns: [...(G.pack ? B.spawns.map(s => s.pack ? { ...s, pack: G.pack } : s) : B.spawns), ...more], paths: [...B.paths, ...more.map((q, i) => [B.spawns.length + i, q.s === G.s ? 0 : Y.side[Y.at.findIndex(a => a[0] === q.x && a[1] === q.y)]])] } : B;
+    const g = G ? (+gate || 0) & (G.yellow ? 3 : 1) && (+gate || 0) & ((G.yellow ? 3 : 1) | 4) : 0, Y = g & 2 ? G.yellow : null, more = [...(g & 1 ? G.at.map(([x, y, a = G.s, e = 0]) => ({ s: a, e, x, y, ground: 1, from: G.grow[0], grow: G.grow })) : []), ...(Y ? Y.at.map(([x, y]) => ({ s: Y.s, x, y, ground: 1, from: Y.grow[0], grow: Y.grow })) : [])];
+    const m = g ? (B.gated ||= {})[g] ||= { ...B, gray: G, hp: G.hp || B.hp, lanes: null, plans: null, alts: null, gated: null, gbits: g, camp: Y && Y.camp ? { ...B.camp, [Y.s]: Y.camp } : B.camp, spawns: [...(G.pack ? B.spawns.map(s => s.pack ? { ...s, pack: G.pack } : s) : B.spawns), ...more], paths: [...B.paths, ...more.map((q, i) => [B.spawns.length + i, q.e != null ? q.e : Y.side[Y.at.findIndex(a => a[0] === q.x && a[1] === q.y)]])] } : B;
     if (m === M) return; mapId = id; M = m;
     W = M.W; H = M.H; EXIT = M.exit; SLOTS = M.slots; ROOMS = M.shared ? [...SLOTS, M.shared] : SLOTS; SPAWNS = M.spawns; DOORS = M.doors; ROCK = new Array(W * H).fill(1);
     for (const s of ROOMS) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
@@ -207,19 +249,19 @@ const Sim = (() => {
     push: { n: 'Pushback', d: 'Every level you hold without a leak makes the creeps 2% tougher, up to 30%. Every life you lose eases them by 3%.' },
     strike: { n: 'Team strikes', d: 'The first time towers of two players hit the same creep within 3 seconds, it cracks: a fifth of its health is gone at once, a tenth for a boss.' },
     grave: { n: 'Boss graves', d: 'Where a boss falls, its grave stays for the rest of the match. Towers within 2.5 tiles of a grave hit 25% harder.' },
-    trick: { n: 'Boss tricks', d: 'Every boss has a trick. The Stone golem roars and stops the towers beside it for a moment, the Bone colossus breaks into three when it falls, the Rime troll heals unless it is poisoned, and the Winter King calls his guard three times.' },
+    trick: { n: 'Boss tricks', d: 'Every boss has a trick. The Stone golem roars and stops the towers beside it for a moment, the Bone colossus breaks into three when it falls, the Rime troll heals unless fire or poison hits it, at most two fifths of its health, and the Winter King calls his guard three times.' },
     air: { n: 'Heavy fliers', d: 'On the maps for two, fliers have twice the health.' },
     mate: { n: 'Stronger partner', d: 'Alone on Last Stand, the computers that hold the other side earn three quarters more gold, so that side is built up about as well as yours. On Three zones each in columns, the computers in the top and middle areas of a column nobody picked earn half more.' },
-    gate: { n: 'Gates for Gray', d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Gray’s side walls at level 4. They send a tenth of what a top gate sends at first and a third by level 30, on top of the normal waves. On Three rows with 30 levels they open at level 6 and send a little more, and Yellow’s side gates send more too. No fliers and no bosses come from Gray’s gates.' },
+    gate: { n: 'Gates for the back', d: 'Small gates in the side walls give the areas at the back something of their own to hold, on top of the normal waves. Nine players, Three rows and Last Stand have two of them, Three zones each up to eight, all from about level 3 to 7. They send between a twentieth and three fifths of what a top gate sends. Not on Neighbors, and not when so many big gates are switched on that the back has its own. No fliers and no bosses come from them.' },
     ygate: { n: 'Gates for Yellow', off: 1, d: 'On Nine players with 30 levels and gates in the top row only, two small gates open in Yellow’s side walls at level 4. They send an eighth of what a top gate sends at first and a fifth by level 30, on top of the normal waves. No fliers and no bosses come from them. Off unless you switch it on.' },
     odd: { n: 'Uneven computers', d: 'On Nine players the computers are drawn anew for every match: three are weak and two are strong: they earn less or more than the rest and build worse or better. Each one builds its own maze, no two alike, and has its own favorite tower. Never Gray. Nothing on the map marks them.' },
-    mob: { n: 'Mob rounds', d: 'On Nine players with 30 levels, the creeps on the ground come as mobs in most levels up to 21: a hundred Frost rats from every top gate on level 1, sixty Snow wolves on level 2, close on each other’s heels and each one weak. The first levels are tougher in all, so the top row lets some through and the areas behind it get work. A level pays the same gold in all. On Three rows with 30 levels the early waves are bigger as well, but not by as much.' },
+    mob: { n: 'Mob rounds', d: 'The creeps on the ground come as mobs in most levels up to about 21, close on each other’s heels and each one weak: on Nine players with 30 levels a hundred Frost rats from every top gate on level 1, on the other maps and with 40 levels up to fifty. The first levels are tougher in all, so the front lets some through and the areas behind it get work. A level pays the same gold in all.' },
     vote: { n: 'Vote on early levels', d: 'With several people in a match, “Start now” is a vote. The next level starts early once more than half of the people have pressed it: both of two, two of three, three of four. Computers have no vote. Alone, it starts at once.' },
     shell: { n: 'Shelled stragglers', d: 'On Nine players with 30 levels, the last creep from each gate is small and wears a shell of ice. Nothing can hurt it until it reaches Gray, where the shell breaks.' } };
   const SQUAD = 12, LONG = 50, PUSH = { up: .02, down: .03, max: .3 }, CRACK = .2, GRAVE = .25, GRAVE_R = 2.5, ROAR = { every: 7, r: 2.4, stun: 1.2 };
   // What a boss does on a level with boss tricks: [parts it breaks into, calls for its guard]. Its health is cut to make up for it.
   // Every boss has its own trick (house rule 'trick'), and a little less health to pay for it.
-  const TRICKS = { 8: { roar: 1, hp: .82, d: 'Roars: the towers beside it stop for a moment' }, 10: { parts: 3, hp: .72, d: 'Breaks into three when it falls' }, 11: { regen: .003, hp: .78, d: 'Heals all the time. Poison stops the healing' }, 9: { calls: 3, hp: .76, d: 'Calls his guard three times' } }, trick = k => TRICKS[k] || {};
+  const TRICKS = { 8: { roar: 1, hp: .82, d: 'Roars: the towers beside it stop for a moment' }, 10: { parts: 3, hp: .72, d: 'Breaks into three when it falls' }, 11: { regen: .003, hp: .78, d: 'Heals up to 40% of its health. Fire and poison stop the healing' }, 9: { calls: 3, hp: .76, d: 'Calls his guard three times' } }, trick = k => TRICKS[k] || {};
 
   const DIFF = {
     easy: { name: 'Gentle', hp: .92, lives: 30 }, normal: { name: 'Fair', hp: 1.2, lives: 30 },
@@ -270,7 +312,8 @@ const Sim = (() => {
 
   const PLAN = {
     trio: [[1,0,1,[4,5,9,10,11,12,6,7,0,1,2,3,8,13,14,15,16,17]],[1,1,0,[4,5,6,7,12,11,10,9,8,0,1,2,16,17,15,14,13,3]],[1,0,0,[4,5,9,10,6,7,11,12,8,13,0,1,2,3,14,15,16,17]]],
-duo: ["081828486888a8c8e8g3f3e3c3b3a38373634333231301112131415161718191a1b1c1d1e1f13a592a1415163736f7f6f5d4d5d6b7b6b5949535545556777675f97a9699bad9",
+    three: [[1,0,0,[1,2,3,0,4,5,6,7]],[1,0,0,[1,2,3,0,4,5,6,7]],[1,1,0,[6,5,4,0,1,2,3,7]],[1,1,0,[6,5,4,1,0,2,3,7]],[1,1,0,[6,5,4,1,0,2,3,7]],[1,0,0,[1,2,3,6,7,4,5,0]],[1,0,1,[10,9,8,14,11,7,6,5,4,3,2,12,13,1,0,15,16]],[1,0,1,[10,9,8,14,11,7,6,5,4,3,2,12,13,1,0,15,16]],[1,0,1,[10,9,8,14,11,7,6,5,4,3,2,12,13,1,0,15,16]],[1,0,1,[10,9,8,14,11,7,6,5,4,3,2,12,13,1,0,15,16]],[1,0,1,[10,9,8,14,11,7,6,5,4,3,2,12,13,1,0,15,16]],[1,0,1,[10,9,8,14,11,7,6,5,4,3,2,12,13,1,0,15,16]]],
+    duo: ["081828486888a8c8e8g3f3e3c3b3a38373634333231301112131415161718191a1b1c1d1e1f13a592a1415163736f7f6f5d4d5d6b7b6b5949535545556777675f97a9699bad9",
       "g8f8e8c8a88878684838280313234353638393a3c3d3e3f3g1f1e1d1c1b1a1918171615141312111da19eaf4f5f61716153435365756d7d6d574757655b4b5b6979695b93a597a99",
       "da30201112e9f8f7f6f5f4f3f2f123242527281904d0d1d2d3d5d6d76a696866646261c8b9a9718191a1b19939b3a39383758595a5b68887a74757493545534341c41689f9",
       "3ad0e0f1f2291918171615131211f3f4f5f6e7e8e9d9c9b99989796959243444647484a4b4c44837d3d5365556c6c7a8a7a667303132d2535251707172939291b1b0b2g88696", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40", "m8l8k8j8i8h8g8f8e8d8c8b888786848382818acbbcadaeagahaiakala191a1b06162636465666768696a6b6c6d6e6f6g6h6i6j6k6l6m4l4k4i4h4g4f4e4c4b4a484746444342414304151618191a1c1d1e1g1h1j1k1l2j3131211h2i032533c3b3a595a5b7c7b7a997293b2d3lbdcf2fbhcm0a9jb40"],
@@ -354,7 +397,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // On a grouped map, a person also runs the other computer areas of their column.
   function rule(S, i) { const mine = M.group && M.group.find(g => g.includes(i)); if (mine) for (const j of mine) { const q = S.P[j]; if (j !== i && q.ai && q.lord == null) { S.P[i].gold += q.gold; q.gold = 0; q.ai = null; q.lord = i; held(q); } } }
 
-  const gated = (id, L, rules) => Object.hasOwn(MAPS, id) && MAPS[id].gray && (L === 30 || L !== 40 && MAPS[id].levels === 30) ? (rules && !rules.gate ? 0 : 1) + (rules && rules.ygate && MAPS[id].gray.yellow ? 2 : 0) : 0;
+  const gated = (id, L, rules) => { const B = Object.hasOwn(MAPS, id) && MAPS[id], G = B && B.gray; if (!G) return 0; const n = L === 30 || L === 40 ? L : B.levels || 40; if (n === 40 && !G.long) return 0; const g = (rules && !rules.gate ? 0 : 1) + (rules && rules.ygate && G.yellow ? 2 : 0); return g && g + (n === 40 ? 4 : 0); };
   function create(o) {
     use(o.map, gated(o.map, o.levels, o.rules));
     const S = { v: V, map: mapId, L: o.levels === 30 || o.levels === 40 ? o.levels : M.levels || 40, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, gate: M.gbits || 0, leaks: 0, rush: 0, lost: {}, last: 0, push: 0, pend: [], clean: 0, graves: [],
@@ -369,12 +412,29 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     });
     S.cast = natures(S); S.me = slot; for (const p of S.P) if (p.human) rule(S, p.id); refresh(S); share(S); return S;
   }
+  // What a Stonewright's towers make of the maze: t.rl the longest straight lane that touches a millstone [first tile dx, dy, direction dx, dy, tiles], t.ec how often the lane comes past an echo stone.
+  const AX = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const lane = (S, x, y) => { let b = [0, 0, 0, 0, 0]; for (const [ax, ay] of AX) { const X = x + ax, Y = y + ay; if (shut(S.grid, X, Y)) continue; for (const [dx, dy] of AX) { if (dx === -ax && dy === -ay) continue; let n = 1; while (n < 20 && !shut(S.grid, X + dx * n, Y + dy * n)) n++; if (n > b[4]) b = [ax, ay, dx, dy, n]; } } return b; };
+  // Every straight lane a millstone at x, y can use, clockwise by the way the stone rolls: up, right, down, left. Stubs of one or two tiles only count when there is nothing longer.
+  const TURN = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const lanes = (S, x, y) => { const l = []; for (const [dx, dy] of TURN) for (const [ax, ay] of TURN) { const X = x + ax, Y = y + ay; if (shut(S.grid, X, Y) || dx === -ax && dy === -ay) continue; let n = 1; while (n < 20 && !shut(S.grid, X + dx * n, Y + dy * n)) n++; l.push([ax, ay, dx, dy, n]); } const long = l.filter(o => o[4] > 2); return long.length ? long : l; };
+  // The lane its owner turned it to (t.dir), as long as that lane is open, or else the longest.
+  const aimed = (S, t) => { if (t.dir) { const l = lanes(S, t.x, t.y).find(o => o.slice(0, 4).join() === t.dir); if (l) return l; } return lane(S, t.x, t.y); };
+  const walked = S => M.paths.map(([n, f]) => { const s = SPAWNS[n], out = [[s.x, s.y]]; let [x, y] = out[0]; for (let i = 0; i < 900 && !(x === EXIT[0] && y === EXIT[1]); i++) { const q = next(S.D[f], S.grid, x, y); if (q[0] === x && q[1] === y) break; [x, y] = q; out.push(q); } return out; });
+  const ECHO = 2.6, echoes = (ways, x, y) => { let most = 0, bends = 0; for (const w of ways) { let n = 0, t = 0, on = 0; for (let i = 0; i < w.length; i++) { const near = Math.hypot(w[i][0] - x, w[i][1] - y) <= ECHO; if (near && !on) n++; on = near; if (near && i && i < w.length - 1 && (w[i][0] - w[i - 1][0]) * (w[i + 1][0] - w[i][0]) + (w[i][1] - w[i - 1][1]) * (w[i + 1][1] - w[i][1]) <= 0) t++; } if (n > most || n === most && t > bends) { most = n; bends = t; } } return [Math.min(6, most), Math.min(6, bends)]; };
+  function lay(S) {
+    let ways = null; S.brg = 0;
+    for (const t of S.towers) { const T = FACTIONS[S.P[t.o].fac].towers[t.k]; if (T.fx === 'roll') t.rl = aimed(S, t); else if (T.echo) t.ec = echoes(ways ||= walked(S), t.x, t.y); else if (T.shut) S.brg = 1; }
+  }
+  // What a spot is worth to a tower that lives off the maze: the lane a stone would roll down, or how often the lane comes past. For the page, and the same numbers the rules use.
+  const spot = (S, T, x, y) => T.fx === 'roll' ? { rl: lane(S, x, y) } : T.echo ? { ec: echoes(walked(S), x, y) } : null;
+  const echo = (T, t) => T.echo && t.ec ? 1 + T.echo * (Math.max(0, t.ec[0] - 1) + (T.turns ? t.ec[1] * .5 : 0)) : 1;
   function refresh(S) {
-    S.D = flows(S.grid);
-    const oaks = S.towers.filter(t => typ(S, t).buff);
+    S.D = flows(S.grid); lay(S);
+    const oaks = S.towers.filter(t => typ(S, t).buff), keys = S.towers.filter(t => typ(S, t).key);
     const gr = S.rules && S.rules.grave ? S.graves || [] : [];
-    for (const t of S.towers) { t.gv = gr.some(q => Math.hypot(q[0] - t.x, q[1] - t.y) <= GRAVE_R) ? 1 : 0; t.b = 0; let n = 0; for (const u of oaks) if (u !== t && n < 3 && Math.hypot(u.x - t.x, u.y - t.y) <= 2.01) { n++; t.b += typ(S, u).buff; } }
-    for (const c of S.creeps) if (!CREEPS[c.k].air) { const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1]; }
+    for (const t of S.towers) { t.gv = gr.some(q => Math.hypot(q[0] - t.x, q[1] - t.y) <= GRAVE_R) ? 1 : 0; t.b = 0; let n = 0; for (const u of oaks) if (u !== t && n < 3 && Math.hypot(u.x - t.x, u.y - t.y) <= 2.01) { n++; t.b += typ(S, u).buff; } if (keys.length && typ(S, t).fx === 'grind') { let n = 0; for (const u of keys) if (u !== t && n < 2 && Math.abs(u.x - t.x) <= 1 && Math.abs(u.y - t.y) <= 1) { n++; t.b += typ(S, u).key; } } }
+    for (const c of S.creeps) if (!CREEPS[c.k].air && !(c.bk > 0)) { const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1]; }
   }
   // Returns '' when this player may build on the tile, or the reason they may not.
   function why(S, p, x, y) {
@@ -407,13 +467,14 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
 
   // ---- levels ----
   // Health of a whole level across all spawns. soft eases the opening, late raises levels 13 to 30, and from there the climb eases a little, because mazes stop getting longer.
-  const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + (M.climb && len(S) === 30 ? M.climb[0] * Math.max(0, Math.min(L, M.climb[2]) - M.climb[1]) / 18 : M.late * Math.max(0, Math.min(L, 30) - 12) / 18)) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
-  const swarm = (S, l) => { const c = CREEPS[SEQ[len(S)][Math.min(l, len(S)) - 1]]; return M.mob && len(S) === 30 && S.rules.mob !== 0 && !c.air && !c.boss && M.mob.n[l - 1] || 0; };
+  const pool = (S, L) => (len(S) === 40 && M.hp40 || M.hp) * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + (M.climb && len(S) === 30 ? M.climb[0] * Math.max(0, Math.min(L, M.climb[2]) - M.climb[1]) / 18 : (len(S) === 40 && M.late40 != null ? M.late40 : M.late) * Math.max(0, Math.min(L, 30) - 12) / 18)) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
+  const mobs = S => len(S) === 30 ? M.mob : M.long; // the mobs of this length
+  const swarm = (S, l) => { const c = CREEPS[SEQ[len(S)][Math.min(l, len(S)) - 1]]; return mobs(S) && S.rules.mob !== 0 && !c.air && !c.boss && mobs(S).n[l - 1] || 0; };
   function levelInfo(S, l) {
     const P = pace(S), L = l * P, k = SEQ[len(S)][Math.min(l, len(S)) - 1], c = CREEPS[k], mob = swarm(S, l);
-    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round((mob && M.gray?.crowd ? mob : c.c * 1.5) * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (30 - s.grow[0]))))) : mob ? Math.round(mob * (s.pack || 1)) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
+    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round((mob && M.gray?.crowd ? mob : c.c * 1.5) * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (len(S) - s.grow[0]))))) : mob ? Math.round(mob * (s.pack || 1)) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
     // What a growing gate sends comes on top: the creeps of the other gates are as tough as without it.
-    const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * (mob && M.mob.h[l - 1] || 1) * c.hp / from.reduce((a, b, i) => a + (SPAWNS[i].grow ? 0 : b), 0);
+    const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * (mob && mobs(S).h[l - 1] || 1) * c.hp / from.reduce((a, b, i) => a + (SPAWNS[i].grow ? 0 : b), 0);
     return { k, from, n, hp, gold: mob ? (95 + 34 * L) * P / n : Math.max(1, Math.round((95 + 34 * L) * P / n)) };
   }
   // Whoever stands behind the others gets fewer kills, so every level pays them extra.
@@ -435,11 +496,11 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const P = pace(S), shelled = S.rules.shell && M.shell != null && len(S) === 30 && S.level >= 1; S.level++; S.next = gap(S);
     for (const p of S.P) pay(S, p.id, stipend(S, p.id, S.level) + Math.round(early * hurry(S, S.level)), 1);
     for (const t of S.towers) { const T = typ(S, t); if (T.pays) { const n = T.pays[t.lv]; pay(S, t.o, n, 3); fx(S, { f: 'wood', x: t.x, y: t.y, o: owner(S, t.o), g: n, l: 1.1, m: 1.1 }); } }
-    const w = levelInfo(S, S.level), R = S.rules, tl = M.tail && len(S) === 30 && !CREEPS[w.k].boss && M.tail[S.diff], hp = w.hp * (tl && S.level >= tl[0] && S.level <= tl[1] ? tl[2] + (tl[3] - tl[2]) * (S.level - tl[0]) / (tl[1] - tl[0]) : 1) * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (M.mid && CREEPS[w.k].air ? M.mid : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
+    const w = levelInfo(S, S.level), R = S.rules, tl = M.tail && len(S) === 30 && !CREEPS[w.k].boss && M.tail[S.diff], hp = w.hp * (tl && S.level >= tl[0] && S.level <= tl[1] ? tl[2] + (tl[3] - tl[2]) * (S.level - tl[0]) / (tl[1] - tl[0]) : 1) * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && M.group?.length !== 3 && CREEPS[w.k].air ? 2 : 1) /* only the maps for two: on the maps for three it doubled the fliers by mistake until rules 47 */ * (M.mid && CREEPS[w.k].air ? M.mid : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
     S.pend.push(S.level);
     if (CREEPS[w.k].air) (S.sky ||= {})[S.level] = w.n; // fliers of this level still in the air or to come
     const plain = !CREEPS[w.k].air && !CREEPS[w.k].boss; // the last one out of each gate keeps its shell until Gray
-    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (swarm(S, S.level) && !SPAWNS[i].grow ? M.mob.gap : CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 && !(swarm(S, S.level) && !SPAWNS[i].grow) ? SQUAD : 0), i, k: w.k, hp: hp * (shelled && plain && j === n - 1 ? .3 : 1), g: w.gold, ug: shelled && plain && j === n - 1 ? 1 : 0 }); });
+    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (swarm(S, S.level) && !SPAWNS[i].grow ? mobs(S).gap : CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 && !(swarm(S, S.level) && !SPAWNS[i].grow) ? SQUAD : 0), i, k: w.k, hp: hp * (shelled && plain && j === n - 1 ? .3 : 1), g: w.gold, ug: shelled && plain && j === n - 1 ? 1 : 0 }); });
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * .8 : 0;
@@ -461,25 +522,35 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     if (s.air) d *= T.am || T.fly || 1;
     if (c.sh > 0) d *= 1 + (c.sa || .25);
     if (T.exec && c.hp < c.mx * .4) d *= T.exec;
-    if (T.big && s.boss) d *= T.big;
+    if (T.big && s.boss) d *= T.big; if (T.fast && s.sp >= 1.8) d *= T.fast;
     if (S.rules.strike && !c.ck && d > 0) { // towers of two players on one creep within 3 seconds: it cracks, once
       const o = owner(S, t.o); if (c.ho !== o) { c.ho2 = c.ho; c.ht2 = c.ht; c.ho = o; } c.ht = S.t;
       if (c.ho2 != null && S.t - c.ht2 < 3) { c.ck = 1; d += c.mx * (s.boss ? CRACK / 2 : CRACK); S.cracks = (S.cracks || 0) + 1; fx(S, { f: 'crack', x: c.x, y: c.y, a: s.air ? 1 : 0, o, p: c.ho2, l: .9, m: .9 }); }
     }
     const real = Math.min(d, Math.max(0, c.hp)); t.dealt += real; S.P[t.o].dealt += real; c.hp -= d; if (d > 0) c.by = t.o;
     if (T.slow && !s.free) { const f = s.boss ? T.slow / 2 : T.slow; c.sf = Math.max(c.sl > 0 ? c.sf : 0, f); c.sl = T.st; }
+    if (d > 0 && c.k === 11 && CREEPS[11].weak.includes(T.el)) c.nh = S.t + 3; // fire and poison close the troll's healing for three seconds
     if (T.poison) { c.po = Math.max(c.pt > 0 ? c.po : 0, T.poison * LV[t.lv] * (1 + boost(S, t)) * versus(T, c.k)); c.pt = 4; }
     if (T.shred) { c.sa = Math.max(c.sh > 0 ? c.sa || 0 : 0, T.shred); c.sh = 3; }
+    if (T.net && s.air && !(c.gi > S.t)) { c.gd = T.net; c.gi = S.t + T.net + 3; } // held on the ground, then free for three seconds at least
     if (T.stun && c.fi <= 0) { c.fz = s.boss ? T.stun / 2 : T.stun; c.fi = 2.5; }
   }
+  const aloft = c => CREEPS[c.k].air && !(c.gd > 0); // in the air right now: a net holds a flier on the ground for a while
   const fx = (S, f, must) => { if (must || S.fx.length < 160) S.fx.push(f); }; // must: news the players have to see, however busy the field is
-  function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !CREEPS[c.k].air) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
+  function area(S, x, y, r, d, T, t) { for (const c of S.creeps) if (c.hp > 0 && (T.air || !aloft(c)) && Math.hypot(c.x - x, c.y - y) <= r) hurt(S, c, d, T, t); }
+  const turns = (c, t, T) => c.hp > 0 && !c.ug && !CREEPS[c.k].air && !(c.bk > 0) && c.tr && c.tr.length > 2 && !(c.br && c.br.includes(t.id)) && Math.hypot(c.x - t.x, c.y - t.y) <= T.r; // a creep this bridge can send back
   function fire(S, t, T) {
     if (T.pays) return false;
-    const r = T.r + (t.lv - 1) * REACH, d = power(T, t.lv) * (1 + boost(S, t)), list = [];
+    if (T.fx === 'grind') { let hit = 0; const d = power(T, t.lv) * (1 + boost(S, t)); for (const c of S.creeps) if (c.hp > 0 && !c.ug && Math.abs(c.x - t.x) <= T.r && Math.abs(c.y - t.y) <= T.r && !aloft(c) && Math.hypot(c.x - t.x, c.y - t.y) <= T.r) { hurt(S, c, d, T, t); hit = 1; } if (hit) t.gr = S.t; return !!hit; }
+    if (T.fx === 'roll') {
+      const [ax, ay, dx, dy, n] = t.rl || [0, 0, 0, 0, 0], X = t.x + ax, Y = t.y + ay; if (!n || !S.creeps.some(c => { if (c.hp <= 0 || c.ug || aloft(c)) return false; const a = (c.x - X) * dx + (c.y - Y) * dy, b = Math.abs((c.x - X) * dy) + Math.abs((c.y - Y) * dx); return a > -.6 && a < n && b <= .7; })) return false;
+      S.shots.push({ x: X, y: Y, t: t.id, o: t.o, k: t.k, f: t.lv >= MAXLV ? t.f : null, d: power(T, t.lv) * (1 + boost(S, t)), v: [dx, dy], g: n - .6, n: n - .6, h: [] }); return true;
+    }
+    if (T.fx === 'gate') { if (!S.creeps.some(c => turns(c, t, T))) return false; t.sh = S.t + T.shut; fx(S, { f: 'gate', x: t.x, y: t.y, l: .5, m: .5 }); return true; }
+    const r = T.r + (t.lv - 1) * REACH, d = power(T, t.lv) * (1 + boost(S, t)) * echo(T, t), many = T.chorus && t.ec ? Math.max(1, t.ec[0]) : T.multi || 1, list = [];
     for (const c of S.creeps) {
       const dx = c.x - t.x, dy = c.y - t.y; if (dx > r || dx < -r || dy > r || dy < -r || c.hp <= 0 || c.ug) continue;
-      const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && s.air)) continue;
+      const s = CREEPS[c.k], q = Math.hypot(dx, dy); if (q > r || (!T.air && aloft(c))) continue;
       let v = t.md === 1 ? -c.hp : t.md === 2 ? q : c.rem;
       if (T.spread && !t.md && ((T.poison ? c.pt : c.sl) > .5 || (T.slow && s.free))) v += 5000;
       if (T.am && s.air) v -= 1e7;
@@ -490,7 +561,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     // An arc stays on its creep for as long as it can reach it.
     const c = T.ramp && list.find(l => l[1].id === t.on)?.[1] || list[0][1], F = S.P[t.o].fac;
     if (T.fx === 'nova') { area(S, t.x, t.y, r, d, T, t); fx(S, { f: 'nova', F, k: t.k, x: t.x, y: t.y, r, l: .35, m: .35 }); }
-    else if (T.fx === 'beam') { if (T.ramp) { t.hot = t.on === c.id ? Math.min(T.rampMax, t.hot + T.ramp) : 0; t.on = c.id; } hurt(S, c, d * (1 + (t.hot || 0)), T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: c.x, b: c.y, l: .28, m: .28 }); if (!T.ramp) for (let i = 1, n = 1; i < list.length && n < (T.multi || 1); i++) { const q = list[i][1]; if (q === c) continue; n++; hurt(S, q, d, T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: q.x, b: q.y, l: .28, m: .28 }); } }
+    else if (T.fx === 'beam') { if (T.ramp) { t.hot = t.on === c.id ? Math.min(T.rampMax, t.hot + T.ramp) : 0; t.on = c.id; } hurt(S, c, d * (1 + (t.hot || 0)), T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: c.x, b: c.y, l: .28, m: .28 }); if (!T.ramp) for (let i = 1, n = 1; i < list.length && n < many; i++) { const q = list[i][1]; if (q === c) continue; n++; hurt(S, q, d, T, t); fx(S, { f: 'beam', F, k: t.k, x: t.x, y: t.y, a: q.x, b: q.y, l: .28, m: .28 }); } }
     else if (T.fx === 'chain') {
       let from = t, cur = c, m = d; const hit = new Set();
       for (let i = 0; i < T.multi && cur; i++) {
@@ -516,12 +587,12 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   function natures(S) {
     if (!S.rules.odd || !M.odd) return null;
     let r = Math.abs(Math.floor(S.o.seed) * 48271 + 11) % 2147483647 || 7; const die = n => { r = r * 48271 % 2147483647; return Math.floor(r / 2147483647 * n); }, u = () => die(1000) / 1000; for (let i = 0; i < 4; i++) die(2); // a few turns first, so that seeds close to each other part ways
-    const seats = SLOTS.map((_, i) => i).filter(i => i !== M.odd.keep), able = seats.filter(i => !S.P[i].human), used = new Set(), pick = () => { let i; do i = able[die(able.length)]; while (used.has(i)); used.add(i); return i; }; // the weak and the strong are computers: a draw on a person's seat would be wasted
+    const seats = SLOTS.map((_, i) => i).filter(i => i !== M.odd.keep), able = seats.filter(i => !S.P[i].human), used = new Set(), soft = new Set(), pick = t => { const free = able.filter(i => !used.has(i)), far = t ? free : free.filter(i => !soft.has(i % 3)), l = far.length ? far : free, i = l[die(l.length)]; used.add(i); if (!t) soft.add(i % 3); return i; }; // never two weak ones in the same column, where everything they let past would fall on whoever stands below; // the weak and the strong are computers: a draw on a person's seat would be wasted
     const N = SLOTS.map(() => null), kinds = MAZES[M.plan || M.base || mapId] || [];
     for (const i of seats) N[i] = { m: 1, tier: 1, h: '', fav: [1, 2, 4][die(3)], fin: die(3), plan: 0, cut: .85 + u() * .15 };
     // What shows in a match is who earns how much, and the shape of the maze; the other habits barely move a kill. So five seats
     // earn clearly less or more than the rest, and nobody builds half a maze or forgets the fliers any more.
-    for (const [t, m] of able.length >= 5 ? [[0,0.75],[0,0.75],[0,0.85],[2,1.25],[2,1.4]] : able.length >= 3 ? [[0,0.75],[0,0.85],[2,1.35]] : []) { const n = N[pick()]; n.tier = t; n.m = m; }
+    for (const [t, m] of able.length >= 5 ? [[0,0.75],[0,0.75],[0,0.85],[2,1.25],[2,1.4]] : able.length >= 3 ? [[0,0.75],[0,0.85],[2,1.35]] : []) { const n = N[pick(t)]; n.tier = t; n.m = m; }
     // Its way of building, and a maze of a kind nobody else in this match has. Seats with the fewest kinds left choose first.
     const cells = t => t.map(([x, y]) => y * 17 + x), turn = c => c.map(q => q - 2 * (q % 17) + 16), near = (a, b) => { const q = new Set(b); let n = 0; for (const c of a) if (q.has(c)) n++; return n / (a.length + b.length - n); };
     const like = (a, b) => Math.max(near(a, b), near(a, turn(b)), near(a.slice(0, 28), b.slice(0, 28)), near(a.slice(0, 28), turn(b.slice(0, 28))));
@@ -556,6 +627,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const fits = T => { let v = 0; for (let l = L + 1; l <= Math.min(len(S), L + 4); l++) { const c = levelInfo(S, l).k; v += CREEPS[c].air ? T.air ? versus(T, c) * (T.am || 1) : 0 : versus(T, c); } return .4 + v / 4; };
     // How much of the creeps' walk through this area a tower stands beside. Strong towers and upgrades go where that is highest.
     const seen = t => { near ||= (routes(S.grid) || []).flat().filter(([x, y]) => { const r = room(x, y); return r === p.id || r === SLOTS.length && !!M.halves?.[p.id]; }); let n = 0; for (const [x, y] of near) if (Math.abs(x - t.x) < 3 && Math.abs(y - t.y) < 3) n++; return n; };
+    const fit = (k, t) => { const T = tw[k]; if (T.fx === 'roll') return lane(S, t.x, t.y)[4]; if (T.echo) { const e = echoes(ways ||= walked(S), t.x, t.y); return e[0] * 3 + e[1]; } return seen(t); }; let ways = null;
     const sky = t => Math.min(...M.paths.map(([n], i) => { let [ax, ay] = [SPAWNS[n].x, SPAWNS[n].y], d = 99; for (const [bx, by] of LANES[i]) { const l = (bx - ax) ** 2 + (by - ay) ** 2, u = Math.max(0, Math.min(1, ((t.x - ax) * (bx - ax) + (t.y - ay) * (by - ay)) / l)); d = Math.min(d, Math.hypot(t.x - ax - u * (bx - ax), t.y - ay - u * (by - ay))); [ax, ay] = [bx, by]; } return SPAWNS[n].ground ? 99 : Math.round(d); }));
     const raid = !lazy && [L + 1, L + 2].some(l => l <= len(S) && CREEPS[levelInfo(S, l).k].air); // fliers are coming: anti-air first
     if (raid) { // every anti-air tower under a flight line is brought up to what the level asks for, before anything else is upgraded
@@ -570,11 +642,12 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     // One thing at a time, at the pace of a person clicking: a tower, a swap or an upgrade.
     const open = plan.filter(([x, y]) => !S.grid[y * W + x]), up = plan.length - open.length;
     // Swap a cheap tower in a busy spot for a specialist. Flier defense comes first, the rest once a second wall is on its way.
-    const q = Math.max(0, up - 8), like = k => N ? k === N.fav ? N.keen : N.like : 1, want = [0, Math.min(q / 8 * like(1), tw[1].most || 99), q / 6 * like(2), lazy ? up / 45 : (up / 11 + (L > 1 ? 1 : 0)) * (N ? N.aa : 1), L > 7 ? q / 7 * like(4) : 0];
+    const q = Math.max(0, up - 8), like = k => N ? k === N.fav ? N.keen : N.like : 1, want = [0, Math.min(q / 8 * like(1), tw[1].most || 99), q / 6 * like(2), lazy ? up / 45 : (up / (tw[0].fx === 'grind' ? 7 : 11) + (L > 1 ? 1 : 0)) * (N ? N.aa : 1), L > 7 ? q / 7 * like(4) : 0];
     let k = 0; if (up >= 8) for (const i of [3, ...[4, 2, 1].sort((a, b) => fits(tw[b]) - fits(tw[a]))]) if (cnt[i] < Math.floor(want[i])) { k = i; break; }
+    if (!k && tw[0].fx === 'grind' && up >= 4 && cnt[2] < 2) k = 2; // walls that only grind need help before the maze is long
     if (k) {
       if (p.gold < tw[k].cost) return;
-      const c = S.towers.filter(t => t.o === p.id && t.k === 0 && t.lv < 3).map(t => [k === 3 ? -sky(t) : seen(t), t]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map(a => a[1]); // anti-air goes under the fliers' lines
+      const c = S.towers.filter(t => t.o === p.id && t.k === 0 && t.lv < 3).map(t => [k === 3 ? -sky(t) : fit(k, t), t]).sort((a, b) => b[0] - a[0] || a[1].id - b[1].id).map(a => a[1]); // anti-air goes under the fliers' lines
       if (c.length) { const t = c[Math.floor(rnd(S) * Math.min(3, c.length))]; sell(S, t); if (build(S, p, k, t.x, t.y)) build(S, p, 0, t.x, t.y); return; }
     }
     if (open.length && (up < 18 || p.worth / up > (18 + (up - 18) * .8) * (N ? N.tall : 1))) { if (p.gold < 10) return; if (open.slice(0, 6).some(([x, y]) => !build(S, p, 0, x, y))) return; }
@@ -613,11 +686,13 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       if (s.heal) { c.w += dt; if (c.w > 2) { c.w = 0; for (const q of S.creeps) if (q.hp > 0 && !(q.hw > S.t) && Math.hypot(q.x - c.x, q.y - c.y) < 2) { q.hw = S.t + 1.95; if ((q.hl || 0) < HEALS) { const h = Math.min(q.mx * .025, q.mx - q.hp); q.hl = (q.hl || 0) + h / q.mx; q.hp += h; } } fx(S, { f: 'heal', x: c.x, y: c.y, r: 2, l: .5, m: .5 }); } }
       if (s.boss && S.rules.trick && !c.part) {
         const T = trick(c.k); c.w += dt; if (T.roar && c.w > ROAR.every) { c.w = 0; let n = 0; for (const t of S.towers) if (Math.hypot(t.x - c.x, t.y - c.y) <= ROAR.r) { t.cd = Math.max(t.cd, 0) + ROAR.stun; t.zz = S.t + ROAR.stun; n++; } fx(S, { f: 'roar', x: c.x, y: c.y, r: ROAR.r, n, l: .8, m: .8 }, 1); }
-        if (T.regen && c.hp > 0 && c.hp < c.mx && !(c.pt > 0) && !(M.mend && c.hr >= M.mend)) { const h = Math.min(c.mx - c.hp, c.mx * T.regen * dt); if (M.mend) c.hr = (c.hr || 0) + h / c.mx; c.hp += h; } // the troll heals, unless it is poisoned
+        if (T.regen && c.hp > 0 && c.hp < c.mx && !(c.pt > 0) && !(c.nh > S.t) && !(c.hr >= MEND)) { const h = Math.min(c.mx - c.hp, c.mx * T.regen * dt); c.hr = (c.hr || 0) + h / c.mx; c.hp += h; } // the troll heals, unless it is poisoned or was just hit with fire or poison, and never more than MEND of its health in its whole life
         if (T.calls && c.hp > 0 && (c.cl || 0) < T.calls && c.hp < c.mx * (1 - ((c.cl || 0) + 1) / (T.calls + 1))) { // the Winter King calls his guard at three quarters, half and a quarter of his health
-          c.cl = (c.cl || 0) + 1; const g = levelInfo(S, len(S) - 2); for (let i = 0; i < 5; i++) born.push({ ...c, id: S.nid++, k: g.k, hp: g.hp * .45, mx: g.hp * .45, b: 0, part: 1, w: 0, cl: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .3 + i * .22, fi: 0, lf: 1 }); fx(S, { f: 'guard', x: c.x, y: c.y, l: 1.2, m: 1.2 }, 1); }
+          c.cl = (c.cl || 0) + 1; const g = levelInfo(S, len(S) - 2); for (let i = 0; i < 5; i++) born.push({ ...c, tr: [], br: [], bk: 0, id: S.nid++, k: g.k, hp: g.hp * .45, mx: g.hp * .45, b: 0, part: 1, w: 0, cl: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .3 + i * .22, fi: 0, lf: 1 }); fx(S, { f: 'guard', x: c.x, y: c.y, l: 1.2, m: 1.2 }, 1); }
       }
       if (c.fz > 0) { c.fz -= dt; continue; }
+      if (c.gd > 0) { c.gd -= dt; continue; }
+      if (c.bk > 0 && (c.bk -= dt) <= 0) { c.bk = 0; const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1]; } // turns round again at once, just as refresh() would have it: a friend who loads the match here must see the same
       let step = s.sp * (c.fast || 1) * (c.sl > 0 && !s.free ? 1 - c.sf : 1) * dt;
       if (s.air) { const lane = LANES[c.ln]; let to = lane[c.wp], dx = to[0] - c.x, dy = to[1] - c.y, l = Math.hypot(dx, dy); c.rem = l; for (let i = c.wp; i < lane.length - 1; i++) c.rem += Math.hypot(lane[i + 1][0] - lane[i][0], lane[i + 1][1] - lane[i][1]); if (l <= step + (c.wp < lane.length - 1 ? .35 : 0)) { if (c.wp === lane.length - 1) c.out = 1; else c.wp++; } else { c.x += dx / l * step; c.y += dy / l * step; } }
       else {
@@ -626,14 +701,24 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
           if (l > step) { c.x += dx / l * step; c.y += dy / l * step; break; }
           c.x = c.cx = c.nx; c.y = c.cy = c.ny; step -= l;
           if (c.cx === EXIT[0] && c.cy === EXIT[1]) { c.out = 1; break; }
+          if (c.bk > 0) { const q = c.tr.pop(); if (q != null && S.grid[q] === 0) { c.nx = q % W; c.ny = (q - c.nx) / W; continue; } c.bk = 0; c.tr = []; } // on its way back from a drawbridge
+          if (S.brg) { (c.tr ||= []).push(c.cy * W + c.cx); if (c.tr.length > 24) c.tr.shift(); }
           const n = next(S.D[c.f], S.grid, c.cx, c.cy); c.nx = n[0]; c.ny = n[1];
         }
         c.rem = S.D[c.f][c.ny * W + c.nx] + Math.hypot(c.nx - c.x, c.ny - c.y);
       }
-      const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at) { if (S.P[c.at] && !c.ug) { S.P[c.at].passed++; if (r < S.P.length && owner(S, r) !== owner(S, c.at)) c.lk = 1; } if (c.ug && r === M.shell) { c.ug = 0; fx(S, { f: 'shell', x: c.x, y: c.y, l: .8, m: .8 }); } c.at = r; c.hop = (c.hop || 0) + 1; } // lk: somebody else let it through
+      const r = room(Math.round(c.x), Math.round(c.y)); if (r >= 0 && r !== c.at && !(c.bk > 0)) { if (S.P[c.at] && !c.ug) { S.P[c.at].passed++; if (r < S.P.length && owner(S, r) !== owner(S, c.at)) c.lk = 1; } if (c.ug && r === M.shell) { c.ug = 0; fx(S, { f: 'shell', x: c.x, y: c.y, l: .8, m: .8 }); } c.at = r; c.hop = (c.hop || 0) + 1; } // lk: somebody else let it through
     }
     if (S.creeps.length) for (const t of S.towers) { t.cd -= dt; if (t.cd <= 0) { const T = typ(S, t); t.cd = fire(S, t, T) ? T.cd : .1 + (t.id % 5) * .01; } }
+    if (S.brg) for (const t of S.towers) if (t.sh > S.t) { const T = typ(S, t); for (const c of S.creeps) if (turns(c, t, T)) { // a shut drawbridge turns back whatever reaches it
+      (c.br ||= []).push(t.id); hurt(S, c, power(T, t.lv) * (1 + boost(S, t)), T, t); c.bk = (t.sh - S.t) * (CREEPS[c.k].boss ? .5 : 1); const at = c.cy * W + c.cx; if (c.tr[c.tr.length - 1] === at) c.tr.pop(); c.nx = c.cx; c.ny = c.cy; } }
     S.shots = S.shots.filter(s => {
+      if (s.v) { // a rolling stone
+        const t = S.towers.find(t => t.id === s.t) || { o: s.o, lv: 1, b: 0, dealt: 0 }, T0 = FACTIONS[S.P[s.o].fac].towers[s.k], T = s.f != null && T0.fin ? final(T0, s.f) : T0, l = Math.min(s.g, 8 * dt);
+        s.x += s.v[0] * l; s.y += s.v[1] * l; s.g -= l;
+        for (const c of S.creeps) if (c.hp > 0 && !c.ug && !s.h.includes(c.id) && !aloft(c) && Math.abs(c.x - s.x) <= .75 && Math.abs(c.y - s.y) <= .75) { s.h.push(c.id); hurt(S, c, s.d, T, t); }
+        if (s.g > 1e-6) return true; if (!T.back || s.z) return false; s.z = 1; s.g = s.n; s.v = [-s.v[0], -s.v[1]]; s.h = []; return true;
+      }
       const c = byId.get(s.to); if (c && c.hp > 0) { s.a = c.x; s.b = c.y; }
       const dx = s.a - s.x, dy = s.b - s.y, l = Math.hypot(dx, dy), F = S.P[s.o].fac, T0 = FACTIONS[F].towers[s.k], T = s.f != null && T0.fin ? final(T0, s.f) : T0, v = (T.fx === 'lob' ? 7 : 11) * dt; // what lands is what the tower had become when it fired
       if (l > v) { s.x += dx / l * v; s.y += dy / l * v; return true; }
@@ -647,7 +732,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
         if (CREEPS[c.k].boss && !c.part) {
           if (S.rules.grave && c.l < len(S)) { S.graves.push([Math.round(c.x), Math.round(c.y)]); grave = 1; fx(S, { f: 'grave', x: Math.round(c.x), y: Math.round(c.y), l: 3, m: 3 }, 1); }
           const n = S.rules.trick ? trick(c.k).parts || 0 : 0; // the colossus breaks into smaller, faster ones that walk on from where it fell
-          for (let i = 0; i < n; i++) born.push({ ...c, id: S.nid++, hp: c.mx * .12, mx: c.mx * .12, b: 0, part: 1, sz: .62, fast: 1.2, lf: 1, w: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .25 + i * .3, fi: 0 });
+          for (let i = 0; i < n; i++) born.push({ ...c, tr: [], br: [], bk: 0, id: S.nid++, hp: c.mx * .12, mx: c.mx * .12, b: 0, part: 1, sz: .62, fast: 1.2, lf: 1, w: 0, ck: 0, ho: null, ho2: null, sl: 0, sf: 0, po: 0, pt: 0, sh: 0, fz: .25 + i * .3, fi: 0 });
         }
         // Half the bounty goes to whoever landed the kill, half is split across the team.
         // Where the map says so (fade), a kill pays in full in the first area a creep walks into and less in each one after: letting it through costs gold.
@@ -689,13 +774,13 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       if (S.level) S.early.push([S.level + 1, i, Math.ceil(Math.max(0, S.next))]); call(S); if (live) S.hot = S.level; return ''; } // who called what early, and the seconds skipped
     if (c.a === 'give') { const q = int(c.to, S.P.length) && !common(S, c.to) && owner(S, c.to) !== i && purse(S, c.to); return q && give(S, p, q, 50) ? '' : 'No gold to give'; }
     const t = S.towers.find(t => t.id === c.id); if (!t) return 'That tower is gone'; if (!runs(S, t.o, i)) return 'That tower belongs to ' + SLOTS[t.o].n;
-    if (c.a === 'up') return upgrade(S, p, t, c.f); if (c.a === 'sell') { sell(S, t); return ''; } if (c.a === 'aim') { t.md = (t.md + 1) % 3; return ''; }
+    if (c.a === 'up') return upgrade(S, p, t, c.f); if (c.a === 'sell') { sell(S, t); return ''; } if (c.a === 'aim' && typ(S, t).fx === 'roll') { const l = lanes(S, t.x, t.y), i = l.findIndex(o => o.slice(0, 4).join() === String((t.rl || []).slice(0, 4))); if (!l.length) return 'No lane beside it'; t.rl = l[(i + 1) % l.length]; t.dir = t.rl.slice(0, 4).join(); return ''; } if (c.a === 'aim') { t.md = (t.md + 1) % 3; return ''; }
     return 'Unknown order';
   }
   const save = S => JSON.stringify(S, (k, v) => k === 'D' || k === 'fx' ? undefined : v);
   function load(txt) { const S = JSON.parse(txt); if (S.v !== V) return null; use(S.map, S.gate); S.fx = []; refresh(S); return S; }
   use('trio');
-  return { V, HEALS, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, votes, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, save, load,
-    get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, get PATHS() { return M.paths; }, get gray() { return M.gated === null; }, layoutFor, natures, ALT, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
+  return { V, HEALS, RULES, GRAVE, GRAVE_R, trick, len, SEQ, stipend, hurry, gap, power, FRESH, GRACE, RUSH, REACH, WEAK, RESIST, EL, versus, MAXLV, LEVELS, LV, FACTIONS, CREEPS, MAPS, DIFF, use, create, step, exec, build, why, sell, refund, upgrade, upCost, lanes, give, owner, runs, common, price, buyable, room, routes, levelInfo, locked, votes, extra, BASE, trip, cutters, wood, baseCost, boost, call, typ, spot, echo, save, load,
+    MEND, get map() { return mapId; }, get W() { return W; }, get H() { return H; }, get SLOTS() { return SLOTS; }, get ROOMS() { return ROOMS; }, get SPAWNS() { return SPAWNS; }, get DOORS() { return DOORS; }, get ROCK() { return ROCK; }, get BASES() { return BASES; }, get EXIT() { return EXIT; }, get PLANS() { return PLANS; }, get LANES() { return LANES; }, get PATHS() { return M.paths; }, get gray() { return M.gated === null; }, layoutFor, natures, ALT, found, get group() { return M.group; }, get prefer() { return M.prefer; } };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
