@@ -373,3 +373,5 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #score .df{color:#ffd86b;font-weight:700}
 #town .steps{font-size:15px;margin:6px 0 9px}#town .steps th{text-align:right;color:var(--mute);font-weight:500;font-size:13px}#town .steps td+td{width:auto}#town .steps .cur td{color:#ffd86b;font-weight:800}#town .steps .was td{opacity:.5}
 #menu.one:not(.title){background:#0b2220}
+#maps .fit{display:block;grid-column:2;font-style:normal;font-size:12px;line-height:1.3;color:#8fb0a9}#maps .fit.yes{justify-self:start;color:#0b2220;background:#ffd86b;font-weight:800;padding:0 7px;border-radius:9px;margin-top:2px}#menu.one #maps canvas{grid-row:1/5}
+#pair h3{margin:8px 0 4px}#pair .opts button{font-size:15px;padding:4px 8px}#menu.one #pair .opts{flex-wrap:wrap}

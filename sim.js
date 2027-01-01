@@ -144,7 +144,7 @@ const Sim = (() => {
     },
     side: {
       mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.05, 1.02, 1, 1.01], gap: 0.25}, long: {n: [20, 12, 10, 0, 10, 25, 13, 0, 10, 0, 25, 14, 13, 0, 8, 20, 9, 0, 7, 0, 17, 10, 8, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25},
-      name: 'Neighbors', d: 'For two, with no computers. Smaller and quicker than Last Stand. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
+      of: 'duo', /* listed under Last Stand in the setup: Marty calls them one map in two layouts */ name: 'Neighbors', d: 'For two, with no computers. Smaller and quicker than Last Stand. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
       W: 33, H: 31, exit: [16, 30], hp: 600, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you.', 'The right lane, two areas deep. The Crossing is for both of you.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
