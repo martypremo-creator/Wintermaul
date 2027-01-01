@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-build="50">
+<html lang="en" data-build="50.1">
 <head>
 <meta charset="utf-8">
 <title>Rimewall maze defense</title>
 <meta name="claude:search" content="An original cooperative tower defense game inspired by the maul maps of Warcraft 3, played with computer teammates. The player picks a two-player, side-by-side or nine-player snowy map and a color, builds a maze of towers and holds forty levels of creeps with the team. Dark spruce frame with lingonberry red accents. Also known as maul, mazing TD or co-op TD.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=50.1">
 </head>
 <body>
 <header>
@@ -33,6 +33,7 @@
     <button id="bFull">Full screen</button>
     <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
     <button id="bMusic" title="Music (B)" aria-pressed="true">Music</button>
+    <label id="vol">Music volume<input id="iVol" type="range" min="0" max="100" step="5"></label>
     <button id="bNext" title="Next song (J)">Next song</button><p id="song"></p>
     <button id="bSend" hidden title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button>
     <button id="bLog">Copy chat and report</button>
@@ -92,15 +93,15 @@
 <div id="end" hidden></div>
 <div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="tip" role="tooltip" hidden></div>
-<script src="sim.js?v=50"></script>
-<script src="gates.js?v=50"></script>
-<script src="art.js?v=50"></script>
-<script src="crew.js?v=50"></script>
+<script src="sim.js?v=50.1"></script>
+<script src="gates.js?v=50.1"></script>
+<script src="art.js?v=50.1"></script>
+<script src="crew.js?v=50.1"></script>
 <script src="vendor/peerjs.min.js"></script>
-<script src="demo.js?v=50"></script>
-<script src="net.js?v=50"></script>
-<script src="music.js?v=50"></script>
-<script src="rank.js?v=50"></script>
-<script src="ui.js?v=50"></script>
+<script src="demo.js?v=50.1"></script>
+<script src="net.js?v=50.1"></script>
+<script src="music.js?v=50.1"></script>
+<script src="rank.js?v=50.1"></script>
+<script src="ui.js?v=50.1"></script>
 </body>
 </html>

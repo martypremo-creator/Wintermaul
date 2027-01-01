@@ -6,10 +6,10 @@ ui: {
   const opt = Object.assign({ fac: 0, map: 'nine', path: false, team: true, slot: 1, diff: 'normal', sound: true, music: true, seen: 0 }, JSON.parse(store.get('opt4') || '{}'), { team: true }); opt.v = 8; { const OFF = { shell: 1, ygate: 1 }, fresh = opt.rv !== 2; opt.rv = 2; opt.rules = Object.fromEntries(Object.keys(Sim.RULES).map(k => [k, OFF[k] && (fresh || !opt.rules || opt.rules[k] == null) ? 0 : opt.rules && opt.rules[k] === 0 ? 0 : 1])); } // house rules: on unless switched off. Those in OFF start switched off, also for whoever had them on only because everything used to be on (Marty on the shells: a forced miss on the top row is annoying)
   // A visit always starts on Nine players, alone, with the gates last used. The seat is kept only if it was picked on that map.
   if (!opt.map.startsWith('nine')) { opt.map = 'nine' + (/Plus$|All$/.exec(opt.map) || [''])[0]; opt.slot = 1; } let chose = false, gated = false, byHand = false; // whether a map was picked by hand since
-  const BUILD = +document.documentElement.dataset.build, MADE = 50; // MADE is this file's own version, raised with every release
+  const BUILD = +document.documentElement.dataset.build, MADE = 50.1; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Three rows with 30 levels: bigger early waves, stronger side gates in Yellow from level 5 and two new small gates in Gray from level 6. In the lobby everybody votes on the map and presses Ready. New music.';
+  const NEWS = 'Calmer music: softer drums, slower songs and long stretches without a tune. Options has a slider for the music volume. Three rows with 30 levels has bigger early waves and two small gates in Gray from level 6.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -842,6 +842,7 @@ function welcome() {
   const fxSay = () => { $('bSound').setAttribute('aria-pressed', opt.sound); $('bFx').setAttribute('aria-pressed', opt.sound); $('bFx').innerHTML = ICON('fx', opt.sound); $('bFxT').innerHTML = `${ICON('fx', opt.sound)}<span>Sounds: ${opt.sound ? 'on' : 'off'}</span>`; }; fxSay();
   $('bSound').onclick = $('bFx').onclick = $('bFxT').onclick = e => { e.stopPropagation(); opt.sound = !opt.sound; breeze(); fxSay(); keep(); };
   const tune = () => { $('bMusic').setAttribute('aria-pressed', opt.music); $('bNote').setAttribute('aria-pressed', opt.music); $('bNote').innerHTML = ICON('music', opt.music); $('bTune').innerHTML = `${ICON('music', opt.music)}<span>Music: ${opt.music ? 'on' : 'off'}</span>`; }; tune(); // the buttons say what is saved, from the first moment
+  $('iVol').value = opt.vol ?? 50; Music.loud($('iVol').value / 100); $('iVol').oninput = () => { opt.vol = +$('iVol').value; Music.loud(opt.vol / 100); keep(); }; $('iVol').onchange = () => $('iVol').blur(); // blur: the arrow keys belong to the map again
   const music = () => { tune(); Music.set(opt.music && !document.hidden); breeze(); };
   $('bMusic').onclick = $('bNote').onclick = $('bTune').onclick = e => { e.stopPropagation(); opt.music = !opt.music; music(); keep(); };
   addEventListener('pointerdown', e => { if (!Music.state.on && opt.music && !e.target.closest('#bMusic,#bNote,#bTune,#bFx,#bFxT')) music(); });

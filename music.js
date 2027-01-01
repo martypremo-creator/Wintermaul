@@ -3,7 +3,7 @@
 // about, a theme for each boss, and a pulse on top when few lives are left.
 // Notes are scale degrees in hex: 0 is the key note, 7 the octave. In a tune, '.' is a rest and '-' holds the note before it.
 const Music = (() => {
-  let ac, out, mus, echo, lp, hall, bed, noise, wind, timer, song = 0, step = 0, when = 0, on = false, breeze = false, told = () => { };
+  let ac, out, mus, echo, lp, hall, bed, noise, wind, timer, loud = .5, song = 0, step = 0, when = 0, on = false, breeze = false, told = () => { };
   let want = { m: 0, boss: 0, low: 0, crowd: 0 }, now = { m: 0, low: 0, crowd: 0 }, hit = 0; // want: what the match asks for. now: what is being played, taken over on a beat
   const MINOR = [0, 2, 3, 5, 7, 8, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11], PHRYG = [0, 1, 3, 5, 7, 8, 10], HARM = [0, 2, 3, 5, 7, 8, 11], MIXO = [0, 2, 4, 5, 7, 9, 10];
   // a, b: four bars each. ca, cb: the chord under each bar. k, s, h: kick, snare and hat. bass: 0 root, 4 fifth, 7 octave.
@@ -35,7 +35,8 @@ const Music = (() => {
       a: ['b---9-7-b---e---', 'c---9-7-c---e---', 'a---7-a-c-b-a---', 'b---8-6-b---d---'], b: ['e-c-a-c-e---c---', 'e-b-9-b-e---b---', 'c-9-7-9-c-e-c-9-', 'd---b---8---6---'] }];
   const FIRST = SONGS.findIndex(s => s.boss), WHO = { 8: FIRST, 10: FIRST + 1, 11: FIRST + 2, 9: FIRST + 3 }; // golem, colossus, troll, king
   // How a song runs, four bars at a time: i without the tune, a hook, b answer, c a break, 2 the hook with a second voice.
-  const FORM = 'iaba2cb2', BFORM = 'a2b2cab2';
+  // Half of it is without a tune: matches are long, and with the full band all the time it was too much (Marty, with three players).
+  const FORM = 'iaciibci', BFORM = 'aibicabi';
   const hz = m => 440 * 2 ** ((m - 69) / 12), pitch = (s, d) => s.key + 12 * Math.floor(d / 7) + s.scale[((d % 7) + 7) % 7];
   let narrow;
 
@@ -54,40 +55,40 @@ const Music = (() => {
   };
   const boom = (t, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(165, t); o.frequency.exponentialRampToValueAtTime(44, t + .11); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.connect(g).connect(out); o.start(t); o.stop(t + .3); };
   function hiss(t, d, v, type, f, q = .7) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d + .02); }
-  const snare = (t, v) => { hiss(t, .17, v * .8, 'bandpass', 2100); tone(190, t, .11, v * .6, 'triangle', .002, { to: out }); }, hat = (t, v, open) => hiss(t, open ? .2 : .045, v, 'highpass', 8200), crash = t => { hiss(t, 1.3, .13, 'highpass', 5200); boom(t, .4); }, tom = (t, f, v) => tone(f, t, .22, v, 'sine', .002, { to: out, from: f * 1.7 });
+  const snare = (t, v) => { hiss(t, .17, v * .8, 'bandpass', 2100); tone(190, t, .11, v * .6, 'triangle', .002, { to: out }); }, hat = (t, v, open) => hiss(t, open ? .2 : .045, v, 'highpass', 8200), crash = t => { hiss(t, 1.3, .035, 'highpass', 5200); boom(t, .2); }, tom = (t, f, v) => tone(f, t, .22, v, 'sine', .002, { to: out, from: f * 1.7 });
 
   const swell = (t, d) => { const o = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); o.buffer = noise; o.loop = true; f.type = 'bandpass'; f.Q.value = 2.5; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(900, t + d * .5); f.frequency.linearRampToValueAtTime(240, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.05, t + d * .5); g.gain.linearRampToValueAtTime(.0001, t + d); o.connect(f).connect(g); g.connect(out); g.connect(hall); o.start(t); o.stop(t + d + .05); }; // air that rises and falls
   let lastF = 0;
   function play(i, t) {
     const s = SONGS[song], e = 15 / tempo(s), form = s.boss ? BFORM : FORM, b = i % 16, bar = Math.floor(i / 16), sec = form[Math.floor(bar / 4) % form.length], q = bar % 4;
     if (b % 4 === 0) { // the band takes over what the match asks for on the next beat, with a crash when a fight begins
-      const m = Math.min(want.m, 2), up = m > now.m || hit; hit = 0; now = { m, low: want.low, crowd: want.crowd }; lp.frequency.setTargetAtTime(m ? 5200 : 1900, t, up ? .5 : 1.2); if (up) crash(t);
+      const m = Math.min(want.m, 2), up = m > now.m || hit; hit = 0; now = { m, low: want.low, crowd: want.crowd }; lp.frequency.setTargetAtTime(m > 1 ? 3800 : m ? 2900 : 1900, t, up ? .5 : 1.2); if (up) crash(t);
     }
-    const calm = !now.m, big = now.m > 1 || now.crowd, chords = sec === 'b' ? s.cb : s.ca, tune = sec === 'b' ? s.b : s.a, root = chords[q], chord = [root, root + 2, root + 4], fill = q === 3 && b >= 12;
+    const calm = !now.m, big = now.m > 1, chords = sec === 'b' ? s.cb : s.ca, tune = sec === 'b' ? s.b : s.a, root = chords[q], chord = [root, root + 2, root + 4], fill = q === 3 && b >= 12;
     // beat
     if (!calm) {
-      const rest = sec === 'c' && !big; if (s.k[b] === 'x' && !fill || b === 0) boom(t, rest ? .2 : .32);
-      if (fill) { tom(t, [220, 180, 145, 110][b - 12], .24); snare(t, .06 + (b - 12) * .03); } else if (s.s[b] === 'x' && !rest) snare(t, b % 4 ? .09 : .21);
-      if (s.h[b] === 'x' || big) hat(t, (s.h[b] === 'x' ? .05 : .022) * (b % 4 === 2 ? 1.25 : 1), b === 14 && q % 2);
+      const rest = sec === 'c' && !big; if (s.k[b] === 'x' && !fill || b === 0) boom(t, rest ? .09 : big ? .2 : .14);
+      if (fill) { if (big || Math.floor(bar / 4) % 2) tom(t, [220, 180, 145, 110][b - 12], .1); } else if (s.s[b] === 'x' && !rest) snare(t, (b % 4 ? .03 : .09) * (big ? 1.5 : 1));
+      if (s.h[b] === 'x' && (big || b % 2 === 0)) hat(t, (big ? .025 : .015) * (b % 4 === 2 ? 1.25 : 1), b === 14 && q % 2);
     } else if (b === 0 && q % 2 === 0) tom(t, 52, .13); // building: a far heartbeat, no drums
     // the bed: wide, slow chords and a low drone under everything, always there, so a wave grows out of it
-    if (b === 0) { const low = s.key - (s.key > 58 ? 12 : 0), span = e * 16, v = calm ? 1 : .8; for (const d of [...chord, root + 6]) for (const off of [-9, 8]) tone(hz(pitch(s, d) - s.key + low), t, span * 1.5, (d === root + 6 ? .008 : .02) * v, 'sawtooth', span * .45, { to: bed, off }); tone(hz(low - 12 + s.scale[0]), t, span * 1.3, .05 * v, 'sine', span * .3, { to: bed }); if (q === 1 && calm) swell(t, span * 1.6); if (q === 2 && (calm || sec === 'c')) tone(hz(pitch(s, root + 4) - s.key + low + 12), t + e * 6, span * .9, .012, 'triangle', span * .4, { to: bed, shake: .004, wet: 1 }); }
+    if (b === 0) { const low = s.key - (s.key > 58 ? 12 : 0), span = e * 16, v = 1; for (const d of [...chord, root + 6]) for (const off of [-9, 8]) tone(hz(pitch(s, d) - s.key + low), t, span * 1.5, (d === root + 6 ? .008 : .02) * v, 'sawtooth', span * .45, { to: bed, off }); tone(hz(low - 12 + s.scale[0]), t, span * 1.3, .05 * v, 'sine', span * .3, { to: bed }); if (q === 1 && calm) swell(t, span * 1.6); if (q === 2 && (calm || sec === 'c')) tone(hz(pitch(s, root + 4) - s.key + low + 12), t + e * 6, span * .9, .012, 'triangle', span * .4, { to: bed, shake: .004, wet: 1 }); }
     // bass
     if (calm) { if (b === 0) tone(hz(pitch(s, root) - (s.key > 58 ? 24 : 12)), t, e * 15, .05, 'sine', .12, { hold: 1 }); }
-    else if (s.bass[b] !== '.') { const f = hz(pitch(s, root + +s.bass[b]) - (s.key > 58 ? 36 : 24)); tone(f, t, e * 1.5, .06, 'sawtooth', .004); tone(f, t, e * 1.7, .065, 'triangle', .004); }
+    else if (s.bass[b] !== '.') { const f = hz(pitch(s, root + +s.bass[b]) - (s.key > 58 ? 36 : 24)); if (big) tone(f, t, e * 1.5, .025, 'sawtooth', .004); tone(f, t, e * 1.7, .055, 'triangle', .008); }
     // chords: long while you build, short stabs off the beat in a fight
-    if (!calm && (b === 6 || b === 14 && big)) for (const d of chord) tone(hz(pitch(s, d) - (s.key > 58 ? 12 : 0)), t, calm ? e * 15.5 : e * 1.6, calm ? .016 : .034, calm ? 'triangle' : 'sawtooth', calm ? .25 : .005, calm ? {} : { off: d * 3 });
+    if (big && b === 6) for (const d of chord) tone(hz(pitch(s, d) - (s.key > 58 ? 12 : 0)), t, calm ? e * 15.5 : e * 1.6, calm ? .016 : .018, calm ? 'triangle' : 'sawtooth', calm ? .25 : .005, calm ? {} : { off: d * 3 });
     // arpeggio
-    const roll = [[0, 1, 2, 3], [0, 2, 1, 2], [0, 1, 2, 3, 2, 1, 2, 3]][s.arp - 1]; if (calm ? b % 4 === 2 && q % 2 && sec !== 'a' : (sec === 'b' || sec === '2' || big) || b % 2 === 0) { const d = roll[(calm ? b / 2 : b) % roll.length]; tone(hz(pitch(s, d === 3 ? root + 7 : chord[d]) + (s.key > 58 ? 0 : 12)), t, calm ? 1.2 : .14, calm ? .014 : .015, calm ? 'triangle' : 'narrow', .005, { wet: 1 }); }
+    const roll = [[0, 1, 2, 3], [0, 2, 1, 2], [0, 1, 2, 3, 2, 1, 2, 3]][s.arp - 1]; if (calm ? b % 4 === 2 && q % 2 && sec !== 'a' : sec !== 'i' && b % 2 === 0) { const d = roll[(calm ? b / 2 : b) % roll.length]; tone(hz(pitch(s, d === 3 ? root + 7 : chord[d]) + (s.key > 58 ? 0 : 12)), t, calm ? 1.2 : .14, calm ? .014 : .008, calm ? 'triangle' : 'narrow', .005, { wet: 1 }); }
     // tune
     const ch = tune[q][b]; if (ch !== '.' && ch !== '-' && sec !== 'i' && !(sec === 'c' && calm)) {
-      let h = 1; while (tune[q][b + h] === '-') h++; const d = parseInt(ch, 16), f = hz(pitch(s, d)), v = sec === 'c' ? 1.1 : 1.8;
-      if (!calm || (h > 1 || b % 8 === 0) && sec !== '2') VOICE[calm ? 'soft' : s.lead](calm && s.key > 58 ? f / 2 : f, t, h * e, calm ? .9 : v, lastF || f); if (!calm && (sec === '2' || big && sec === 'b')) VOICE[s.lead](hz(pitch(s, d - 2)), t, h * e, .9, lastF || f); if (!calm && now.m > 1 && sec === '2') tone(f * 2, t, h * e, .02, 'square', .004); lastF = f;
+      let h = 1; while (tune[q][b + h] === '-') h++; const d = parseInt(ch, 16), f = hz(pitch(s, d)), v = sec === 'c' ? .55 : big ? 1.1 : .9;
+      if (!calm || (h > 1 || b % 8 === 0) && sec !== '2') VOICE[calm ? 'soft' : s.lead](calm && s.key > 58 ? f / 2 : f, t, h * e, calm ? .9 : v, lastF || f); if (!calm && (sec === '2')) VOICE[s.lead](hz(pitch(s, d - 2)), t, h * e, .9, lastF || f); if (!calm && now.m > 1 && sec === '2') tone(f * 2, t, h * e, .02, 'square', .004); lastF = f;
     }
     // few lives left: a pulse that will not let go
-    if (now.low && !calm) { if (b % 2 === 0) tone(hz(pitch(s, 7) + 12 + (b % 8 === 6 ? 1 : 0)), t, .07, .03, 'square', .002); if (b === 0 || b === 3) tom(t, 58, .3); }
+    if (now.low && !calm) { if (b % 2 === 0) tone(hz(pitch(s, 7) + 12 + (b % 8 === 6 ? 1 : 0)), t, .07, .008, 'triangle', .002); if (b === 0 || b === 3) tom(t, 58, .2); }
   }
-  const tempo = s => s.bpm * .9 * (now.low && now.m ? 1.06 : 1), length = s => 16 * 4 * 8 * (s.bpm > 125 ? 2 : 1);
+  const tempo = s => s.bpm * .8 * (now.low && now.m ? 1.06 : 1), length = s => 16 * 4 * 8 * 2;
   function change(k) { song = k; step = 0; since = ac ? ac.currentTime : 0; if (SONGS[k].boss) hit = 1; when = Math.max(when, ac ? ac.currentTime + .1 : 0); told(SONGS[k].n); }
   // The songs come in a different order every time, and none comes back before all the others have played.
   let deck = [], since = 0; const draw = () => { if (!deck.length) { deck = SONGS.map((_, i) => i).filter(i => i < FIRST && i !== song); for (let i = deck.length; i--;) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; } } return deck.pop(); };
@@ -117,15 +118,17 @@ const Music = (() => {
   return {
     // Browsers only allow sound after a click, so call this from one.
     set(v) {
-      on = v; try { if (v) { start(); ac.resume(); out.gain.setTargetAtTime(.8, ac.currentTime, .4); if (!timer) { timer = setInterval(tick, 100); told(SONGS[song].n); } } else { clearInterval(timer); timer = 0; if (out) out.gain.setTargetAtTime(0, ac.currentTime, .15); } } catch { }
+      on = v; try { if (v) { start(); ac.resume(); out.gain.setTargetAtTime(loud * 1.3, ac.currentTime, .4); if (!timer) { timer = setInterval(tick, 100); told(SONGS[song].n); } } else { clearInterval(timer); timer = 0; if (out) out.gain.setTargetAtTime(0, ac.currentTime, .15); } } catch { }
     },
+    // The player's own volume, 0 to 1.
+    loud(v) { loud = Math.max(0, Math.min(1, v)); if (on && out) out.gain.setTargetAtTime(loud * 1.3, ac.currentTime, .1); },
     // How hard the wind blows, 0 to 1.
     wind(v) { try { if (v) { start(); ac.resume(); } if (wind) wind.gain.setTargetAtTime(v * .16, ac.currentTime, 1.5); breeze = v > 0; } catch { } },
     next, first(k) { song = k % FIRST; step = 0; }, onsong(f) { told = f; }, songs: SONGS.map(s => s.n), all: SONGS,
     // m: 0 building, 1 creeps about, 2 a boss. boss: which creep it is. low: few lives left. crowd: a great many creeps.
     mood: ask,
     // For checks: a song into a buffer. plan: [second, mood, options] in order.
-    async render(k, secs, plan) { const c = new OfflineAudioContext(1, secs * 32000, 32000); wire(c); out.gain.value = .8; song = k; now = { m: 0 }; hit = 0; let t = .05, i = +(plan[0][3] || 0); while (t < secs - .5) { for (const p of plan) if (p[0] <= t) ask(p[1], p[2]); play(i++, t); t += 15 / tempo(SONGS[song]); } return c.startRendering(); },
+    async render(k, secs, plan) { const c = new OfflineAudioContext(1, secs * 32000, 32000); wire(c); out.gain.value = loud * 1.3; song = k; now = { m: 0 }; hit = 0; let t = .05, i = +(plan[0][3] || 0); while (t < secs - .5) { for (const p of plan) if (p[0] <= t) ask(p[1], p[2]); play(i++, t); t += 15 / tempo(SONGS[song]); } return c.startRendering(); },
     get state() { return { on, step, song: SONGS[song].n, breeze, mood: now, ctx: ac && ac.state }; }
   };
 })();

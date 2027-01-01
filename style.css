@@ -368,3 +368,4 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 @media(min-width:1101px) and (max-width:1640px){#menu.one.talk #diffs button{padding-left:3px;padding-right:3px;font-size:15px}}
 #airSoon.side{left:calc(100% + 11px);top:50%;transform:translateY(-50%)}
 #airSoon s{text-decoration:none}#airSoon.brief s{display:none}
+#vol{display:grid;gap:3px;padding:2px 4px;font-size:14px}#iVol{width:100%;margin:0;accent-color:#9be08a}
