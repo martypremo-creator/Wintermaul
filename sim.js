@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 41, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 42, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly || T.wall ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -33,7 +33,7 @@ const Sim = (() => {
       { n: 'Root snare', role: 'Slows one', el: 'poison', cost: 35, dmg: 20, cd: .8, r: 2.8, fx: 'bolt', air: 0, slow: .55, st: 1.6, spread: 1, d: 'Venomous roots that slow one ground creep by 55%.', fin: [{ n: 'Bramble', d: 'Snares three creeps at once, each at 80%.', multi: 3, m: .8 }, { n: 'Strangler', d: 'Slows by 75% in place of 55% and hits 50% harder, bosses harder still.', slow: .75, m: 1.5, big: 1.5 }] },
       { n: 'Storm totem', role: 'Zaps four', el: 'storm', cost: 60, dmg: 38, cd: 1.5, r: 3, fx: 'chain', air: 1, multi: 4, d: 'Lightning that jumps to four creeps.', fin: [{ n: 'Wildfire', d: 'Jumps to eight creeps and loses no strength on the way.', multi: 8, keep: 1 }, { n: 'Thunderhead', d: 'Four jumps, 50% more damage.', m: 1.5 }] },
       { n: 'Hornet hive', role: 'Kills fliers', el: 'poison', cost: 50, dmg: 7, cd: 1, r: 3.8, fx: 'bolt', air: 1, am: 2.5, multi: 3, d: 'Three hornets at once. Deadly to fliers.', fin: [{ n: 'Swarm', d: 'Five hornets in place of three.', multi: 5 }, { n: 'Numbing sting', d: 'Stings hurt 20% more and slow by 35%.', slow: .35, st: 1.5, m: 1.2 }] },
-      { n: 'Elder oak', role: 'Boosts neighbors', el: 'sharp', cost: 200, dmg: 190, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .2, d: 'Towers within 2 tiles deal 20% more. Up to three oaks add up.', fin: [{ n: 'Mother oak', d: 'Neighbors deal 50% more in place of 20%.', buff: .5 }, { n: 'Ironwood', d: 'Its own boulders hit 20% harder.', m: 1.2 }] }] },
+      { n: 'Elder oak', role: 'Big hits, boosts neighbors', el: 'sharp', cost: 200, dmg: 190, cd: 1.5, r: 3, fx: 'lob', air: 0, splash: .9, buff: .2, d: 'Lobs boulders at ground creeps, and towers within 2 tiles deal 20% more. Up to three oaks add up.', fin: [{ n: 'Mother oak', d: 'Neighbors deal 50% more in place of 20%.', buff: .5 }, { n: 'Ironwood', d: 'Its own boulders hit 20% harder.', m: 1.2 }] }] },
     // pays: gold a level, by tower level. most: how many one player may own. ramp: share added per hit on the same creep, up to rampMax.
     { id: 'brass', name: 'Brassworks', blurb: 'Machines and money. Presses that mint gold, and an arc that burns hotter the longer it holds.', towers: [
       { n: 'Nail gun', role: 'Cheap wall', el: 'sharp', cost: 10, fly: .5, dmg: 8, cd: 1, r: 2.6, fx: 'bolt', air: 1, d: 'Cheap and steady. Good maze filler. Half damage to fliers.', fin: [{ n: 'Twin shot', d: 'Shoots two creeps at once.', multi: 2 }, { n: 'Long reach', d: 'Reaches more than half as far again.', r: 4.3 }] },
@@ -100,7 +100,7 @@ const Sim = (() => {
       shut: [span(24, 28, 30), span(24, 8, 10)], paths: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]
     },
     duo: {
-      mob: {n: [40, 24, 20, 0, 14, 18, 14, 0, 36, 0, 20, 18, 11, 0, 0, 13, 10, 0, 14, 8, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [2.7, 1.3, 1.2, 1, 1.1, 1.1, 1.05, 1, 1.02], gap: 0.25}, long: {n: [40, 24, 20, 0, 14, 36, 18, 0, 14, 0, 36, 20, 18, 0, 11, 28, 13, 0, 10, 0, 24, 14, 11, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [2.7, 1.3, 1.2, 1, 1.1, 1.05, 1.1, 1, 1.05, 1, 1.02], gap: 0.25}, gray: {s: 2, at: [[0, 18, 2, 0], [44, 18, 3, 0]], grow: [4, 0.15, 0.35], long: {grow: [5, 0.1, 0.2]}},
+      mob: {n: [40, 24, 20, 0, 14, 18, 14, 0, 36, 0, 20, 18, 11, 0, 0, 13, 10, 0, 14, 8, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [2.7, 1.3, 1.2, 1, 1.1, 1.1, 1.05, 1, 1.02], gap: 0.25}, long: {n: [40, 24, 20, 0, 14, 36, 18, 0, 14, 0, 36, 20, 18, 0, 11, 28, 13, 0, 10, 0, 24, 14, 11, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [2.7, 1.3, 1.2, 1, 1.1, 1.05, 1.1, 1, 1.05, 1, 1.02], gap: 0.25}, gray: {crowd: 1, s: 2, at: [[0, 18, 2, 0], [44, 18, 3, 0]], grow: [4, 0.15, 0.35], long: {grow: [5, 0.1, 0.2]}},
       // Marty's design for two: each holds a side, two areas deep, and both run into one shared Gray. The gates that used to open in the
       // back areas made a back see more creeps than a front, so both players left their front empty. Those gates now open in Gray:
       // a front sees its gate first, a back what the front let through, and Gray has a job of its own. They stand in Gray's two doorways, so
