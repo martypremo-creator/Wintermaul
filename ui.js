@@ -9,7 +9,7 @@ ui: {
   const BUILD = +document.documentElement.dataset.build, MADE = 57; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Crossroads, the new map for three, starts with more gold and its creeps are a little weaker.';
+  const NEWS = 'New music, War drums: lute while you build, big drums in a wave, a theme for every boss. Crossroads starts with more gold and its creeps are a little weaker.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
