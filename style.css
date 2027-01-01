@@ -371,3 +371,4 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #vol{display:grid;gap:3px;padding:2px 4px;font-size:14px}#iVol{width:100%;margin:0;accent-color:#9be08a}
 /* six builders on a low screen: one line each, so that the tower pictures under them stay in view */@media(max-height:800px) and (min-width:1101px){#menu.one #facs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 #score .df{color:#ffd86b;font-weight:700}
+#town .steps{font-size:15px;margin:6px 0 9px}#town .steps th{text-align:right;color:var(--mute);font-weight:500;font-size:13px}#town .steps td+td{width:auto}#town .steps .cur td{color:#ffd86b;font-weight:800}#town .steps .was td{opacity:.5}

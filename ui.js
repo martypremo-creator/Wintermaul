@@ -9,7 +9,7 @@ ui: {
   const BUILD = +document.documentElement.dataset.build, MADE = 53; // MADE is this file's own version, raised with every release
   // Right after a release a browser can hold the old page with the new scripts, or the other way round. Such a mix is fetched afresh, once.
   if (MADE !== BUILD && /^https?:$/.test(location.protocol)) { let was; try { was = sessionStorage.getItem('rimewall.mix'); sessionStorage.setItem('rimewall.mix', String(MADE)); } catch { was = String(MADE); } if (was !== String(MADE)) { fetch(location.pathname, { cache: 'reload' }).catch(() => { }).then(() => location.reload()); break ui; } }
-  const NEWS = 'Every map now starts with big waves, and small gates give the back areas their own work. Fire now stops the Rime troll’s healing too, and it heals far less. Coin presses: cheaper, up to eight, each pays a little less.';
+  const NEWS = 'Every map starts with big waves, and small gates give the back areas their own work. Stonewrights hit harder on the eye: stones count what they roll over, drawbridges slam. The base shows every step and its price. Fire stops the Rime troll’s healing too. Coin presses: cheaper, up to eight.';
   const ver = n => '0.0.' + n; // shown as 0.0.21 while the game is in testing. The number itself stays whole, so 21 is newer than 20
   // Older versions stay playable under old/<build>/, so a match that was running when a newer one went live can be finished or
   // rejoined after a refresh. OLD: rules version of a kept build, and the build. tools/keep.sh makes the copies.
@@ -180,6 +180,8 @@ ui: {
   const shotAt = new Map(); function recoil(o) { let s = shotAt.get(o.id); if (!s) shotAt.set(o.id, s = { cd: o.cd, t: -9 }); if (o.cd > s.cd + .2 && S.creeps.length) s.t = clock; s.cd = o.cd; return Math.max(0, 1 - Math.max(0, clock - s.t) / .25); }
   const DEATH = ['#a9b4c0', '#c2d0da', '#a2413a', '#6f97c2', '#8b959c', '#6a5b8c', '#f4eedc', '#4fb3ba', '#8a989e', '#bfeaff', '#efe8d3', '#5fae9a']; // what flies off each kind when it dies
   let matchNo = 0, clip = null, best = null, snaps = [], marks = [], falls = [];
+  // A boss costs several lives and comes at every gate, so the message says how many got through and what one costs.
+  function through(k, n) { const q = CREEPS[k], all = `−${n} ${n === 1 ? 'life' : 'lives'}`; if (!q.boss) return `${q.n} got through: ${all}`; const m = n / q.life; return Number.isInteger(m) ? `${q.n}${m > 1 ? ` ×${m}` : ''} got through, ${q.life} lives each: ${all}` : `${q.n} got through: ${all}`; }
   let hurtT = 0, drawn = 0, seenHp = new Map(), prints = [], bodies = [], printT = 0, shake = 0;
   function tracks() {
     if (calm) return; if (Math.abs(clock - printT) > .22) { printT = clock; for (const k of S.creeps) if (!CREEPS[k.k].air && prints.length < 700) prints.push([k.x + Math.sin(k.id * 7 + clock * 8) * .1, k.y + .24, clock, CREEPS[k.k].boss ? 2 : 1]); while (prints.length && clock - prints[0][2] > 5) prints.shift(); }
@@ -239,7 +241,7 @@ ui: {
     grave(f) { flares.push({ x: f.x, y: f.y, t: clock + .5, col: '#b9c4c9', big: 1 }); first('grave', 'A boss grave: towers within 2.5 tiles of it hit 25% harder for the rest of the match.'); },
     roar(f) { roars.push({ x: f.x, y: f.y, r: f.r, t: clock }); beep(92, .6, 'sawtooth', .06, 48); thud(.12, .5, 70); if (!calm) shake = Math.max(shake, .35); if (f.n) first('roar', 'The Stone golem roars: the towers beside it stop for a moment.'); },
     shell(f) { burst(f.x, f.y, '#bfefff', 14); burst(f.x, f.y, '#fff', 6); beep(1500, .12, 'triangle', .03, 2600); thud(.05, .12, 500); },
-    gate(f) { burst(f.x, f.y, '#dfe7ec', 12); thud(.12, .3, 110); beep(160, .25, 'square', .025, 70); },
+    gate(f) { for (const d of [-.7, 0, .7]) burst(f.x + d, f.y + .3, '#dfe7ec', 9); const t = S.towers.find(t => t.x === f.x && t.y === f.y), my = t && Sim.owner(S, t.o) === seat; if (my && !calm) shake = Math.max(shake, .3); thud(my ? .2 : .07, .45, 95); if (my) { beep(160, .25, 'square', .03, 70); for (let i = 0; i < 5; i++) setTimeout(() => beep(620 - i * 40, .04, 'square', .012), i * 45); } },
     guard(f) { roars.push({ x: f.x, y: f.y, r: 3.4, t: clock, col: '#9fe3ff' }); for (const t of [0, 160, 320]) setTimeout(() => beep(196, .5, 'sawtooth', .05, 392), t); first('guard', 'The Winter King calls his guard.'); } };
   let cracks = [], roars = [], cracked = 0;
   function rules_() { // drawn over the towers: cracks, roars, and sleep over the towers a roar has stopped
@@ -309,6 +311,18 @@ ui: {
   function strip(x, y, l) { const [ax, ay, dx, dy, n] = l; if (!n) return; const a = P(x + ax, y + ay), b = P(x + ax + dx * (n - 1), y + ay + dy * (n - 1)), h = c * .42; g.fillStyle = '#16302f2e'; g.fillRect(Math.min(a[0], b[0]) - h, Math.min(a[1], b[1]) - h, Math.abs(a[0] - b[0]) + h * 2, Math.abs(a[1] - b[1]) + h * 2); for (let i = 0; i < n; i += 2) { const q = P(x + ax + dx * i, y + ay + dy * i), z = c * .2; Art.poly(g, '#16302f88', q[0] + dx * z, q[1] + dy * z, q[0] - dx * z * .6 + dy * z, q[1] - dy * z * .6 + dx * z, q[0] - dx * z * .6 - dy * z, q[1] - dy * z * .6 - dx * z); } }
   // Stonewrights: rolling stones, shut drawbridges, grit under the walls that grind, and nets over fliers on the ground.
   const rumbled = new WeakSet(); let gritT = 0;
+  // What a stone crushed on its way and how many a bridge sent back: counted here for the picture, shown where it ends.
+  let rolls = new Map(), shuts = new Map(), chalks = [];
+  function chalk(x, y, n, what) { chalks.push({ x, y, t: clock, s: `${n} ${what}`, z: Math.min(.95, .48 + n * .016) }); if (chalks.length > 12) chalks.shift(); }
+  function counts() {
+    const now = new Map(); for (const h of S.shots) if (h.v) {
+      const r = rolls.get(h) || { n: 0, last: 0, o: h.o }, k = h.h.length; if (k > r.last) { r.n += k - r.last; if (!calm) burst(h.x, h.y + .2, '#dfe7ec', Math.min(8, 2 + (k - r.last) * 2)); if (h.o != null && Sim.owner(S, h.o) === seat && clock - crunchT > .07) { crunchT = clock; thud(.07, .12, 170); } } r.last = k; r.x = h.x; r.y = h.y; now.set(h, r); }
+    for (const [h, r] of rolls) if (!now.has(h)) { if (!calm) burst(r.x, r.y, '#98a3b0', 14); if (Sim.owner(S, r.o) === seat) { if (playing) thud(.1, .25, 90); if (r.n > 4) chalk(r.x, r.y, r.n, 'hit'); } } rolls = now;
+    const open = new Map(); for (const t of S.towers) if (t.sh > S.t) { const q = shuts.get(t.id) || { ids: new Set(), x: t.x, y: t.y, o: t.o }; for (const k of S.creeps) if (k.bk > 0 && k.br && k.br.at(-1) === t.id) q.ids.add(k.id); open.set(t.id, q); }
+    for (const [id, q] of shuts) if (!open.has(id)) { if (q.ids.size && Sim.owner(S, q.o) === seat) chalk(q.x, q.y - .6, q.ids.size, 'sent back'); } shuts = open;
+    chalks = chalks.filter(t => clock - t.t < 1.5 && clock >= t.t); for (const t of chalks) { const a = (clock - t.t) / 1.5, q = P(t.x, t.y), pop = Math.min(1, a * 9); g.globalAlpha = Math.min(1, (1 - a) * 2.5); label(t.s, q[0], q[1] - c * (.5 + a * .9), '#8a5a00', t.z * (calm ? 1 : 1.35 - .35 * pop)); } g.globalAlpha = 1;
+  }
+  let crunchT = 0;
   function stones(top6, fin6) {
     for (const h of S.shots) if (h.v) {
       if (!rumbled.has(h)) { rumbled.add(h); if (playing && Sim.owner(S, h.o) === seat) beep(74, .3, 'sawtooth', .018, 48); }
@@ -403,13 +417,13 @@ ui: {
           g.globalAlpha = 1; g.fillStyle = '#0b222038'; g.beginPath(); g.ellipse(e[0], e[1] + c * .22, c * .26 * z * (1 - h * .6), c * .1 * z * (1 - h * .6), 0, 0, 7); g.fill();
           g.save(); g.translate(e[0], e[1] - h * c); g.rotate(u * 5.5 * (f.vx < 0 ? -1 : 1)); const im = walker(f.k, 0); g.scale(1 - u * .15, 1 - u * .15); g.drawImage(im, -im.width / 2 * zk, -im.height * .6 * zk, im.width * zk, im.height * zk); g.restore(); Art.disc(g, '#ff9a3c', e[0], e[1] - h * c, c * .1 * (1 - u)); }
         else { const s = (t - .62) / .38; g.globalAlpha = (1 - s) * .8; for (let i = 0; i < 7; i++) { const w = i * .9 + f.x; Art.disc(g, '#fff', e[0] + Math.cos(w) * s * c * .7, e[1] + c * .15 - Math.abs(Math.sin(w)) * s * c * .45, c * .13 * (1 - s * .5)); } ring(gx, gy + .2, .2 + s * .5, '#ffffffaa'); g.globalAlpha = (1 - s) * .5; g.fillStyle = '#51636b'; g.beginPath(); g.ellipse(e[0], e[1] + c * .22, c * .3 * z, c * .11 * z, 0, 0, 7); g.fill(); }
-        g.globalAlpha = a; if (playing && f.o === seat) label('+' + f.g, q[0], q[1] - (1 - a) * c * .8 - c * .5, '#8a5a00', .36); }
-      else if (f.f === 'die') { for (let i = 0; i < 6; i++) { const w = i * 1.05, d = (1 - a) * .55; Art.disc(g, '#fff', q[0] + Math.cos(w) * d * c, q[1] + Math.sin(w) * d * c, c * .09 * a); } if (playing && f.o === seat) label('+' + f.g, q[0], q[1] - (1 - a) * c * .8, '#8a5a00', .36); }
+        g.globalAlpha = a; if (playing && f.o === seat && f.g >= 5) label('+' + f.g, q[0], q[1] - (1 - a) * c * .8 - c * .5, '#8a5a00', .36); }
+      else if (f.f === 'die') { for (let i = 0; i < 6; i++) { const w = i * 1.05, d = (1 - a) * .55; Art.disc(g, '#fff', q[0] + Math.cos(w) * d * c, q[1] + Math.sin(w) * d * c, c * .09 * a); } if (playing && f.o === seat && f.g >= 5) label('+' + f.g, q[0], q[1] - (1 - a) * c * .8, '#8a5a00', .36); }
       else if (f.f === 'wood') { if (playing && f.o === seat) label('+' + f.g, q[0], q[1] - .9 * c - (1 - a) * c * .9, '#8a5a00', .5); }
       else if (f.f === 'leak') label('−' + f.g + (f.g > 1 ? ' lives' : ' life'), q[0], q[1] - c - (1 - a) * c * .6, RED, .62);
       g.globalAlpha = 1;
     }
-    for (const p of puffs) { const q = P(p.x, p.y); g.globalAlpha = Math.min(1, p.l * 2); Art.disc(g, p.col, q[0], q[1], c * .07); } g.globalAlpha = 1;
+    counts(); for (const p of puffs) { const q = P(p.x, p.y); g.globalAlpha = Math.min(1, p.l * 2); Art.disc(g, p.col, q[0], q[1], c * .07); } g.globalAlpha = 1;
     light(); if (playing) { Gates.draw(g, S, P, c, clock, { calm, speed, walker, zoom: zk, key: clip ? -1 : matchNo }); gateTalk(); showPings(); manyDraw(); } if (jolt) { ox -= jolt[0]; oy -= jolt[1]; } anchor();
     if (foe && foe.id && playing) { const k = S.creeps.find(k => k.id === foe.id); if (k) { const q = P(k.x, k.y - (CREEPS[k.k].air ? .5 : 0)), r = c * Math.max(.5, Art.SIZE[k.k] * .5); g.save(); g.strokeStyle = '#ffe08a'; g.lineWidth = Math.max(2, c * .07); g.setLineDash([c * .28, c * .2]); g.lineDashOffset = -clock * c; g.beginPath(); g.ellipse(q[0], q[1] + r * .35, r, r * .55, 0, 0, 7); g.stroke(); g.restore(); } }
     if (gh) {
@@ -758,13 +772,14 @@ function welcome() {
   let raised = 0, townKey = '', townOn = false; const showTown = v => { townOn = v; townKey = ''; if (v) sel = 0; hud(); };
   // What the next step gives, against what its owner has now.
   const harder = l => Math.round(((1 + Sim.BASE[l + 1].dmg) / (1 + Sim.BASE[l].dmg) - 1) * 100), richer = (i, l) => Sim.wood(S, i, l + 1) - Sim.wood(S, i, l);
+  const price = i => Sim.BASE[i].cost + Sim.BASE[i].each * S.P.filter(p => Sim.owner(S, p.id) === seat).length; // the same sum as the rules' baseCost, for any step
   function townPanel() {
     const p = me(), n = Sim.baseCost(S, seat), l = p.base, B = Sim.BASE, key = [playing, townOn, l, n, n <= p.gold, seat].join(); if (key === townKey) return; townKey = key;
-    const b = $('bTown'); b.hidden = !playing; b.className = n && n <= p.gold ? 'can' : ''; b.innerHTML = `<kbd>G</kbd><canvas width="160" height="120"></canvas><span>${n ? `Base <span class="c">${money(n)}</span><small>All towers +${Math.round(Sim.BASE[l + 1].dmg * 100)}%</small>` : 'Your base<small>Fully upgraded</small>'}</span>`; { const x = b.querySelector('canvas'), q = x.getContext('2d'); q.translate(80, 86); q.scale(40, 40); Art.hall(q, l, SLOTS[seat].col, 1); Art.relief(x, 0); } b.setAttribute('aria-expanded', townOn);
+    const b = $('bTown'); b.hidden = !playing; b.className = n && n <= p.gold ? 'can' : ''; b.innerHTML = `<kbd>G</kbd><canvas width="160" height="120"></canvas><span>${n ? `Base <span class="c">${money(n)}</span><small>${l ? `Damage ${Math.round(Sim.BASE[l].dmg * 100)} → ${Math.round(Sim.BASE[l + 1].dmg * 100)}%` : `All towers +${Math.round(Sim.BASE[1].dmg * 100)}%`}</small>` : 'Your base<small>Fully upgraded</small>'}</span>`; { const x = b.querySelector('canvas'), q = x.getContext('2d'); q.translate(80, 86); q.scale(40, 40); Art.hall(q, l, SLOTS[seat].col, 1); Art.relief(x, 0); } b.setAttribute('aria-expanded', townOn);
     const e = $('town'); e.hidden = !townOn || !playing; document.body.classList.toggle('townOn', !e.hidden); if (e.hidden) return;
     const m = B[l + 1], gain = (v, t) => `<li><b>${v}</b><span>${t}</span></li>`;
     e.innerHTML = `<h3><span>Your base</span><button id="tX" aria-label="Close">×</button></h3><div class="hall"><figure><canvas></canvas><figcaption>${B[l].n}</figcaption></figure>${n ? `<b>→</b><figure><canvas></canvas><figcaption>${m.n}</figcaption></figure>` : ''}</div>
-      ${n ? `<ul class="gain">${gain(`+${Math.round(B[l + 1].dmg * 100)}%`, l ? `damage, every tower you own (now +${Math.round(B[l].dmg * 100)}%)` : 'damage, every tower you own')}${gain(`+${money(richer(seat, l))}`, 'gold every level')}</ul>` : ''}<p class="sofar">${l ? `Now: +${Math.round(B[l].dmg * 100)}% damage, ${money(Sim.wood(S, seat))} gold a level` : `Now: no extra damage, ${money(Sim.wood(S, seat))} gold a level`}</p>${n ? `<button id="tU" class="${n <= p.gold ? 'prime' : 'poor'}">Upgrade to ${m.n} <span class="c">${money(n)}</span></button>` : '<p>Fully upgraded</p>'}`;
+      ${n ? `<ul class="gain">${gain(`+${Math.round(B[l + 1].dmg * 100)}%`, l ? `damage, every tower you own (now +${Math.round(B[l].dmg * 100)}%)` : 'damage, every tower you own')}${gain(`+${money(richer(seat, l))}`, 'gold every level')}</ul>` : ''}<table class="steps"><tr><th></th><th>All towers</th><th>Gold a level</th><th>Price</th></tr>${B.map((b, i) => `<tr class="${i === l ? 'cur' : i < l ? 'was' : ''}"><td>${b.n}</td><td>${b.dmg ? `+${Math.round(b.dmg * 100)}%` : '0'}</td><td>${money(Sim.wood(S, seat, i))}</td><td>${i > l ? money(price(i)) : i === l ? 'now' : ''}</td></tr>`).join('')}</table>${n ? `<button id="tU" class="${n <= p.gold ? 'prime' : 'poor'}">Upgrade to ${m.n} <span class="c">${money(n)}</span></button>` : '<p>Fully upgraded</p>'}`;
     e.querySelectorAll('canvas').forEach((x, i) => { x.width = 220; x.height = 220; const q = x.getContext('2d'); q.translate(110, 158); q.scale(52, 52); Art.hall(q, l + i, SLOTS[seat].col, 1); Art.relief(x, 0); });
     $('tX').onclick = () => showTown(false); if (n) $('tU').onclick = () => { if (performance.now() - raised < 700) return; raised = performance.now(); const r = act({ a: 'town', to: l }); if (r) toast(r); else { showTown(false); return; } hud(); };
   }
@@ -844,13 +859,13 @@ function welcome() {
   function look(i) { view = i; goTo(i, !wide() || c > fit * 1.02); hud(); }
   $('bMap').onclick = () => { if (c > fit * 1.02 || off()) whole(); else goTo(seat, true); };
   // A pause says so in large letters over the map, and names who pressed it, or a friend takes it for a crash.
-  let pauser = -1, wants = {}, asked = null; const setSpeed = v => { speed = v; label(); };
+  let pauser = -1, wants = {}, asked = null; const setSpeed = v => { speed = v; speedLabel(); };
   // Going faster takes everyone: the match runs at the slowest speed anybody asked for, so one press slows it down and nobody is rushed.
   // wants: seat → the speed that player asked for. asked: [seat, speed] of whoever asks for more than the match runs at.
   const who = i => called(i) || nm(i);
-  function label() { const b = $('bSpeed'), a = asked && asked[1] > speed ? asked : null; b.textContent = a ? `${speed}× · ${a[1]}×?` : speed + '×'; b.classList.toggle('ask', !!a && a[0] !== seat); b.title = !a ? 'Game speed (F)' : a[0] === seat ? `You asked for ${a[1]}×. It starts when everyone has pressed F.` : `${who(a[0])} asks for ${a[1]}×. Press F to agree.`; }
-  function wish(w) { const was = asked; asked = null; for (const i in w) if (w[i] > speed && (!asked || w[i] > asked[1])) asked = [+i, w[i]]; label(); if (asked && asked[0] !== seat && (wants[seat] || 1) < asked[1] && (!was || was[0] !== asked[0] || was[1] !== asked[1])) toast(`${who(asked[0])} asks for ${asked[1]}×. Press F to agree`, 0, 3500); }
-  function tally() { if (!playing || Net.role === 'guest') return; if (wants[seat] == null) wants[seat] = together() ? 1 : speed; const w = {}; for (const i of [seat, ...Net.seats()]) w[i] = wants[i] || 1; wants = w; const v = Math.min(...Object.values(w)); if (v !== speed) setSpeed(v); wish(w); }
+  function speedLabel() { const b = $('bSpeed'), a = asked && asked[1] > speed ? asked : null; b.textContent = a ? `${speed}× · ${a[1]}×?` : speed + '×'; b.classList.toggle('ask', !!a && a[0] !== seat); b.title = !a ? 'Game speed (F)' : a[0] === seat ? `You asked for ${a[1]}×. It starts when everyone has pressed F.` : `${who(a[0])} asks for ${a[1]}×. Press F to agree.`; }
+  function speedWish(w) { const was = asked; asked = null; for (const i in w) if (w[i] > speed && (!asked || w[i] > asked[1])) asked = [+i, w[i]]; speedLabel(); if (asked && asked[0] !== seat && (wants[seat] || 1) < asked[1] && (!was || was[0] !== asked[0] || was[1] !== asked[1])) toast(`${who(asked[0])} asks for ${asked[1]}×. Press F to agree`, 0, 3500); }
+  function tally() { if (!playing || Net.role === 'guest') return; if (wants[seat] == null) wants[seat] = together() ? 1 : speed; const w = {}; for (const i of [seat, ...Net.seats()]) w[i] = wants[i] || 1; wants = w; const v = Math.min(...Object.values(w)); if (v !== speed) setSpeed(v); speedWish(w); }
   const want = (i, v) => { if (v < speed) for (const j in wants) wants[j] = Math.min(wants[j], v); wants[i] = v; tally(); }; // slowing down settles it: nobody is left asking
   const pause = (v, by = -1) => { paused = v; pauser = v ? by : -1; $('bPause').textContent = v ? 'Play' : 'Pause'; const e = $('halt'); e.hidden = !v || !playing || S.over || !!clip; if (!v) return; e.innerHTML = `<strong>${hold ? 'Waiting' : 'Paused'}</strong><p>${hold ? 'Your friend is choosing a color. Press here to start without them.' : (SLOTS[by] && together() ? (by === seat ? 'You' : nm(by)) + ' paused the game. ' : '') + 'Press here or Space to play on.'}</p>`; };
   $('halt').onclick = () => $('bPause').click();
@@ -1175,7 +1190,7 @@ function welcome() {
     // The host took this place, so the two have swapped.
     moved(i) { if (playing || !MAPS[opt.map].slots[i]) return; const was = opt.slot; opt.slot = i; opts(); if (was !== i) toast(`Your friend took ${MAPS[opt.map].slots[was]?.n || 'that place'}. You now have ${MAPS[opt.map].slots[i].n}`, 0); },
     full(s, as) { if (as != null) { opt.slot = as; begin(s, true, as); $('joinNote').hidden = true; return; } if (!playing) return; if (clip) { s.fx = clip.keep.fx; clip.keep = s; return; } s.fx = S.fx; S = s; },
-    sync(p, sp, by, w) { if (p !== paused || by != null && by !== pauser) pause(p, by); if (sp !== speed) setSpeed(sp); if (w && typeof w === 'object') { const ok = {}; for (const i in w) if (SLOTS[i] && [1, 2, 3].includes(w[i])) ok[i] = w[i]; wants = ok; wish(ok); } },
+    sync(p, sp, by, w) { if (p !== paused || by != null && by !== pauser) pause(p, by); if (sp !== speed) setSpeed(sp); if (w && typeof w === 'object') { const ok = {}; for (const i in w) if (SLOTS[i] && [1, 2, 3].includes(w[i])) ok[i] = w[i]; wants = ok; speedWish(ok); } },
     want, wants: () => wants, voted,
     heard, pinged, goOld, build: BUILD, name: () => opt.name, fac: () => opt.fac, lost(m) { const again = playing || room && (room.asked || room.again) ? 1 : 0; if (playing) opt.slot = seat; room = { lost: m, again }; if (playing && !S.over) menu(); invite(); } // again: was in, so goes straight back in
   });
@@ -1190,7 +1205,7 @@ function welcome() {
     if (playing && !S.over && !clip) scout();
     if (hiddenTick) return;
     if (attract && !playing) drift(real); slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al);
-    if (clip) { } else if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } noteDue = 1; $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(`${CREEPS[S.last].n} got through: −${hurtL - S.lives} ${hurtL - S.lives === 1 ? 'life' : 'lives'}`); } lives = S.lives; if (noteDue && (now - noteT > 4000 || S.over)) { noteDue = 0; noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} ${S.lives === 1 ? 'life' : 'lives'} left`); } if (S.over && $('end').hidden && !seen) { if (!endT) { endT = now; curtain(); } else if (now - endT > (S.over.win ? 4400 : 3400)) finish(); } }
+    if (clip) { } else if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } noteDue = 1; $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(through(S.last, hurtL - S.lives)); } lives = S.lives; if (noteDue && (now - noteT > 4000 || S.over)) { noteDue = 0; noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} ${S.lives === 1 ? 'life' : 'lives'} left`); } if (S.over && $('end').hidden && !seen) { if (!endT) { endT = now; curtain(); } else if (now - endT > (S.over.win ? 4400 : 3400)) finish(); } }
     else if (S.over) menu();
     if (now - hudT > 120) { hudT = now; hud(); tally(); } if (now - saveT > 10000) { saveT = now; autosave(); }
     requestAnimationFrame(t => frame(t));
