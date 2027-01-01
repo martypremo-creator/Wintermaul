@@ -1206,7 +1206,8 @@ function welcome() {
     else { if (S.over && !paused) clock += dt; if (!paused && !S.over) { clock += dt; acc += playing ? dt * speed : attract ? dt : 0; if (attract) showtime(); while (acc >= DT) { acc -= DT; Sim.step(S, DT); } } al = Math.min(1, acc / DT); if (playing) Net.flush(); }
     if (playing && !S.over && !clip) scout();
     if (hiddenTick) return;
-    if (attract && !playing) drift(real); slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al);
+    const covered = !playing && !clip && $('menu').classList.contains('one') && !$('menu').classList.contains('title') && !$('menu').classList.contains('off'); // the setup hides the board: drawing it behind a text box only cost frames
+    if (!covered) { if (attract && !playing) drift(real); slide(real); if (!paused) labour(dt * (playing ? Math.sqrt(speed) : 1)); weather(real); draw(al); }
     if (clip) { } else if (playing) { if (S.lives < lives) { beep(110, .3, 'sawtooth', .06, 60); if (now - hurtT > 1500) { hurtT = now; hurtL = lives; } noteDue = 1; $('stage').classList.remove('hurt'); void $('stage').offsetWidth; $('stage').classList.add('hurt'); toast(through(S.last, hurtL - S.lives)); } lives = S.lives; if (noteDue && (now - noteT > 4000 || S.over)) { noteDue = 0; noteT = now; note(`${CREEPS[S.last].n} got through, ${S.lives} ${S.lives === 1 ? 'life' : 'lives'} left`); } if (S.over && $('end').hidden && !seen) { if (!endT) { endT = now; curtain(); } else if (now - endT > (S.over.win ? 4400 : 3400)) finish(); } }
     else if (S.over) menu();
     if (now - hudT > 120) { hudT = now; hud(); tally(); } if (now - saveT > 10000) { saveT = now; autosave(); }
