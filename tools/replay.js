@@ -2,7 +2,7 @@
 //   node tools/replay.js file.txt [every how many levels, default 5]      the file holds a playtest report with its RW1: line
 const fs = require('fs'), zlib = require('zlib'), Sim = require('../sim.js');
 const code = /RW1:([\w-]+)/.exec(fs.readFileSync(process.argv[2], 'utf8')); if (!code) { console.error('No RW1: line in that file'); process.exit(1); }
-const m = JSON.parse(zlib.inflateRawSync(Buffer.from(code[1], 'base64url'), { maxOutputLength: 20e6 })), every = +process.argv[3] || 5, acts = ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'take', 'leave', 'town', 'clean'];
+const m = JSON.parse(zlib.inflateRawSync(Buffer.from(code[1], 'base64url'), { maxOutputLength: 20e6 })), every = +process.argv[3] || 5, acts = ['build', 'up', 'sell', 'aim', 'give', 'call', 'buy', 'take', 'leave', 'town', 'clean', 'back'];
 if (m.v !== Sim.V) { console.error(`Recorded with rules ${m.v}, this is ${Sim.V}. Check out the commit of version ${m.b} first.`); process.exit(1); }
 const S = Sim.create(m.o); let at = 0, bad = 0, was = 0; const orders = m.r.map(([d, i, a, ...r]) => [was += d, i, a === 0 ? { a: 'build', k: r[0], x: r[1], y: r[2] } : a === 4 || a === 6 || a === 9 ? { a: acts[a], to: r[0] } : a === 7 || a === 10 ? { a: acts[a], f: r[0] } : r.length ? (r[1] != null ? { a: acts[a], id: r[0], f: r[1] } : { a: acts[a], id: r[0] }) : { a: acts[a] }]);
 function show() {

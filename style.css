@@ -375,3 +375,7 @@ body.attract #bRank{order:9}@media(max-width:620px){.achs{grid-template-columns:
 #menu.one:not(.title){background:#0b2220}
 #maps .fit{display:block;grid-column:2;font-style:normal;font-size:12px;line-height:1.3;color:#8fb0a9}#maps .fit.yes{justify-self:start;color:#0b2220;background:#ffd86b;font-weight:800;padding:0 7px;border-radius:9px;margin-top:2px}#menu.one #maps canvas{grid-row:1/5}
 #pair h3{margin:8px 0 4px}#pair .opts button{font-size:15px;padding:4px 8px}#menu.one #pair .opts{flex-wrap:wrap}
+
+/* 0.0.60: a sale can be taken back, and the pause button shows that the match stands still */
+#undo{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:6;padding:9px 18px;border-radius:9px;border:2px solid #ffd86b;background:#12302d;color:#ffe9a8;font:800 18px/1 "Alegreya Sans",sans-serif;cursor:pointer;overflow:hidden}#undo:after{content:"";position:absolute;left:0;bottom:0;height:4px;width:100%;background:#ffd86b;transform-origin:left}#undo.run:after{animation:undo 6s linear forwards}@keyframes undo{to{transform:scaleX(0)}}
+header nav #bPause{min-width:74px}header nav #bPause.on{background:#ffd86b;color:#1a1408;border-color:#ffd86b;font-weight:800}

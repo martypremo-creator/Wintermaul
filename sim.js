@@ -145,11 +145,11 @@ const Sim = (() => {
     side: {
       mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.05, 1.02, 1, 1.01], gap: 0.25}, long: {n: [20, 12, 10, 0, 10, 25, 13, 0, 10, 0, 25, 14, 13, 0, 8, 20, 9, 0, 7, 0, 17, 10, 8, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25},
       of: 'duo', /* listed under Last Stand in the setup: Marty calls them one map in two layouts */ name: 'Neighbors', d: 'For two, with no computers. Smaller and quicker than Last Stand. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
-      W: 33, H: 27, exit: [16, 26], hp: 600, soft: .2, late: .4, packs: 1, start: 160, fade: .35, /* the front pays in full, and the Crossing is too low to live in: nobody built at the top before */ prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you.', 'The right lane, two areas deep. The Crossing is for both of you.'],
+      W: 33, H: 31, exit: [16, 30], hp: 600, soft: .2, late: .4, packs: 1, start: 160, fade: .35, /* issue 46: both fronts stayed empty and the backs did 86% of the damage, so a kill pays in full only in the front */ prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you. A kill pays in full in the first area a creep walks into, 65% in the second and 30% in the third.', 'The right lane, two areas deep. The Crossing is for both of you. A kill pays in full in the first area a creep walks into, 65% in the second and 30% in the third.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
         { n: 'Red back', col: '#e0342f', d: 'Left lane, back. A side gate opens here at level 6.', x: 1, y: 13, w: 15, h: 9 }, { n: 'Blue back', col: '#2f62d9', d: 'Right lane, back. A side gate opens here at level 6.', x: 17, y: 13, w: 15, h: 9 }],
-      shared: { n: 'the Crossing', col: '#8b9499', x: 1, y: 23, w: 31, h: 3 }, halves: [{ x: 1, y: 23, w: 15, h: 3 }, { x: 17, y: 23, w: 15, h: 3 }],
+      shared: { n: 'the Crossing', col: '#8b9499', x: 1, y: 23, w: 31, h: 7 }, halves: [{ x: 1, y: 23, w: 15, h: 7 }, { x: 17, y: 23, w: 15, h: 7 }],
       spawns: [{ s: 0, x: 8, y: 0 }, { s: 1, x: 24, y: 0 }, { s: 2, x: 0, y: 17, from: 6, pack: .5 }, { s: 3, x: 32, y: 17, from: 6, pack: .5 }],
       doors: [...span(12, 11, 13), ...span(12, 19, 21), ...span(22, 2, 4), ...span(22, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
@@ -462,7 +462,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     p.gold -= c; t.spent += c; S.P[t.o].worth += c; t.lv++; if (t.lv === MAXLV) { t.f = f === 1 ? 1 : 0; refresh(S); } return '';
   }
   const refund = t => Math.floor(t.spent * .75);
-  function sell(S, t) { const p = S.P[t.o]; pay(S, t.o, refund(t)); p.worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; refresh(S); }
+  // A sale can be taken back for a few seconds, at the price it paid: a slip of the hand should not cost a tower (issue 46).
+  const BACK = 6;
+  function sell(S, t) { const p = S.P[t.o]; if (!common(S, t.o)) { const q = purse(S, t.o); q.sold = (q.sold || []).filter(r => S.t - r.at <= BACK); q.sold.push({ t: { ...t }, at: S.t, g: refund(t) }); } pay(S, t.o, refund(t)); p.worth -= t.spent; S.towers.splice(S.towers.indexOf(t), 1); S.grid[t.y * W + t.x] = 0; refresh(S); }
   function give(S, a, b, n) { n = Math.min(n, Math.floor(a.gold)); if (n <= 0) return 0; a.gold -= n; b.gold += n; return n; }
 
   // ---- levels ----
@@ -765,6 +767,9 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
       if (!p.human) for (const q of S.P) if (q.lord === i) { q.lord = null; q.ai = { cd: GRACE }; q.left = i + 1; } // what a leaving player bought goes back to the computers
       share(S);      return ''; }
     if (c.a === 'clean') { if (!p.may || S.t > p.may[1]) return 'Too late for that'; clear(S, p, S.P.map(q => q.id).filter(j => owner(S, j) === i), p.may[0], c.f); p.may = null; return ''; }
+    if (c.a === 'back') { const l = (p.sold || []).filter(r => S.t - r.at <= BACK); p.sold = null; if (!l.length) return 'Too late for that'; let e = '', n = 0;
+      for (const r of l) { const o = S.P[r.t.o]; if (!o || !runs(S, r.t.o, i)) continue; if (p.gold < r.g) { e = 'Not enough gold'; continue; } const w = why(S, p, r.t.x, r.t.y); if (w) { e = w; continue; } p.gold -= r.g; o.worth += r.t.spent; S.towers.push(r.t); S.grid[r.t.y * W + r.t.x] = r.t.id; n++; }
+      if (n) refresh(S); return n ? '' : e || 'Too late for that'; }
     if (c.a === 'buy') return int(c.to, S.P.length) ? buy(S, p, c.to) : 'No such area';
     if (c.a === 'build') return int(c.k, 5) && int(c.x, W) && int(c.y, H) ? build(S, p, c.k, c.x, c.y) : 'Not a tile';
     if (c.a === 'town') return c.to === p.base ? improve(S, p) : 'Already upgraded'; // names the level it upgrades from, so a double click buys one
