@@ -24,7 +24,7 @@ main{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,
 #info table,#tip table{border-collapse:collapse;margin:4px 0 6px;font-variant-numeric:lining-nums tabular-nums}#info th,#tip th{text-align:left;font-weight:500;color:var(--mute);padding:0 14px 0 0}#info td,#tip td{text-align:right;font-weight:800;padding:0 0 0 12px}#info tr:first-child td,#tip tr:first-child td{min-width:44px}
 #info .up,#tip .up{color:#9be08a}#tip .ok{color:#9be08a;font-weight:700}#tip .bad{color:#ff9b97;font-weight:700}
 #info .btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}#info .btns button{padding:4px 6px}#info .btns button:first-child{grid-column:1/-1;background:var(--red);border-color:var(--red);font-weight:700}#info button:disabled{opacity:.5;cursor:default}
-#side{position:absolute;right:10px;top:10px;width:190px;z-index:2}#team{position:absolute;right:10px;bottom:10px;width:190px;display:flex;flex-direction:column;gap:3px;z-index:1}
+#side{position:absolute;right:10px;top:10px;width:190px;z-index:2}#team{position:absolute;right:10px;bottom:10px;width:240px;display:flex;flex-direction:column;gap:3px;z-index:1}
 #mini{width:100%;display:block;border-radius:6px;border:2px solid var(--deep);cursor:pointer;flex:none}
 #meter{position:absolute;width:252px;z-index:2;background:#0b222073;border-radius:6px;overflow:hidden;font-size:15px}
 #mHead{display:flex;align-items:center;gap:6px;background:#0b2220c9;font-weight:700;cursor:move;touch-action:none}#mHead button{min-height:26px;padding:0 9px;border:0;background:none;font-size:18px;line-height:1}#mHead button:hover{background:#245650}#mode{flex:1}#sum{color:var(--gold)}

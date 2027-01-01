@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 39, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 40, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5; // HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -120,7 +120,7 @@ const Sim = (() => {
       // that rises from grow[1] to grow[2] by level 30. House rule 'odd': the computers differ, all but the one in area keep.
       // Swarms: how many ordinary creeps each gate at the top sends by level (0: as always), how much tougher the level is in all, and the seconds between two of them.
       mob: {"n":[100,60,50,0,36,45,36,0,90,0,50,45,28,0,0,32,24,0,36,20,28,0,0,0,0,0,0,0,0,0],"h":[4.4,1.6,1.4,1,1.2,1.2,1.1,1,1.05],"gap":0.2},
-      gray: { s: 7, at: [[22, 26], [40, 26]], grow: [4, .1, .35], yellow: { s: 4, at: [[22, 14], [40, 14]], side: [1, 0], grow: [4, .12, .2], camp: [19.4, 1] } }, odd: { keep: 7 },
+      gray: { s: 7, at: [[22, 26], [40, 26]], grow: [4, .1, .35], crowd: 1, /* in a mob round their share is a share of the mob */ yellow: { s: 4, at: [[22, 14], [40, 14]], side: [1, 0], grow: [4, .12, .2], camp: [19.4, 1] } }, odd: { keep: 7 },
       // Yellow's base stands at its upper corner with a small yard (the 1), and Blue's a little higher, so that Yellow's woodcutters keep clear of Gray's small gate
       // further down and of the passage to Purple. camp: area, then [row, small yard].
       camp: { 1: [3], 4: [12, 1] },
@@ -411,7 +411,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   const swarm = (S, l) => { const c = CREEPS[SEQ[len(S)][Math.min(l, len(S)) - 1]]; return M.mob && len(S) === 30 && S.rules.mob !== 0 && !c.air && !c.boss && M.mob.n[l - 1] || 0; };
   function levelInfo(S, l) {
     const P = pace(S), L = l * P, k = SEQ[len(S)][Math.min(l, len(S)) - 1], c = CREEPS[k], mob = swarm(S, l);
-    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round(c.c * 1.5 * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (30 - s.grow[0]))))) : mob ? Math.round(mob * (s.pack || 1)) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
+    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round((mob && M.gray?.crowd ? mob : c.c * 1.5) * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (30 - s.grow[0]))))) : mob ? Math.round(mob * (s.pack || 1)) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
     // What a growing gate sends comes on top: the creeps of the other gates are as tough as without it.
     const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * (mob && M.mob.h[l - 1] || 1) * c.hp / from.reduce((a, b, i) => a + (SPAWNS[i].grow ? 0 : b), 0);
     return { k, from, n, hp, gold: mob ? (95 + 34 * L) * P / n : Math.max(1, Math.round((95 + 34 * L) * P / n)) };
