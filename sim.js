@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 46, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 47, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly || T.wall ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -116,6 +116,7 @@ const Sim = (() => {
       // through is that neighbor's work. All three streams meet in one last room where everybody builds.
       name: 'Three of us', d: 'Made for three, with no computers when three play. Each of you holds a front area with its own big gate, and the second area behind a neighbor: under Red builds Blue, under Blue builds Teal, under Teal builds Red. All three ways meet in Gray at the bottom, where all of you build. Kills pay the most at the front. Fliers and bosses only come from the top.',
       mob: { n: [40, 24, 20, 0, 18, 23, 18, 0, 45, 0, 25, 23, 14, 0, 0, 16, 12, 0, 18, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1, 1, 1, 1, 1], gap: .25 },
+      long: { n: [40, 24, 20, 0, 18, 45, 23, 0, 18, 0, 45, 25, 23, 0, 14, 35, 16, 0, 12, 0, 20, 18, 14, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1, 1, 1, 1, 1], gap: .25 }, hp40: 620, late40: .1, // 40 levels were tougher than 30 here and had no crowds
       W: 59, H: 29, exit: [29, 28], levels: 30, hp: 700, soft: .5, late: .2, packs: 1, start: 150, fade: .35, aid: 1.3, home: 24, prefer: [0, 1, 2], group: [[0, 5], [1, 3], [2, 4]],
       notes: ['The left front, and the second area under Teal on the right. Gray is for all three of you.', 'The middle front, and the second area under Red on the left. Gray is for all three of you.', 'The right front, and the second area under Blue in the middle. Gray is for all three of you.'],
       slots: [
@@ -466,7 +467,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
 
   // ---- levels ----
   // Health of a whole level across all spawns. soft eases the opening, late raises levels 13 to 30, and from there the climb eases a little, because mazes stop getting longer.
-  const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + (M.climb && len(S) === 30 ? M.climb[0] * Math.max(0, Math.min(L, M.climb[2]) - M.climb[1]) / 18 : M.late * Math.max(0, Math.min(L, 30) - 12) / 18)) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
+  const pool = (S, L) => (len(S) === 40 && M.hp40 || M.hp) * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + (M.climb && len(S) === 30 ? M.climb[0] * Math.max(0, Math.min(L, M.climb[2]) - M.climb[1]) / 18 : (len(S) === 40 && M.late40 != null ? M.late40 : M.late) * Math.max(0, Math.min(L, 30) - 12) / 18)) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
   const mobs = S => len(S) === 30 ? M.mob : M.long; // the mobs of this length
   const swarm = (S, l) => { const c = CREEPS[SEQ[len(S)][Math.min(l, len(S)) - 1]]; return mobs(S) && S.rules.mob !== 0 && !c.air && !c.boss && mobs(S).n[l - 1] || 0; };
   function levelInfo(S, l) {
