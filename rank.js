@@ -14,7 +14,7 @@ const Rank = (() => {
     ['strike', 'Shoulder to shoulder', 'One hundred team strikes in a match'],
     ['hard', 'Hard winter', 'Win on Hard or Brutal'],
     ['friend', 'Better together', 'Win a match with a friend'],
-    ['banners', 'Every banner', 'Win with each of the five builders']];
+    ['banners', 'Every banner', 'Win with each of the six builders']];
   const KEY = 'rimewall.rank'; let st = { xp: 0, pr: 0, ach: {}, facs: [] };
   try { const q = JSON.parse(localStorage.getItem(KEY) || '{}'); st = { xp: Math.max(0, +q.xp || 0), pr: Math.min(MAXP, Math.max(0, q.pr | 0)), ach: q.ach && typeof q.ach === 'object' ? q.ach : {}, facs: Array.isArray(q.facs) ? q.facs.filter(Number.isInteger) : [] }; } catch { }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
