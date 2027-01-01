@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-build="61">
+<head>
+<meta charset="utf-8">
+<title>Rimewall maze defense</title>
+<meta name="claude:search" content="An original cooperative tower defense game inspired by the maul maps of Warcraft 3, played with computer teammates. The player picks a two-player, side-by-side or nine-player snowy map and a color, builds a maze of towers and holds forty levels of creeps with the team. Dark spruce frame with lingonberry red accents. Also known as maul, mazing TD or co-op TD.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600;800&family=Alegreya+Sans:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css?v=61">
+</head>
+<body>
+<header>
+  <h1>Rimewall</h1>
+  <div id="score"></div>
+  <nav>
+    <button id="bMap" title="Whole map or your area (Z)">Whole map</button>
+    <button id="bPause" title="Pause (Space)">Pause</button>
+    <button id="bSpeed" title="Game speed (F)">1×</button>
+    <button id="bNote" class="ic" title="Music on or off (B)" aria-pressed="true" aria-label="Music"></button>
+    <button id="bFx" class="ic" title="Sound effects on or off (M)" aria-pressed="true" aria-label="Sound effects"></button>
+    <button id="bTeam" title="Show or hide the list of players and scores (T)" aria-pressed="true">Scores</button>
+    <button id="bOpt" aria-expanded="false" aria-controls="opts">Options</button>
+    <button id="bScore" hidden>Final score</button>
+    <button id="bInvite" hidden>Invite</button>
+    <button id="bAsk" title="Ask for a change or say what is wrong">Tell Claude</button>
+    <button id="bSend3" hidden title="Opens GitHub with the chat, the scores and a recording of every build so far. It is public. The match goes on.">Send<span> playtest</span></button>
+    <button id="bMenu">Main menu</button><claude-share></claude-share>
+  </nav>
+  <div id="opts" hidden>
+    <button id="bPath" title="Always show the creeps' path (P)" aria-pressed="false">Show the path</button>
+    <button id="bKeep" title="After you build a tower it stays picked for the next one. Off: hold Shift for that, as in Warcraft 3" aria-pressed="false">Keep building</button>
+    <button id="bCalm" title="Swaying towers, snow, townsfolk and other small movement" aria-pressed="true">Small animations</button>
+    <button id="bFull">Full screen</button>
+    <button id="bSound" title="Sound (M)" aria-pressed="true">Sounds</button>
+    <button id="bMusic" title="Music (B)" aria-pressed="true">Music</button>
+    <label id="vol">Music volume<input id="iVol" type="range" min="0" max="100" step="5"></label>
+    <button id="bNext" title="Next song (J)">Next song</button><p id="song"></p>
+    <button id="bSend" hidden title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send playtest to GitHub</button>
+    <button id="bLog">Copy chat and report</button>
+  </div>
+</header>
+<main>
+  <section id="stage">
+    <canvas id="cv" aria-label="Game board"></canvas>
+    <aside id="team"><button id="bPing" title="Point something out to your team: press this or Q, then click the map or the minimap. Alt+click pings at once.">Ping (Q)</button><canvas id="mini" aria-label="Minimap"></canvas></aside>
+    <section id="meter" aria-label="Score"><div id="mHead" title="Drag to move"><button id="mPrev" aria-label="Previous score">‹</button><span id="mode"></span><span id="sum"></span><button id="mNext" aria-label="Next score">›</button></div><div id="rows"></div><button id="giveM" hidden></button></section>
+    <div id="tag"></div>
+    <div id="banner" role="status"></div>
+    <div id="rise" role="status"></div>
+    <div id="boss" hidden></div>
+    <div id="held" role="status"></div>
+    <div id="open" role="status" hidden></div>
+    <button id="halt" hidden></button>
+    <div id="cap" hidden></div>
+    <div id="toast" role="status"></div>
+    <button id="undo" hidden></button>
+    <div id="near" role="status"></div>
+    <div id="many" role="dialog" aria-label="Sell several towers" hidden></div>
+    <div id="coach"></div>
+    <div id="offer" hidden></div>
+    <div id="info" hidden></div>
+    <div id="foe" hidden></div>
+  </section>
+  <section id="dock">
+    <div id="side"><div id="purse"><h2>Your gold</h2><span class="gold" id="gold">0</span><span id="inc" title="Gold you get when the next level starts"></span></div><button id="bTown" title="Your base (G)"></button><div id="town" hidden></div></div>
+    <div id="build"><div class="row"></div></div>
+    <div id="wave"><div class="row"></div></div>
+  </section>
+</main>
+<div id="menu">
+  <div class="card">
+    <h2 class="big">R<span id="ember">i<button id="bFire" hidden aria-label="The Last Fire" tabindex="-1"></button></span>mewall</h2>
+    <button id="bTitle" hidden>‹ Title screen</button>
+    <div id="crowd" hidden></div>
+    <p id="fresh"></p>
+    <p class="lede">The Winter King is coming for the last warm town in the north. Hold the pass, level after level: wall the snow with towers, make his creeps walk the long way round, and let as few as possible through.</p>
+    <div class="cols">
+      <div class="cMap"><div id="mapBox"><h3>Map</h3><div id="maps" class="opts"></div><p id="mapNote"></p><div id="side3" hidden><h3>Gates</h3><div class="opts"></div><p></p></div><div id="pair" hidden><h3>Layout for two</h3><div class="opts"></div></div><div id="split" hidden><h3>Split the map in</h3><div class="opts"></div></div><div id="third" hidden><h3>A column nobody picked</h3><div class="opts"></div><p></p></div></div></div>
+      <div class="cSeat"><h3>Your position <button id="bDice" title="Takes one of the free positions at random. Everyone sees which one before the match starts.">Random</button></h3><div id="slots"></div><p id="slotNote"></p>
+        <div class="strip"><div id="diffBox"><h3>Difficulty</h3><div id="diffs" class="opts"></div><h3>Length</h3><div id="lens" class="opts"></div></div><button id="bRules" aria-expanded="false"></button><button id="bHow" aria-expanded="false">How it works</button></div>
+        <div id="ruleBox"><h3>House rules</h3><div id="rules" class="opts"></div><p id="ruleNote"></p></div></div>
+      <div class="cYou"><h3>Your name</h3><input id="myName" maxlength="14" placeholder="Shown in your color" autocomplete="off" aria-label="Your name"><h3>Builder</h3><div id="facs"></div><div id="facShow"></div></div>
+    </div>
+    <p class="how">Computers play every position a person does not, and you can take one over: click its name in the score meter. The computer stops there and you play on. If a friend leaves, a computer takes over for them, and the same link lets them back in. Creeps come in at the colored gates and leave at the red one at the bottom. You can lengthen a path but never seal it. Fliers ignore walls. Every creep is weak to two damage types, shown under the coming levels. Bosses come through every gate at once. Your base stands in the trees beside your area. Woodcutters carry logs home to it, each load is gold, and upgrading the base brings more woodcutters, bigger loads and stronger towers. Half of each bounty goes to whoever lands the kill and half is shared by the team.</p>
+    <p id="joinNote" hidden></p>
+    <p id="chosen"><span id="picked"></span><button id="bSetup">Map, color and builder</button></p>
+    <div class="go"><button id="bStart" class="prime">Play</button><button id="bSkip" hidden></button><button id="bFriend">Play with a friend</button><button id="bWide" title="Fill the whole screen when a match starts"></button><button id="bTune" class="ic" title="Music on or off (B)"></button><button id="bFxT" class="ic" title="Sound effects on or off (M)"></button><button id="bRank" title="Your rank and your achievements. For show only: they change nothing in a match"></button><button id="bResume" hidden>Resume saved game</button><button id="bOld" hidden></button><button id="bAsk2">Tell Claude</button><button id="bSend2" hidden title="Opens GitHub with the chat, the scores and a recording of every build. It is public.">Send last playtest</button><button id="bLook" title="Switches between the setup on one screen and the earlier one"></button><span id="ver"></span><button id="bNew" class="prime" hidden></button></div>
+  </div>
+  <div id="lobby" hidden></div>
+</div>
+<div id="inv" hidden><div class="card"><h3>Send this link to your friend</h3><div class="go"><input id="invUrl" readonly aria-label="Invite link"><button id="invCopy" class="prime">Copy link</button></div><p id="invState"></p><p>They open it in a browser, pick a color and join. You can start first; they can join a running game too. Computers play every other color.</p><button id="invClose">Done</button></div></div>
+<div id="askBox" hidden role="dialog" aria-label="Tell Claude"><button id="askX" aria-label="Close">×</button><h3>Tell Claude</h3><p>What is wrong, missing or annoying? Claude builds the game from what you two write here.</p><input id="askName" maxlength="14" placeholder="Your name" autocomplete="off" aria-label="Your name"><textarea id="askText" maxlength="800" rows="4" placeholder="Write it however you like" aria-label="What to tell Claude"></textarea><div class="go"><button id="askGo" class="prime">Send</button><button id="askCopy">Copy for Discord</button></div><p id="askOut" role="status"></p></div>
+<div id="rankBox" hidden><div class="card"></div></div>
+<div id="end" hidden></div>
+<div id="chat" hidden><div id="lines" role="log"></div><input id="say" maxlength="200" placeholder="Enter: chat" aria-label="Chat message" autocomplete="off"></div>
+<div id="tip" role="tooltip" hidden></div>
+<script src="sim.js?v=61"></script>
+<script src="gates.js?v=61"></script>
+<script src="art.js?v=61"></script>
+<script src="crew.js?v=61"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="demo.js?v=61"></script>
+<script src="net.js?v=61"></script>
+<script src="music.js?v=61"></script>
+<script src="rank.js?v=61"></script>
+<script src="ui.js?v=61"></script>
+</body>
+</html>
