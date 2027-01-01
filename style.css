@@ -130,7 +130,7 @@ header{position:relative;z-index:3}#opts{position:absolute;right:16px;top:calc(1
 /* Gold and town stand right beside the towers you buy with them */
 #side{position:relative;right:auto;top:auto;width:176px;flex:none;display:flex;flex-direction:column;gap:6px;z-index:4}
 #purse{flex:1;display:grid;grid-template-columns:1fr;align-content:center;justify-items:center;gap:0;padding:4px 8px;background:radial-gradient(circle at 50% 35%,#5b4312,#241a06);border:3px solid var(--gold);box-shadow:0 0 14px #f3cf7340,inset 0 1px 0 #fff6}
-#purse h2{display:none}#purse .gold{grid-row:auto;font-size:42px;line-height:1;color:#ffe08a;text-shadow:0 2px 0 #000}#purse #inc{grid-column:auto;text-align:center;color:#fff;font-size:15px;font-weight:700}
+#purse h2{display:block;font-size:14px;line-height:1;color:#ffe08a;margin:0}#purse .gold{grid-row:auto;font-size:38px;line-height:1;color:#ffe08a;text-shadow:0 2px 0 #000}#purse #inc{grid-column:auto;text-align:center;color:#fff;font-size:15px;font-weight:700}
 #purse.up .gold{animation:up .45s}@keyframes up{40%{transform:scale(1.12);color:#fff}}
 #bTown{margin:0;padding:5px 6px}#bTown.shut{opacity:.7}#bTown i{font-style:normal;background:var(--red);color:#fff;border-radius:4px;padding:0 6px;margin-right:2px}#bTown.new{animation:rich 1s ease-in-out infinite;border-color:var(--gold)}
 #town{left:0;right:auto;top:auto;bottom:calc(100% + 14px);z-index:9}#town h3 small{font-size:14px;font-weight:500;color:var(--mute);margin-left:4px}
