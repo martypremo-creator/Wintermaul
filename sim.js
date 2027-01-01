@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 44, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 45, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly || T.wall ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -99,6 +99,18 @@ const Sim = (() => {
       doors: [...span(12, 18, 20), ...span(24, 8, 10), ...span(24, 28, 30)],
       shut: [span(24, 28, 30), span(24, 8, 10)], paths: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1], [3, 0], [3, 1]]
     },
+    tri: {
+      // One area each at the corners of a triangle, and one big room in the middle that all three streams run into. For two or three people.
+      name: 'Crossroads', d: 'For three. Creeps come from three sides: the top, the left and the right. Each of you holds one side, and all three ways run into one big room in the middle where everybody builds. With fewer people, computers hold the other roads.',
+      mob: { n: [40, 24, 20, 0, 18, 23, 18, 0, 45, 0, 25, 23, 14, 0, 0, 16, 12, 0, 18, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1, 1, 1, 1, 1], gap: .25 },
+      W: 59, H: 27, exit: [29, 26], levels: 30, hp: 700, soft: .5, late: .2, packs: 1, start: 260, fade: .25, aid: 1.3, home: 24, prefer: [1, 0, 2], group: [[0], [1], [2]],
+      notes: ['The left side, with a gate of its own. The middle is for everybody.', 'The top, with a gate of its own. The middle is for everybody.', 'The right side, with a gate of its own. The middle is for everybody.'],
+      slots: [
+        { n: 'Red', col: '#e0342f', d: 'The left side, with a big gate.', x: 1, y: 11, w: 15, h: 15 }, { n: 'Blue', col: '#2f62d9', d: 'The top, with a big gate.', x: 17, y: 1, w: 25, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'The right side, with a big gate.', x: 43, y: 11, w: 15, h: 15 }],
+      shared: { n: 'The middle', col: '#8b9499', split: true, x: 17, y: 11, w: 25, h: 15 }, halves: Array.from({ length: 3 }, () => ({ x: 17, y: 11, w: 25, h: 15 })),
+      spawns: [{ s: 0, x: 0, y: 23 }, { s: 1, x: 38, y: 0 }, { s: 2, x: 58, y: 23 }],
+      doors: [...span(10, 18, 20), [16, 12], [16, 13], [16, 14], [42, 12], [42, 13], [42, 14]], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0]]
+    },
     three: {
       // Made for exactly three people. Each holds a front with a gate of its own, and the second area under a neighbor: what you let
       // through is that neighbor's work. All three streams meet in one last room where everybody builds.
@@ -175,7 +187,7 @@ const Sim = (() => {
   MAPS.nine = nine; MAPS.thirds = { ...nine, mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.05, 1.02, 1, 1.01], gap: 0.25}, long: {n: [20, 12, 10, 0, 10, 25, 13, 0, 10, 0, 25, 14, 13, 0, 8, 20, 9, 0, 7, 0, 17, 10, 8, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25}, aid: 1.5, aidTo: [0, 1, 2, 3, 4, 5], levels: 40, climb: null, shell: null, gray: /* small gates in the side walls and the inner walls: [x, y, area, door side] */ {s: 7, at: [[0, 18, 3, 0], [62, 18, 5, 1], [0, 30, 6, 0], [62, 30, 8, 1], [22, 14, 4, 1], [40, 14, 4, 0], [22, 26, 7, 0], [40, 26, 7, 0]], grow: [3, 0.25, 0.38], long: {grow: [4, 0.15, 0.12]}}, odd: null, tail: null, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   // The same, shared out in rows. The bottom one sees the fewest creeps, so it is paid more.
   MAPS.rows = { ...MAPS.thirds, mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.04, 1.04, 1.02, 1, 1.01], gap: 0.25}, long: {n: [10, 6, 6, 0, 6, 15, 8, 0, 6, 0, 15, 8, 8, 0, 6, 12, 6, 0, 6, 0, 10, 6, 6, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.02, 1.01, 1.02, 1, 1.01, 1, 1], gap: 0.25}, gray: {s: 7, at: [[0, 30, 6, 0], [62, 30, 8, 1], [22, 26, 7, 0], [40, 26, 7, 0]], grow: [4, 0.15, 0.3], long: {grow: [6, 0.05, 0.05], hp: 920}}, aid: null, aidTo: null, of: 'thirds', name: 'Three zones each, in rows', d: 'The classic map with three areas for each player. You hold a whole row, from side to side. Creeps reach the top row first and the bottom row last. A computer holds any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
-  MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; { const { three } = MAPS; delete MAPS.three; MAPS.three = three; } // menu order
+  MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; { const { three } = MAPS; delete MAPS.three; MAPS.three = three; const { tri } = MAPS; delete MAPS.tri; MAPS.tri = tri; } // menu order
   // The same maps with more gates: plus adds one in the side of Purple and of Orange, plus2 also a small one in Green and in Pink.
   for (const id of ['nine', 'thirds', 'rows']) {
     const m = MAPS[id], side = [{ s: 3, x: 0, y: 18, from: 5, pack: .7 }, { s: 5, x: 62, y: 18, from: 5, pack: .7 }], own = id === 'rows', low = [6, 8].map(s => ({ s, x: s === 6 ? 0 : 62, y: 30, from: own ? 2 : 7, pack: own ? .7 : .4 })); // in rows one player holds the bottom, so its gates are bigger and open early
