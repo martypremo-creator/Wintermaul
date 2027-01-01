@@ -169,8 +169,7 @@ const Sim = (() => {
     MAPS[m.plus2] = { ...m, ...(id === 'nine' ? { long: null } : { mob: null, long: null }), gray: null, odd: null, ...(own ? { pay: { 0: .3, 1: .3, 2: .3, 7: .6 } } : {}), base: id, hp: Math.round(m.hp * 1.45), spawns: [...m.spawns, ...side, ...low], paths: [...m.paths, [3, 0], [4, 1], [5, 0], [6, 1]] };
   }
   // the versions friends get by themselves: two big gates more in columns, four more in rows
-  Object.assign(MAPS.thirdsPlus, { mob: {n: [50, 30, 25, 0, 18, 23, 18, 0, 45, 0, 25, 23, 14, 0, 0, 16, 12, 0, 18, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [2.7, 1.3, 1.2, 1, 1.1, 1.1, 1.05, 1, 1.02], gap: 0.25}, long: {n: [50, 30, 25, 0, 18, 45, 23, 0, 18, 0, 45, 25, 23, 0, 14, 35, 16, 0, 12, 0, 30, 18, 14, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [2.7, 1.3, 1.2, 1, 1.1, 1.05, 1.1, 1, 1.05, 1, 1.02], gap: 0.25}, gray: {s: 7, at: [[0, 30, 6, 0], [62, 30, 8, 1], [22, 14, 4, 1], [40, 14, 4, 0], [22, 26, 7, 0], [40, 26, 7, 0]], grow: [3, 0.2, 0.25], hp: 1150, crowd: 1, long: {grow: [4, 0.1, 0.1], hp: 1150}} });
-  Object.assign(MAPS.rowsAll, { mob: {n: [50, 30, 25, 0, 18, 23, 18, 0, 45, 0, 25, 23, 14, 0, 0, 16, 12, 0, 18, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [2.36, 1.24, 1.16, 1, 1.08, 1.08, 1.04, 1, 1.02], gap: 0.25}, long: {n: [25, 15, 13, 0, 11, 27, 14, 0, 11, 0, 27, 15, 14, 0, 8, 21, 10, 0, 8, 0, 18, 11, 8, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1.68, 1.12, 1.08, 1, 1.04, 1.02, 1.04, 1, 1.02, 1, 1.01], gap: 0.25}, hp: 1300 });
+  // (mob rounds for these two wait for numbers that an opening with towers in one area only can survive)
   let M, W, H, EXIT, SLOTS, ROOMS, SPAWNS, DOORS, ROCK, BASES, PLANS, LANES, mapId;
   const room = (x, y) => ROOMS.findIndex(s => x >= s.x && y >= s.y && x < s.x + s.w && y < s.y + s.h);
   // Switch the engine to a map. Everything below reads these.
