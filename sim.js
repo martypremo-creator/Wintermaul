@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 48, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 49, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly || T.wall ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -145,11 +145,11 @@ const Sim = (() => {
     side: {
       mob: {n: [20, 12, 10, 0, 10, 13, 10, 0, 25, 0, 14, 13, 8, 0, 0, 9, 7, 0, 10, 6, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.05, 1.02, 1, 1.01], gap: 0.25}, long: {n: [20, 12, 10, 0, 10, 25, 13, 0, 10, 0, 25, 14, 13, 0, 8, 20, 9, 0, 7, 0, 17, 10, 8, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [0.9, 0.9, 0.9, 1, 1.05, 1.02, 1.05, 1, 1.02, 1, 1.01], gap: 0.25},
       of: 'duo', /* listed under Last Stand in the setup: Marty calls them one map in two layouts */ name: 'Neighbors', d: 'For two, with no computers. Smaller and quicker than Last Stand. Your lanes lie right next to each other, so you see each other’s maze. Both meet in the Crossing at the bottom, where you both build.',
-      W: 33, H: 31, exit: [16, 30], hp: 600, soft: .2, late: .4, packs: 1, start: 160, prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you.', 'The right lane, two areas deep. The Crossing is for both of you.'],
+      W: 33, H: 27, exit: [16, 26], hp: 600, soft: .2, late: .4, packs: 1, start: 160, fade: .35, /* the front pays in full, and the Crossing is too low to live in: nobody built at the top before */ prefer: [0, 1], group: [[0, 2], [1, 3]], notes: ['The left lane, two areas deep. The Crossing is for both of you.', 'The right lane, two areas deep. The Crossing is for both of you.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'Left lane, front.', x: 1, y: 1, w: 15, h: 11 }, { n: 'Blue', col: '#2f62d9', d: 'Right lane, front.', x: 17, y: 1, w: 15, h: 11 },
         { n: 'Red back', col: '#e0342f', d: 'Left lane, back. A side gate opens here at level 6.', x: 1, y: 13, w: 15, h: 9 }, { n: 'Blue back', col: '#2f62d9', d: 'Right lane, back. A side gate opens here at level 6.', x: 17, y: 13, w: 15, h: 9 }],
-      shared: { n: 'the Crossing', col: '#8b9499', x: 1, y: 23, w: 31, h: 7 }, halves: [{ x: 1, y: 23, w: 15, h: 7 }, { x: 17, y: 23, w: 15, h: 7 }],
+      shared: { n: 'the Crossing', col: '#8b9499', x: 1, y: 23, w: 31, h: 3 }, halves: [{ x: 1, y: 23, w: 15, h: 3 }, { x: 17, y: 23, w: 15, h: 3 }],
       spawns: [{ s: 0, x: 8, y: 0 }, { s: 1, x: 24, y: 0 }, { s: 2, x: 0, y: 17, from: 6, pack: .5 }, { s: 3, x: 32, y: 17, from: 6, pack: .5 }],
       doors: [...span(12, 11, 13), ...span(12, 19, 21), ...span(22, 2, 4), ...span(22, 28, 30)], shut: [[], []], paths: [[0, 0], [1, 0], [2, 0], [3, 0]]
     },
