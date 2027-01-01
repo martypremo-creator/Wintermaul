@@ -26,7 +26,7 @@ You build only in your own area, and computers play every position a person does
 | --- | --- |
 | `sim.js` | Rules, map, tower and creep numbers, computer teammates. Balance changes go here. |
 | `art.js` | Every picture, drawn in code |
-| `music.js` | Seven generated songs and the wind |
+| `music.js`, `music/` | The war drums, which piece plays when, and the wind. `tools/music/` writes the recordings; credits in `music/CREDITS.md` |
 | `net.js` | Playing with friends |
 | `ui.js` | Drawing, camera, controls, menus, saving |
 | `version.json` | The newest version, a whole number shown in the game as 0.0.21. An open page compares it with its own and offers a reload. On a release, raise it together with `data-build` and the `?v=` numbers in `index.html` |
