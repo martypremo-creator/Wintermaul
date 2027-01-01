@@ -1,6 +1,6 @@
 // Rimewall rules engine: one team, fifty levels, a choice of maps. No drawing or page code in here, so it also runs in Node.
 const Sim = (() => {
-  const V = 47, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
+  const V = 48, MAXLV = 6, LEVELS = 40, GAP = 34, CLEAR = 10, FIRST = 45, HEAD = 20, RUSH = .12, REACH = .15, WEAK = 1.5, RESIST = .5, HEALS = .5, MEND = .4; // MEND: the same for the Rime troll's own healing.  HEALS: the share of its health a creep can get back from shamans in its whole life
   const LV = [0, 1, 2.1, 4.4, 9.3, 19.5, 41];          // damage by tower level
   const WALL = [0, 1, 2, 3.8, 7.2, 13.5, 25];           // the same for each builder's cheap first tower, so that it stays a wall
   const power = (T, l) => T.dmg * (T.fly || T.wall ? WALL : LV)[l]; // damage of tower type T at level l, before any boost
@@ -103,7 +103,7 @@ const Sim = (() => {
       // One area each at the corners of a triangle, and one big room in the middle that all three streams run into. For two or three people.
       name: 'Crossroads', d: 'For three. Creeps come from three sides: the top, the left and the right. Each of you holds one side, and all three ways run into one big room in the middle where everybody builds. With fewer people, computers hold the other roads.',
       mob: { n: [40, 24, 20, 0, 18, 23, 18, 0, 45, 0, 25, 23, 14, 0, 0, 16, 12, 0, 18, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0], h: [1, 1, 1, 1, 1, 1, 1, 1, 1], gap: .25 },
-      W: 59, H: 27, exit: [29, 26], levels: 30, hp: 550, soft: .5, late: .2, packs: 1, start: 300, fade: .35, /* one area each means one level pay each: softer than Three of us */ aid: 1.3, home: 24, prefer: [1, 0, 2], group: [[0], [1], [2]],
+      hp40: 490, late40: .1, W: 59, H: 27, exit: [29, 26], levels: 30, hp: 550, soft: .5, late: .2, packs: 1, start: 300, fade: .35, /* one area each means one level pay each: softer than Three of us */ aid: 1.3, home: 24, prefer: [1, 0, 2], group: [[0], [1], [2]],
       notes: ['The left side, with a gate of its own. The middle is for everybody.', 'The top, with a gate of its own. The middle is for everybody.', 'The right side, with a gate of its own. The middle is for everybody.'],
       slots: [
         { n: 'Red', col: '#e0342f', d: 'The left side, with a big gate.', x: 1, y: 11, w: 15, h: 15 }, { n: 'Blue', col: '#2f62d9', d: 'The top, with a big gate.', x: 17, y: 1, w: 25, h: 9 }, { n: 'Teal', col: '#1fb5a3', d: 'The right side, with a big gate.', x: 43, y: 11, w: 15, h: 15 }],
@@ -496,7 +496,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     const P = pace(S), shelled = S.rules.shell && M.shell != null && len(S) === 30 && S.level >= 1; S.level++; S.next = gap(S);
     for (const p of S.P) pay(S, p.id, stipend(S, p.id, S.level) + Math.round(early * hurry(S, S.level)), 1);
     for (const t of S.towers) { const T = typ(S, t); if (T.pays) { const n = T.pays[t.lv]; pay(S, t.o, n, 3); fx(S, { f: 'wood', x: t.x, y: t.y, o: owner(S, t.o), g: n, l: 1.1, m: 1.1 }); } }
-    const w = levelInfo(S, S.level), R = S.rules, tl = M.tail && len(S) === 30 && !CREEPS[w.k].boss && M.tail[S.diff], hp = w.hp * (tl && S.level >= tl[0] && S.level <= tl[1] ? tl[2] + (tl[3] - tl[2]) * (S.level - tl[0]) / (tl[1] - tl[0]) : 1) * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && CREEPS[w.k].air ? 2 : 1) * (M.mid && CREEPS[w.k].air ? M.mid : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
+    const w = levelInfo(S, S.level), R = S.rules, tl = M.tail && len(S) === 30 && !CREEPS[w.k].boss && M.tail[S.diff], hp = w.hp * (tl && S.level >= tl[0] && S.level <= tl[1] ? tl[2] + (tl[3] - tl[2]) * (S.level - tl[0]) / (tl[1] - tl[0]) : 1) * (1 + RUSH * S.rush) * (R.push ? 1 + S.push : 1) * (R.air && M.shared && M.group?.length !== 3 && CREEPS[w.k].air ? 2 : 1) /* only the maps for two: on the maps for three it doubled the fliers by mistake until rules 47 */ * (M.mid && CREEPS[w.k].air ? M.mid : 1) * (R.trick && CREEPS[w.k].boss ? trick(w.k).hp : 1);
     S.pend.push(S.level);
     if (CREEPS[w.k].air) (S.sky ||= {})[S.level] = w.n; // fliers of this level still in the air or to come
     const plain = !CREEPS[w.k].air && !CREEPS[w.k].boss; // the last one out of each gate keeps its shell until Gray
