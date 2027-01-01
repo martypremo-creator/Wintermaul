@@ -922,7 +922,7 @@ function welcome() {
   };
   let scene = { k: '', cv: null };
   function mapScene(cv, L, rules) {
-    const bw = cv.clientWidth || 900, z = Math.min(2, devicePixelRatio || 1), w = Math.round(bw * z), t = w / (L.W + 2 * RB), gate = L.gray && lenOf() === 30 ? (rules && !rules.gate ? 0 : 1) + (rules && rules.ygate && L.gray.yellow ? 2 : 0) : 0, k = [opt.map, gate, w].join();
+    const bw = cv.clientWidth || 900, z = Math.min(2, devicePixelRatio || 1), w = Math.round(bw * z), t = w / (L.W + 2 * RB), gate = L.gray && (lenOf() === 30 || L.gray.long) ? (rules && !rules.gate ? 0 : 1) + (rules && rules.ygate && L.gray.yellow ? 2 : 0) : 0, k = [opt.map, gate, w].join();
     if (scene.k !== k) { scene = { k, cv: document.createElement('canvas') }; Art.ground(scene.cv, t, likeMap(L, gate), RB, RB); }
     cv.width = scene.cv.width; cv.height = scene.cv.height; cv.getContext('2d').drawImage(scene.cv, 0, 0);
   }
@@ -937,7 +937,7 @@ function welcome() {
     if (L.shared) { R(L.shared.x, L.shared.y, L.shared.w, L.shared.h, big ? '#d3dcdf' : '#8b9499'); if (big) { g.fillStyle = '#48606480'; g.font = `700 ${t * 1.5}px "Alegreya Sans",sans-serif`; g.textAlign = 'center'; g.fillText(L.shared.n[0].toUpperCase() + L.shared.n.slice(1) + ': for both of you', (L.shared.x + L.shared.w / 2 - .5) * t, (L.shared.y + L.shared.h / 2) * t); } }
     const dot = (x, y, r, col) => { g.beginPath(); g.arc(x * t, y * t, r * t, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(x * t, y * t, r * t * .68, 0, 7); g.fillStyle = col; g.fill(); };
     const k = big ? 1 : 1.9; for (const s of L.spawns) dot(s.x, s.y, (s.pack && s.pack < 1 ? .85 : 1.2) * k, L.slots[s.s] ? L.slots[s.s].col : '#8b9499');
-    const short = big ? lenOf() === 30 : L.levels === 30; if (L.gray && short && !(rules && !rules.gate)) for (const [x, y] of L.gray.at) dot(x, y, .7 * k, L.slots[L.gray.s].col); if (L.gray && short && L.gray.yellow && rules && rules.ygate) for (const [x, y] of L.gray.yellow.at) dot(x, y, .7 * k, L.slots[L.gray.yellow.s].col);
+    const short = big ? lenOf() === 30 || L.gray?.long : L.levels === 30; if (L.gray && short && !(rules && !rules.gate)) for (const [x, y] of L.gray.at) dot(x, y, .7 * k, L.slots[L.gray.s].col); if (L.gray && short && L.gray.yellow && rules && rules.ygate) for (const [x, y] of L.gray.yellow.at) dot(x, y, .7 * k, L.slots[L.gray.yellow.s].col);
     dot(L.exit[0], L.exit[1], 1.3 * k, '#d2323a'); g.restore();
   }
   const facShow = () => { const f = FACTIONS[opt.fac], e = $('facShow'), key = opt.fac + '/' + opt.map + '/' + opt.slot; if (!f || e.dataset.k === key) return; e.dataset.k = key; e.innerHTML = `<figure><canvas id="facBig"></canvas><figcaption><b>${f.name}</b><span>${f.blurb}</span></figcaption></figure><div>${f.towers.map((t, i) => `<span title="${t.d}"><canvas></canvas><b>${t.n}</b><small>${t.pays ? 'Earns gold' : t.role || 'Cheap wall'}</small></span>`).join('')}</div>`; e.querySelectorAll(':scope > div canvas').forEach((c2, i) => Art.icon(c2, q => Art.tower(q, opt.fac, i, 3)));

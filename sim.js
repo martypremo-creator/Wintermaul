@@ -155,7 +155,7 @@ const Sim = (() => {
   };
   // The nine zones shared out three to a player: each takes a whole column, from its gate down.
   const { duo, side, nine } = MAPS; delete MAPS.duo; delete MAPS.side; delete MAPS.nine;
-  MAPS.nine = nine; MAPS.thirds = { ...nine, mend: .4, /* the troll heals at most this share of its health in its whole life: the way is so long here that it came back to life */ mob: null, aid: 1.5, aidTo: [0, 1, 2, 3, 4, 5], levels: 40, climb: null, shell: null, gray: null, odd: null, tail: null, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
+  MAPS.nine = nine; MAPS.thirds = { ...nine, mend: .4, /* the troll heals at most this share of its health in its whole life: the way is so long here that it came back to life */ mob: null, long: null, aid: 1.5, aidTo: [0, 1, 2, 3, 4, 5], levels: 40, climb: null, shell: null, gray: null, odd: null, tail: null, plan: 'nine', name: 'Three zones each', d: 'The classic map with three areas for each player. You hold a whole column, from its gate at the top down to the bottom. A computer holds any column nobody picks.', prefer: [0, 2, 1], notes: ['Three zones on the left, Red to Green.', 'Three zones in the middle, Blue to Gray, with Gray’s bonus.', 'Three zones on the right, Teal to Pink.'], group: [[0, 3, 6], [1, 4, 7], [2, 5, 8]] };
   // The same, shared out in rows. The bottom one sees the fewest creeps, so it is paid more.
   MAPS.rows = { ...MAPS.thirds, mend: null, aid: null, aidTo: null, of: 'thirds', name: 'Three zones each, in rows', d: 'The classic map with three areas for each player. You hold a whole row, from side to side. Creeps reach the top row first and the bottom row last. A computer holds any row nobody picks.', prefer: [0, 6, 3], pay: { 6: .5, 7: 1.2, 8: .5 }, notes: ['The top row: Red, Blue and Teal. Every gate up there is yours.', 'The middle row: Purple, Yellow and Orange, with the side gates.', 'The bottom row: Green, Gray and Pink. The last line, with Gray’s bonus.'], group: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] };
   MAPS.duo = duo; MAPS.side = side; const { trio } = MAPS; delete MAPS.trio; MAPS.trio = trio; // menu order
@@ -170,10 +170,10 @@ const Sim = (() => {
   // Switch the engine to a map. Everything below reads these.
   // gate: the same map with Gray's own gates (house rule 'gate'), kept beside the plain one.
   function use(id, gate) {
-    if (!Object.hasOwn(MAPS, id)) id = 'nine'; const B = MAPS[id], G = B.gray;
+    if (!Object.hasOwn(MAPS, id)) id = 'nine'; const B = MAPS[id], G = gate & 4 ? { ...B.gray, ...B.gray.long } : B.gray; /* bit 4: the gates of the 40 level match, with numbers of their own in gray.long */
     // gate: 1 Gray's two small gates, 2 Yellow's, 3 both. Each mix is a map of its own, made once.
-    const g = G ? (+gate || 0) & (G.yellow ? 3 : 1) : 0, Y = g & 2 ? G.yellow : null, more = [...(g & 1 ? G.at.map(([x, y]) => ({ s: G.s, x, y, ground: 1, from: G.grow[0], grow: G.grow })) : []), ...(Y ? Y.at.map(([x, y]) => ({ s: Y.s, x, y, ground: 1, from: Y.grow[0], grow: Y.grow })) : [])];
-    const m = g ? (B.gated ||= {})[g] ||= { ...B, hp: G.hp || B.hp, lanes: null, plans: null, alts: null, gated: null, gbits: g, camp: Y && Y.camp ? { ...B.camp, [Y.s]: Y.camp } : B.camp, spawns: [...(G.pack ? B.spawns.map(s => s.pack ? { ...s, pack: G.pack } : s) : B.spawns), ...more], paths: [...B.paths, ...more.map((q, i) => [B.spawns.length + i, q.s === G.s ? 0 : Y.side[Y.at.findIndex(a => a[0] === q.x && a[1] === q.y)]])] } : B;
+    const g = G ? (+gate || 0) & (G.yellow ? 3 : 1) && (+gate || 0) & ((G.yellow ? 3 : 1) | 4) : 0, Y = g & 2 ? G.yellow : null, more = [...(g & 1 ? G.at.map(([x, y]) => ({ s: G.s, x, y, ground: 1, from: G.grow[0], grow: G.grow })) : []), ...(Y ? Y.at.map(([x, y]) => ({ s: Y.s, x, y, ground: 1, from: Y.grow[0], grow: Y.grow })) : [])];
+    const m = g ? (B.gated ||= {})[g] ||= { ...B, gray: G, hp: G.hp || B.hp, lanes: null, plans: null, alts: null, gated: null, gbits: g, camp: Y && Y.camp ? { ...B.camp, [Y.s]: Y.camp } : B.camp, spawns: [...(G.pack ? B.spawns.map(s => s.pack ? { ...s, pack: G.pack } : s) : B.spawns), ...more], paths: [...B.paths, ...more.map((q, i) => [B.spawns.length + i, q.s === G.s ? 0 : Y.side[Y.at.findIndex(a => a[0] === q.x && a[1] === q.y)]])] } : B;
     if (m === M) return; mapId = id; M = m;
     W = M.W; H = M.H; EXIT = M.exit; SLOTS = M.slots; ROOMS = M.shared ? [...SLOTS, M.shared] : SLOTS; SPAWNS = M.spawns; DOORS = M.doors; ROCK = new Array(W * H).fill(1);
     for (const s of ROOMS) for (let x = 0; x < s.w; x++) for (let y = 0; y < s.h; y++) ROCK[(s.y + y) * W + s.x + x] = 0;
@@ -364,7 +364,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // On a grouped map, a person also runs the other computer areas of their column.
   function rule(S, i) { const mine = M.group && M.group.find(g => g.includes(i)); if (mine) for (const j of mine) { const q = S.P[j]; if (j !== i && q.ai && q.lord == null) { S.P[i].gold += q.gold; q.gold = 0; q.ai = null; q.lord = i; held(q); } } }
 
-  const gated = (id, L, rules) => Object.hasOwn(MAPS, id) && MAPS[id].gray && (L === 30 || L !== 40 && MAPS[id].levels === 30) ? (rules && !rules.gate ? 0 : 1) + (rules && rules.ygate && MAPS[id].gray.yellow ? 2 : 0) : 0;
+  const gated = (id, L, rules) => { const B = Object.hasOwn(MAPS, id) && MAPS[id], G = B && B.gray; if (!G) return 0; const n = L === 30 || L === 40 ? L : B.levels || 40; if (n === 40 && !G.long) return 0; const g = (rules && !rules.gate ? 0 : 1) + (rules && rules.ygate && G.yellow ? 2 : 0); return g && g + (n === 40 ? 4 : 0); };
   function create(o) {
     use(o.map, gated(o.map, o.levels, o.rules));
     const S = { v: V, map: mapId, L: o.levels === 30 || o.levels === 40 ? o.levels : M.levels || 40, n: 0, diff: o.diff, t: 0, seed: o.seed || 1, nid: 1, P: [], grid: new Array(W * H).fill(0), towers: [], creeps: [], shots: [], fx: [], queue: [], both: null, early: [], lives: DIFF[o.diff].lives, over: null, level: 0, next: FIRST, gate: M.gbits || 0, leaks: 0, rush: 0, lost: {}, last: 0, push: 0, pend: [], clean: 0, graves: [],
@@ -430,12 +430,13 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
   // ---- levels ----
   // Health of a whole level across all spawns. soft eases the opening, late raises levels 13 to 30, and from there the climb eases a little, because mazes stop getting longer.
   const pool = (S, L) => M.hp * (1 + .55 * L + .13 * L * L + .0032 * L * L * L) * (M.soft + (1 - M.soft) * Math.min(1, L / 14)) * (1 + (M.climb && len(S) === 30 ? M.climb[0] * Math.max(0, Math.min(L, M.climb[2]) - M.climb[1]) / 18 : M.late * Math.max(0, Math.min(L, 30) - 12) / 18)) * (1 - .013 * Math.max(0, L - 30)) * DIFF[S.diff].hp;
-  const swarm = (S, l) => { const c = CREEPS[SEQ[len(S)][Math.min(l, len(S)) - 1]]; return M.mob && len(S) === 30 && S.rules.mob !== 0 && !c.air && !c.boss && M.mob.n[l - 1] || 0; };
+  const mobs = S => len(S) === 30 ? M.mob : M.long; // the mobs of this length
+  const swarm = (S, l) => { const c = CREEPS[SEQ[len(S)][Math.min(l, len(S)) - 1]]; return mobs(S) && S.rules.mob !== 0 && !c.air && !c.boss && mobs(S).n[l - 1] || 0; };
   function levelInfo(S, l) {
     const P = pace(S), L = l * P, k = SEQ[len(S)][Math.min(l, len(S)) - 1], c = CREEPS[k], mob = swarm(S, l);
-    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round((mob && M.gray?.crowd ? mob : c.c * 1.5) * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (30 - s.grow[0]))))) : mob ? Math.round(mob * (s.pack || 1)) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
+    const from = SPAWNS.map(s => l < (s.grow ? s.grow[0] : Math.ceil((s.from || 1) / P)) || (c.air || c.boss) && s.ground ? 0 : c.boss ? 1 : s.grow ? Math.max(1, Math.round((mob && M.gray?.crowd ? mob : c.c * 1.5) * (s.grow[1] + (s.grow[2] - s.grow[1]) * Math.min(1, (l - s.grow[0]) / (len(S) - s.grow[0]))))) : mob ? Math.round(mob * (s.pack || 1)) : Math.round(c.c * M.packs * (s.pack || 1) * (P > 1 ? 1.5 : 1)));
     // What a growing gate sends comes on top: the creeps of the other gates are as tough as without it.
-    const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * (mob && M.mob.h[l - 1] || 1) * c.hp / from.reduce((a, b, i) => a + (SPAWNS[i].grow ? 0 : b), 0);
+    const n = from.reduce((a, b) => a + b, 0), hp = pool(S, L) * (mob && mobs(S).h[l - 1] || 1) * c.hp / from.reduce((a, b, i) => a + (SPAWNS[i].grow ? 0 : b), 0);
     return { k, from, n, hp, gold: mob ? (95 + 34 * L) * P / n : Math.max(1, Math.round((95 + 34 * L) * P / n)) };
   }
   // Whoever stands behind the others gets fewer kills, so every level pays them extra.
@@ -461,7 +462,7 @@ nine: ["81908373536393a243353734b136383a397161514131211213141516171819c3d2b4a596
     S.pend.push(S.level);
     if (CREEPS[w.k].air) (S.sky ||= {})[S.level] = w.n; // fliers of this level still in the air or to come
     const plain = !CREEPS[w.k].air && !CREEPS[w.k].boss; // the last one out of each gate keeps its shell until Gray
-    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (swarm(S, S.level) && !SPAWNS[i].grow ? M.mob.gap : CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 && !(swarm(S, S.level) && !SPAWNS[i].grow) ? SQUAD : 0), i, k: w.k, hp: hp * (shelled && plain && j === n - 1 ? .3 : 1), g: w.gold, ug: shelled && plain && j === n - 1 ? 1 : 0 }); });
+    w.from.forEach((n, i) => { for (let j = 0; j < n; j++) S.queue.push({ l: S.level, f: sides(i)[(j + S.level) % sides(i).length], t: S.t + j * (swarm(S, S.level) && !SPAWNS[i].grow ? mobs(S).gap : CREEPS[w.k].c > 7 ? .55 : .85) + (P > 1 && n > 2 && j >= n / 2 && !(swarm(S, S.level) && !SPAWNS[i].grow) ? SQUAD : 0), i, k: w.k, hp: hp * (shelled && plain && j === n - 1 ? .3 : 1), g: w.gold, ug: shelled && plain && j === n - 1 ? 1 : 0 }); });
   }
   function spawn(S, q) {
     const s = SPAWNS[q.i], a = CREEPS[q.k].air, off = a ? (rnd(S) - .5) * .8 : 0;
